@@ -1,0 +1,47 @@
+'use client';
+
+import { useState } from 'react';
+import Navigation from './Navigation';
+import SettingsModal from './SettingsModal';
+
+export default function Layout({ children, currentView, onNavigate }) {
+  // Use lazy initializer to read from localStorage
+  const [settings, setSettings] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('sa_settings');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch (e) {
+          console.error('Error parsing settings:', e);
+        }
+      }
+    }
+    return { viralThreshold: 3.0, viralMinViews: 2000 };
+  });
+  const [showSettings, setShowSettings] = useState(false);
+
+  const saveSettings = (newSettings) => {
+    setSettings(newSettings);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('sa_settings', JSON.stringify(newSettings));
+    }
+    setShowSettings(false);
+  };
+
+  return (
+    <div className="app-container">
+      <Navigation currentView={currentView} onNavigate={onNavigate} onOpenSettings={() => setShowSettings(true)} />
+      <div className="main-content">
+        {children}
+      </div>
+      <SettingsModal 
+        isOpen={showSettings} 
+        onClose={() => setShowSettings(false)} 
+        settings={settings}
+        onSave={saveSettings}
+      />
+    </div>
+  );
+}
+
