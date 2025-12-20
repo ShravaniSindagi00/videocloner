@@ -10,21 +10,41 @@ export default function VideoDetailModal({ video, creators, isOpen, onClose }) {
   const [tiktokMatch, setTiktokMatch] = useState(null);
 
   useEffect(() => {
-    if (isOpen && video) {
+    if (isOpen && video && video.id) {
       fetchAnalysis(video.id);
     }
   }, [isOpen, video]);
 
   const fetchAnalysis = async (videoId) => {
+    if (!videoId) {
+      console.error('Video ID is missing');
+      setAnalysis(null);
+      return;
+    }
+    
     setLoading(true);
     try {
       const res = await fetch(`/api/analyze/${videoId}`);
+      console.log('Analysis response:', res);
+      // Check if response is ok before parsing
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({ error: 'Failed to fetch transcript' }));
+        console.error('Analysis error:', errorData.error);
+        // Set analysis to null or an error state
+        setAnalysis(null);
+        return;
+      }
+      
       const data = await res.json();
       if (!data.error) {
         setAnalysis(data);
+      } else {
+        console.error('Analysis error:', data.error);
+        setAnalysis(null);
       }
     } catch (e) {
       console.error('Analysis error:', e);
+      setAnalysis(null);
     } finally {
       setLoading(false);
     }
@@ -219,7 +239,7 @@ export default function VideoDetailModal({ video, creators, isOpen, onClose }) {
                     <div className="ac-field">
                       <div className="ac-label">Hook Text (First 15s)</div>
                       <div className="ac-value" style={{ fontStyle: 'italic' }}>
-                        "{analysis.analysis.hook.text}"
+                        {`"${analysis.analysis.hook.text}"`}
                       </div>
                     </div>
                     <div className="ac-field">
@@ -321,10 +341,14 @@ export default function VideoDetailModal({ video, creators, isOpen, onClose }) {
                   <i className="fa-solid fa-microphone"></i> Transcript
                 </div>
                 <div className="description-box">
-                  {analysis?.fullText ? (
+                  {loading ? (
+                    <p style={{ color: '#666', fontStyle: 'italic' }}>Loading transcript...</p>
+                  ) : analysis?.fullText ? (
                     <p>{analysis.fullText.substring(0, 1000)}{analysis.fullText.length > 1000 ? '...' : ''}</p>
                   ) : (
-                    <p style={{ color: '#666', fontStyle: 'italic' }}>Loading transcript...</p>
+                    <p style={{ color: '#ef4444', fontStyle: 'italic' }}>
+                      <i className="fa-solid fa-triangle-exclamation"></i> Transcript not available for this video. The video may not have captions enabled.
+                    </p>
                   )}
                 </div>
               </div>

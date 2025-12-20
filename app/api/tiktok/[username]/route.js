@@ -1,7 +1,7 @@
 import { scrapeTikTokConfig } from '@/lib/tiktok';
 
 export async function GET(request, { params }) {
-  const { username } = params;
+  const { username } = await params;
 
   if (!username) {
     return Response.json({ error: 'Username required' }, { status: 400 });
