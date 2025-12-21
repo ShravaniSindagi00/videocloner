@@ -96,8 +96,8 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
       <div>
         <h3 style={{ marginBottom: '20px' }}>All Viral Content ({viral.length})</h3>
         <div className="grid-videos">
-          {viral.map(v => (
-            <VideoCard key={v.id} video={v} onClick={onVideoClick} />
+          {viral.map((v, index) => (
+            <VideoCard key={`${v.id}-${v.platform || 'unknown'}-${index}`} video={v} onClick={onVideoClick} />
           ))}
         </div>
       </div>

@@ -10,6 +10,8 @@ import VideoDetailModal from '@/components/VideoDetailModal';
 import AddChannelModal from '@/components/AddChannelModal';
 import { Storage } from '@/lib/storage';
 import { YouTube } from '@/lib/youtube';
+import { TikTok } from '@/lib/tiktok';
+import { Instagram } from '@/lib/instagram';
 import { Analytics } from '@/lib/analytics';
 
 export default function Home() {
@@ -91,6 +93,62 @@ export default function Home() {
     }
   };
 
+  const handleLoadInstagram = async () => {
+    const username = prompt('Enter Instagram username (without @):');
+    if (!username || !username.trim()) {
+      return;
+    }
+
+    try {
+      const instagramVideos = await Instagram.fetchVideos(username.trim());
+      if (instagramVideos.length > 0) {
+        // Analyze the new Instagram videos
+        const analyzed = Analytics.analyze(
+          [...videos.map(v => {
+            const { stats, metrics, outlier, ...original } = v;
+            return original;
+          }), ...instagramVideos],
+          settings.viralThreshold,
+          settings.viralMinViews
+        );
+        setVideos(analyzed);
+        Storage.set('sa_videos', analyzed);
+      } else {
+        alert('No videos found for this Instagram username.');
+      }
+    } catch (error) {
+      alert('Error loading Instagram videos: ' + error.message);
+    }
+  };
+
+  const handleLoadTikTok = async () => {
+    const username = prompt('Enter TikTok username (without @):');
+    if (!username || !username.trim()) {
+      return;
+    }
+
+    try {
+      const tiktokVideos = await TikTok.fetchVideos(username.trim());
+      if (tiktokVideos.length > 0) {
+        // Analyze the new TikTok videos
+        const analyzed = Analytics.analyze(
+          [...videos.map(v => {
+            const { stats, metrics, outlier, ...original } = v;
+            return original;
+          }), ...tiktokVideos],
+          settings.viralThreshold,
+          settings.viralMinViews
+        );
+        setVideos(analyzed);
+        Storage.set('sa_videos', analyzed);
+      } else {
+        alert('No videos found for this TikTok username.');
+      }
+    } catch (error) {
+      alert('Error loading TikTok videos: ' + error.message);
+    }
+  };
+
   const getFilteredVideos = () => {
     let vids = [...videos];
     
@@ -127,6 +185,8 @@ export default function Home() {
             onVideoClick={handleVideoClick}
             filters={filters}
             onFilterChange={setFilters}
+            onLoadTikTok={handleLoadTikTok}
+            onLoadInstagram={handleLoadInstagram}
           />
         );
       case 'outliers':

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import VideoCard from './VideoCard';
 
-export default function Videos({ videos, onVideoClick, filters, onFilterChange }) {
+export default function Videos({ videos, onVideoClick, filters, onFilterChange, onLoadTikTok, onLoadInstagram }) {
   const [search, setSearch] = useState(filters.search || '');
 
   const handleSearch = (value) => {
@@ -18,6 +18,18 @@ export default function Videos({ videos, onVideoClick, filters, onFilterChange }
       onFilterChange({ ...filters, sort: filters.sort === 'views' ? 'date' : 'views' });
     } else if (type === 'engagement') {
       onFilterChange({ ...filters, sort: filters.sort === 'engagement' ? 'date' : 'engagement' });
+    }
+  };
+
+  const handleInstagramClick = () => {
+    if (onLoadInstagram) {
+      onLoadInstagram();
+    }
+  };
+
+  const handleTikTokClick = () => {
+    if (onLoadTikTok) {
+      onLoadTikTok();
     }
   };
 
@@ -49,8 +61,11 @@ export default function Videos({ videos, onVideoClick, filters, onFilterChange }
             Posted date <i className="fa-solid fa-chevron-down" style={{ fontSize: '10px' }}></i>
           </button>
           <div style={{ width: '1px', background: '#e5e7eb', margin: '0 8px' }}></div>
-          <button className="filter-chip">
+          <button className="filter-chip" onClick={handleTikTokClick}>
             <i className="fa-brands fa-tiktok"></i>
+          </button>
+          <button className="filter-chip" onClick={handleInstagramClick}>
+            <i className="fa-brands fa-instagram"></i>
           </button>
           <button className="filter-chip" style={{ color: 'red' }}>
             <i className="fa-brands fa-youtube"></i>
@@ -77,8 +92,8 @@ export default function Videos({ videos, onVideoClick, filters, onFilterChange }
         </div>
       </div>
       <div className="grid-videos">
-        {videos.map(v => (
-          <VideoCard key={v.id} video={v} onClick={onVideoClick} />
+        {videos.map((v, index) => (
+          <VideoCard key={`${v.id}-${v.platform || 'unknown'}-${index}`} video={v} onClick={onVideoClick} />
         ))}
       </div>
     </div>

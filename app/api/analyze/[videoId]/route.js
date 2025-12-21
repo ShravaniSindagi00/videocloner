@@ -26,6 +26,7 @@ export async function GET(request, { params }) {
     });
 
     const data = await response.json();
+    console.log('Transcript API response:', data);
 
     if (!response.ok) {
       console.error('Transcript API error response:', JSON.stringify({

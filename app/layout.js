@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "Channels Analytics",
-  description: "YouTube Channel Analytics and Video Insights",
+  title: "Video Cloner  ",
+  description: "Social Media Channel Analytics and Video Insights",
 };
 
 export default function RootLayout({ children }) {
