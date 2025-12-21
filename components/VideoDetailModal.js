@@ -25,7 +25,6 @@ export default function VideoDetailModal({ video, creators, isOpen, onClose }) {
     setLoading(true);
     try {
       const res = await fetch(`/api/analyze/${videoId}`);
-      console.log('Analysis response:', res);
       // Check if response is ok before parsing
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({ error: 'Failed to fetch transcript' }));
@@ -36,6 +35,7 @@ export default function VideoDetailModal({ video, creators, isOpen, onClose }) {
       }
       
       const data = await res.json();
+      console.log('Analysis response:', data);
       if (!data.error) {
         setAnalysis(data);
       } else {
