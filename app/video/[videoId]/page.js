@@ -134,14 +134,14 @@ export default function VideoDetailPage({ params }) {
                 {/* Left Column: Player */}
                 <div className="flex flex-col gap-4">
                     <div className="bg-black rounded-xl overflow-hidden shadow-lg relative" style={{ aspectRatio: video.platform === 'tiktok' || video.platform === 'instagram' ? '9/16' : '16/9' }}>
-                        {video.platform === 'youtube' ? (
+                        {video.platform === 'youtube' || video.platform === 'instagram' ? (
                             <iframe
                                 width="100%"
                                 height="100%"
-                                src={`https://www.youtube.com/embed/${video.id}`}
+                                src={video.platform === 'youtube' ? `https://www.youtube.com/embed/${video.id}` : video.videoUrl}
                                 frameBorder="0"
                                 allowFullScreen
-                                className="absolute inset-0 w-full h-full"
+                                style={{ aspectRatio: '16/9', borderRadius: '12px' }}
                             />
                         ) : (
                             // Placeholder for non-embeddable TikTok/Instagram play - usually needs custom player or embed code which is complex.

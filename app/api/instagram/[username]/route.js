@@ -78,6 +78,7 @@ export async function GET(request, { params }) {
         description: v.caption?.text || '',
         // Injected fields
         authorFollowers: followerCount,
+        videoUrl: v.video_url,
         authorAvatar: avatar
       };
     }).filter(v => v !== null);
