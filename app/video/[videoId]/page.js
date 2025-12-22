@@ -146,9 +146,17 @@ export default function VideoDetailPage({ params }) {
                         ) : (
                             // Placeholder for non-embeddable TikTok/Instagram play - usually needs custom player or embed code which is complex.
                             // For now, allow opening original link or showing thumbnail.
-                            // Ideally we'd use an embed, but let's stick to the high-res thumbnail + play button overlay concept or loop standard video if we had the url. 
-                            // Since we just have metadata, show thumbnail mostly.
-                            <div className="relative w-full h-full group cursor-pointer" onClick={() => window.open(`http://${video.platform}.com/watch?v=${video.id}`, '_blank')}>
+                            <div className="relative w-full h-full group cursor-pointer" onClick={() => {
+                                let url = '';
+                                if (video.platform === 'instagram') {
+                                    // Instagram format: https://www.instagram.com/reel/<code>/
+                                    url = `https://www.instagram.com/reel/${video.id}/`;
+                                } else if (video.platform === 'tiktok') {
+                                    // TikTok format: https://www.tiktok.com/@username/video/<id>
+                                    url = `https://www.tiktok.com/@${video.channelTitle}/video/${video.id}`;
+                                }
+                                if (url) window.open(url, '_blank');
+                            }}>
                                 <img
                                     src={useStandardImg ? `/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}` : video.thumbnail}
                                     className="w-full h-full object-cover opacity-80 group-hover:opacity-60 transition-opacity"
