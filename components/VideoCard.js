@@ -1,30 +1,33 @@
 'use client';
 
+import Link from 'next/link';
 import Image from 'next/image';
 import { formatNumber, formatDate } from '@/lib/utils';
 
-export default function VideoCard({ video, onClick }) {
+export default function VideoCard({ video }) {
   const engPercent = (video.metrics.engagement * 100).toFixed(0);
   const timeLabel = formatDate(video.publishedAt);
-  
-  // Check if thumbnail is HEIC format (not supported by Next.js Image)
-  const isHeicImage = video.thumbnail?.toLowerCase().includes('.heic') || 
-                       video.thumbnail?.toLowerCase().includes('tiktokcdn');
+
+  // Use standard img tag for non-YouTube platforms avoiding Next.js domain config issues
+  const useStandardImg = video.platform === 'tiktok' ||
+    video.platform === 'instagram' ||
+    video.thumbnail?.toLowerCase().includes('.heic');
 
   return (
-    <div className="card-video" onClick={() => onClick(video.id)}>
+    <Link href={`/video/${video.id}`} className="card-video block no-underline text-inherit">
       <div className="video-thumbnail">
-        {isHeicImage ? (
+        {useStandardImg ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img 
-            src={video.thumbnail} 
+          <img
+            src={`/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}`}
             alt={video.title}
             loading="lazy"
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            referrerPolicy="no-referrer"
           />
         ) : (
-          <Image 
-            src={video.thumbnail} 
+          <Image
+            src={video.thumbnail}
             alt={video.title}
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
@@ -32,17 +35,19 @@ export default function VideoCard({ video, onClick }) {
           />
         )}
         <div className="platform-badge-overlay">
-          <i className="fa-brands fa-youtube"></i>
+          {video.platform === 'tiktok' ? <i className="fa-brands fa-tiktok"></i> :
+            video.platform === 'instagram' ? <i className="fa-brands fa-instagram"></i> :
+              <i className="fa-brands fa-youtube"></i>}
         </div>
       </div>
-      
+
       <div className="video-info">
         <h4 className="video-title" title={video.title}>{video.title}</h4>
         <div className="video-meta-line">
           <span>@{video.channelTitle}</span>
           <span>{timeLabel}</span>
         </div>
-        
+
         <div className="video-stats-pills">
           <div className="stat-pill pill-green">
             <i className="fa-solid fa-arrow-trend-up"></i> {video.metrics.multiplier}x
@@ -55,7 +60,6 @@ export default function VideoCard({ video, onClick }) {
           </div>
         </div>
       </div>
-    </div>
+    </Link>
   );
 }
-

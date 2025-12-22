@@ -1,4 +1,4 @@
-const API_KEY = 'AIzaSyDIz5lOy5VGZq3IzjFkgkP7OYf1lJxrpmU';
+const API_KEY = process.env.YOUTUBE_API_KEY;
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);

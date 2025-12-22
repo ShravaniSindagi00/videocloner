@@ -21,10 +21,17 @@ export default function VideoDetailModal({ video, creators, isOpen, onClose }) {
       setAnalysis(null);
       return;
     }
-    
+
     setLoading(true);
     try {
-      const res = await fetch(`/api/analyze/${videoId}`);
+      const res = await fetch(`/api/analyze/${videoId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          description: video.description || '',
+          platform: video.platform || 'youtube'
+        })
+      });
       // Check if response is ok before parsing
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({ error: 'Failed to fetch transcript' }));
@@ -33,7 +40,7 @@ export default function VideoDetailModal({ video, creators, isOpen, onClose }) {
         setAnalysis(null);
         return;
       }
-      
+
       const data = await res.json();
       console.log('Analysis response:', data);
       if (!data.error) {
@@ -62,7 +69,7 @@ export default function VideoDetailModal({ video, creators, isOpen, onClose }) {
         <div className="video-detail-header">
           <button className="modal-close" onClick={onClose}>×</button>
         </div>
-        
+
         <div className="video-detail-content">
           <div className="video-detail-player">
             <iframe
@@ -74,7 +81,7 @@ export default function VideoDetailModal({ video, creators, isOpen, onClose }) {
               style={{ aspectRatio: '16/9', borderRadius: '12px' }}
             />
           </div>
-          
+
           <div className="video-detail-info">
             <h2 id="detail-video-title">{video.title}</h2>
             <div className="video-detail-meta">
@@ -84,49 +91,49 @@ export default function VideoDetailModal({ video, creators, isOpen, onClose }) {
           </div>
 
           <div className="video-detail-nav">
-            <button 
+            <button
               className={`nav-pill ${activeSection === 'actions' ? 'active-pill' : ''}`}
               onClick={() => setActiveSection('actions')}
             >
               <i className="fa-solid fa-wand-magic-sparkles"></i> Actions
             </button>
-            <button 
+            <button
               className={`nav-pill ${activeSection === 'metrics' ? 'active-pill' : ''}`}
               onClick={() => setActiveSection('metrics')}
             >
               <i className="fa-solid fa-chart-simple"></i> Metrics
             </button>
-            <button 
+            <button
               className={`nav-pill ${activeSection === 'description' ? 'active-pill' : ''}`}
               onClick={() => setActiveSection('description')}
             >
               <i className="fa-regular fa-file-lines"></i> Description
             </button>
-            <button 
+            <button
               className={`nav-pill ${activeSection === 'crossplatform' ? 'active-pill' : ''}`}
               onClick={() => setActiveSection('crossplatform')}
             >
               <i className="fa-brands fa-tiktok"></i> Cross-Platform
             </button>
-            <button 
+            <button
               className={`nav-pill ${activeSection === 'transcript' ? 'active-pill' : ''}`}
               onClick={() => setActiveSection('transcript')}
             >
               <i className="fa-solid fa-microphone"></i> Transcript
             </button>
-            <button 
+            <button
               className={`nav-pill ${activeSection === 'hook' ? 'active-pill' : ''}`}
               onClick={() => setActiveSection('hook')}
             >
               <i className="fa-solid fa-key"></i> Hook
             </button>
-            <button 
+            <button
               className={`nav-pill ${activeSection === 'structure' ? 'active-pill' : ''}`}
               onClick={() => setActiveSection('structure')}
             >
               <i className="fa-solid fa-layer-group"></i> Structure
             </button>
-            <button 
+            <button
               className={`nav-pill ${activeSection === 'style' ? 'active-pill' : ''}`}
               onClick={() => setActiveSection('style')}
             >

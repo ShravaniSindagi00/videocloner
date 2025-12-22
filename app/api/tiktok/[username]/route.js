@@ -1,4 +1,4 @@
-const API_KEY = 'gYFoRTYDIReQyNKNLtLZLGcpDg83';
+const API_KEY = process.env.SCRAPECREATORS_API_KEY;
 
 export async function GET(request, { params }) {
   const { username } = await params;
@@ -25,7 +25,7 @@ export async function GET(request, { params }) {
 
     const videos = data.aweme_list.map(v => {
       // Get thumbnail from video cover or use avatar as fallback
-      const thumbnail = v.video?.cover?.url_list?.[0] 
+      const thumbnail = v.video?.cover?.url_list?.[0]
         || v.video?.origin_cover?.url_list?.[0]
         || v.author?.avatar_thumb?.url_list?.[0]
         || '';
@@ -54,7 +54,9 @@ export async function GET(request, { params }) {
         creatorId: v.author_user_id || v.author?.uid || '',
         platform: 'tiktok',
         channelTitle: v.author?.nickname || username,
-        description: v.desc || ''
+        description: v.desc || '',
+        authorFollowers: v.author?.follower_count || 0,
+        authorAvatar: v.author?.avatar_medium?.url_list?.[0] || v.author?.avatar_thumb?.url_list?.[0] || ''
       };
     });
 
