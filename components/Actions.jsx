@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 export default function Actions({ analysis, analysisLoading }) {
     const router = useRouter();
+    const [showRemixModal, setShowRemixModal] = useState(false);
+    const [remixPrompt, setRemixPrompt] = useState('');
 
     const handleRemix = () => {
         if (analysis?.fullText) {
@@ -14,29 +17,194 @@ export default function Actions({ analysis, analysisLoading }) {
         }
     };
 
+    const onRemixClick = () => {
+        setShowRemixModal(true);
+    };
+
+    const confirmRemix = () => {
+        localStorage.setItem('remix_prompt', remixPrompt);
+        handleRemix();
+        setShowRemixModal(false);
+    };
+
     return (
         <div id="section-actions">
-            <div className="bg-white border border-gray-200 rounded-xl p-6">
-                <h3 className="text-lg font-semibold mb-4 flex items-center gap-2"><i className="fa-solid fa-wand-magic-sparkles text-blue-600"></i> Actions</h3>
-                <div className="actions-buttons-row">
-                    <button className="action-card-btn" onClick={handleRemix}>
-                        <div className="ac-icon"><i className="fa-solid fa-bolt"></i></div>
-                        <div className="ac-text">Remix idea</div>
-                    </button>
-                    <button className="action-card-btn">
-                        <div className="ac-icon"><i className="fa-regular fa-folder"></i></div>
-                        <div className="ac-text">Add to project</div>
-                    </button>
-                    <button className="action-card-btn">
-                        <div className="ac-icon"><i className="fa-solid fa-layer-group"></i></div>
-                        <div className="ac-text">Save to vault</div>
-                    </button>
-                    <button className="action-card-btn">
-                        <div className="ac-icon"><i className="fa-solid fa-align-left"></i></div>
-                        <div className="ac-text">Create prompt</div>
-                    </button>
+            <div style={{
+                backgroundColor: 'white',
+                border: '1px solid #e5e7eb',
+                borderRadius: '12px',
+                padding: '24px'
+            }}>
+                <h3 style={{
+                    fontSize: '1.125rem',
+                    fontWeight: 600,
+                    marginBottom: '16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    color: 'inherit' // ensuring it inherits or sets default color if needed
+                }}>
+                    <i className="fa-solid fa-wand-magic-sparkles" style={{ color: '#2563eb' }}></i> Actions
+                </h3>
+                <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                    gap: '12px'
+                }}>
+                    <ActionButton
+                        icon="fa-solid fa-bolt"
+                        text="Remix idea"
+                        onClick={onRemixClick}
+                    />
+                    <ActionButton
+                        icon="fa-regular fa-folder"
+                        text="Add to project"
+                    />
+                    <ActionButton
+                        icon="fa-solid fa-layer-group"
+                        text="Save to vault"
+                    />
+                    <ActionButton
+                        icon="fa-solid fa-align-left"
+                        text="Create prompt"
+                    />
                 </div>
             </div>
+
+            {showRemixModal && (
+                <div style={{
+                    position: 'fixed',
+                    inset: 0,
+                    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                    zIndex: 100,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '16px',
+                    backdropFilter: 'blur(4px)',
+                    WebkitBackdropFilter: 'blur(4px)'
+                }}>
+                    <div style={{
+                        backgroundColor: 'white',
+                        borderRadius: '16px',
+                        width: '100%',
+                        maxWidth: '28rem',
+                        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+                        overflow: 'hidden'
+                    }}>
+                        <div style={{ padding: '24px' }}>
+                            <h3 style={{
+                                fontSize: '1.25rem',
+                                fontWeight: '700',
+                                marginBottom: '8px',
+                                color: '#111827'
+                            }}>Remix this idea</h3>
+                            <p style={{
+                                color: '#6b7280',
+                                marginBottom: '16px',
+                                fontSize: '0.875rem'
+                            }}>How would you like to transform this content?</p>
+
+                            <textarea
+                                style={{
+                                    width: '100%',
+                                    border: '1px solid #e5e7eb',
+                                    borderRadius: '12px',
+                                    padding: '16px',
+                                    outline: 'none',
+                                    resize: 'none',
+                                    color: '#374151',
+                                    backgroundColor: '#f9fafb',
+                                    height: '128px'
+                                }}
+                                placeholder="E.g., Make it funnier, convert to a tweet, summarize key points..."
+                                value={remixPrompt}
+                                onChange={(e) => setRemixPrompt(e.target.value)}
+                                autoFocus
+                            />
+
+                            <div style={{
+                                display: 'flex',
+                                gap: '12px',
+                                marginTop: '24px',
+                                justifyContent: 'flex-end'
+                            }}>
+                                <button
+                                    onClick={() => setShowRemixModal(false)}
+                                    style={{
+                                        padding: '10px 20px',
+                                        borderRadius: '12px',
+                                        color: '#4b5563',
+                                        fontWeight: '500',
+                                        backgroundColor: 'transparent',
+                                        border: 'none',
+                                        cursor: 'pointer',
+                                        transition: 'background-color 0.2s'
+                                    }}
+                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
+                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={confirmRemix}
+                                    style={{
+                                        padding: '10px 20px',
+                                        borderRadius: '12px',
+                                        backgroundColor: '#2563eb',
+                                        color: 'white',
+                                        fontWeight: '500',
+                                        border: 'none',
+                                        cursor: 'pointer',
+                                        boxShadow: '0 10px 15px -3px rgba(37, 99, 235, 0.2)',
+                                        transition: 'background-color 0.2s'
+                                    }}
+                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1d4ed8'}
+                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#2563eb'}
+                                >
+                                    Remix
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     )
+}
+
+function ActionButton({ icon, text, onClick }) {
+    const [isHovered, setIsHovered] = useState(false);
+
+    return (
+        <button
+            onClick={onClick}
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+            style={{
+                backgroundColor: isHovered ? '#eff6ff' : 'white',
+                border: `1px solid ${isHovered ? '#2563eb' : '#e5e7eb'}`,
+                borderRadius: '8px',
+                padding: '16px',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '8px',
+                width: '100%'
+            }}
+        >
+            <div style={{ fontSize: '24px', color: '#2563eb' }}>
+                <i className={icon}></i>
+            </div>
+            <div style={{
+                fontSize: '13px',
+                fontWeight: 500,
+                color: '#374151'
+            }}>
+                {text}
+            </div>
+        </button>
+    );
 }

@@ -1,33 +1,102 @@
 import { formatNumber } from '@/lib/utils';
 export default function Metrics({ video, engPercent }) {
+    const containerStyle = {
+        background: 'white',
+        border: '1px solid #e5e7eb',
+        borderRadius: '12px',
+        padding: '24px',
+    };
+
+    const headerStyle = {
+        fontSize: '18px',
+        fontWeight: 600,
+        marginBottom: '16px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        color: '#111827',
+    };
+
+    const gridStyle = {
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+        gap: '16px',
+    };
+
+    const metricRowBase = {
+        padding: '16px',
+        borderRadius: '8px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    };
+
+    const metricContentStyle = {
+        fontWeight: 500,
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+    };
+
+    const styles = {
+        green: { ...metricRowBase, background: '#f0fdf4', color: '#166534' },
+        blue: { ...metricRowBase, background: '#eff6ff', color: '#1e40af' },
+        orange: { ...metricRowBase, background: '#fff7ed', color: '#9a3412' },
+        purple: { ...metricRowBase, background: '#faf5ff', color: '#7c3aed' },
+        gray: { ...metricRowBase, background: '#f9fafb', color: '#374151' },
+    };
+
+    const commentsStyle = {
+        padding: '12px 16px',
+        background: '#f9fafb',
+        borderRadius: '8px',
+        fontSize: '14px',
+        color: '#374151',
+        gridColumn: '1 / -1',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+    };
+
     return (
         <div id="section-metrics">
-            {/* Always show metrics if actions is main, or if specifically selected? Use logic from modal or list design */}
-            {/* For page view, maybe stacked is better. Let's respect tabs. */}
-            <div className="bg-white border border-gray-200 rounded-xl p-6">
-                <h3 className="text-lg font-semibold mb-4 flex items-center gap-2"><i className="fa-solid fa-chart-simple text-blue-600"></i> Metrics</h3>
+            <div style={containerStyle}>
+                <h3 style={headerStyle}>
+                    <i className="fa-solid fa-chart-simple" style={{ color: '#2563eb' }}></i> Metrics
+                </h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="metric-row m-green">
-                        <div className="mr-label font-medium"><i className="fa-solid fa-arrow-trend-up"></i> {video.metrics.multiplier}x outlier score</div>
+                <div style={gridStyle}>
+                    <div style={styles.green}>
+                        <div style={metricContentStyle}>
+                            <i className="fa-solid fa-arrow-trend-up"></i> {video.metrics.multiplier}x outlier score
+                        </div>
                     </div>
-                    <div className="metric-row m-blue">
-                        <div className="mr-content font-medium"><i className="fa-regular fa-eye"></i> {formatNumber(video.views)} views</div>
+                    <div style={styles.blue}>
+                        <div style={metricContentStyle}>
+                            <i className="fa-regular fa-eye"></i> {formatNumber(video.views)} views
+                        </div>
                     </div>
-                    <div className="metric-row m-orange">
-                        <div className="mr-label font-medium"><i className="fa-solid fa-fire"></i> {engPercent}% engagement rate</div>
+                    <div style={styles.orange}>
+                        <div style={metricContentStyle}>
+                            <i className="fa-solid fa-fire"></i> {engPercent}% engagement rate
+                        </div>
                     </div>
-                    <div className="metric-row m-purple">
-                        <div className="mr-content font-medium"><i className="fa-regular fa-thumbs-up"></i> {formatNumber(video.likes)} likes</div>
+                    <div style={styles.purple}>
+                        <div style={metricContentStyle}>
+                            <i className="fa-regular fa-thumbs-up"></i> {formatNumber(video.likes)} likes
+                        </div>
                     </div>
-                    <div className="metric-comments-row col-span-full">
+
+                    <div style={commentsStyle}>
                         <i className="fa-regular fa-comment"></i> {formatNumber(video.comments)} comments
                     </div>
-                    <div className="metric-row m-gray col-span-full">
-                        <i className="fa-solid fa-user-group"></i> {formatNumber(video.subscriberCount)} channel followers
+                    <div style={{ ...styles.gray, gridColumn: '1 / -1' }}>
+                        <div style={metricContentStyle}>
+                            <i className="fa-solid fa-user-group"></i> {formatNumber(video.subscriberCount)} channel followers
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-    )
+    );
 }

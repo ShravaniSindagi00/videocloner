@@ -1,31 +1,103 @@
-export default function VideoNavigation({ activeSection, setActiveSection }) {
+import { useState } from 'react';
+
+function NavButton({ active, onClick, children }) {
+    const [isHovered, setIsHovered] = useState(false);
+
+    const baseStyle = {
+        padding: '8px 16px',
+        borderWidth: '1px',
+        borderStyle: 'solid',
+        borderColor: '#e5e7eb',
+        borderRadius: '8px',
+        background: 'white',
+        cursor: 'pointer',
+        fontSize: '13px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '6px',
+        transition: 'all 0.2s',
+        color: '#374151',
+    };
+
+    const hoverStyle = {
+        borderColor: '#2563eb',
+        color: '#2563eb',
+    };
+
+    const activeStyle = {
+        background: '#eff6ff',
+        borderColor: '#2563eb',
+        color: '#2563eb',
+        fontWeight: 500,
+    };
+
+    const mergedStyle = {
+        ...baseStyle,
+        ...(isHovered ? hoverStyle : {}),
+        ...(active ? activeStyle : {}),
+    };
+
     return (
-        <div className="video-detail-nav sticky top-0 bg-[#f9fafb] z-10 pt-4">
-            <span className="text-sm text-gray-500 mr-2 self-center">Jump to:</span>
-            <button
-                className={`nav-pill ${activeSection === 'actions' ? 'active-pill' : ''}`}
+        <button
+            style={mergedStyle}
+            onClick={onClick}
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+        >
+            {children}
+        </button>
+    );
+}
+
+export default function VideoNavigation({ activeSection, setActiveSection }) {
+    const containerStyle = {
+        display: 'flex',
+        gap: '8px',
+        marginBottom: '24px',
+        flexWrap: 'wrap',
+        borderBottom: '1px solid #e5e7eb',
+        paddingBottom: '16px',
+        position: 'sticky',
+        top: 0,
+        backgroundColor: '#f9fafb',
+        zIndex: 10,
+        paddingTop: '16px',
+    };
+
+    const labelStyle = {
+        fontSize: '14px',
+        color: '#6b7280',
+        marginRight: '8px',
+        alignSelf: 'center',
+    };
+
+    return (
+        <div style={containerStyle}>
+            <span style={labelStyle}>Jump to:</span>
+            <NavButton
+                active={activeSection === 'actions'}
                 onClick={() => setActiveSection('actions')}
             >
                 <i className="fa-solid fa-wand-magic-sparkles"></i> Actions
-            </button>
-            <button
-                className={`nav-pill ${activeSection === 'metrics' ? 'active-pill' : ''}`}
+            </NavButton>
+            <NavButton
+                active={activeSection === 'metrics'}
                 onClick={() => setActiveSection('metrics')}
             >
                 <i className="fa-solid fa-chart-simple"></i> Metrics
-            </button>
-            <button
-                className={`nav-pill ${activeSection === 'description' ? 'active-pill' : ''}`}
+            </NavButton>
+            <NavButton
+                active={activeSection === 'description'}
                 onClick={() => setActiveSection('description')}
             >
                 <i className="fa-regular fa-file-lines"></i> Description
-            </button>
-            <button
-                className={`nav-pill ${activeSection === 'transcript' ? 'active-pill' : ''}`}
+            </NavButton>
+            <NavButton
+                active={activeSection === 'transcript'}
                 onClick={() => setActiveSection('transcript')}
             >
                 <i className="fa-solid fa-microphone"></i> Transcript
-            </button>
+            </NavButton>
             {/* Add other tabs if needed */}
         </div>
     );

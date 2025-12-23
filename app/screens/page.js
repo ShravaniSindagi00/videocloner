@@ -65,6 +65,7 @@ And that's how you close a deal on a collector's dream in less than two hours.`)
 
     useEffect(() => {
         const remixScript = localStorage.getItem('remix_script');
+        const remixPrompt = localStorage.getItem('remix_prompt');
         if (remixScript) {
             // Remove immediately to prevent double-firing in StrictMode or re-renders
             localStorage.removeItem('remix_script');
@@ -79,9 +80,7 @@ And that's how you close a deal on a collector's dream in less than two hours.`)
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    prompt: `Remix this script to make it more engaging and viral, but keep the core message:
-
-${remixScript}`
+                    prompt: `${remixPrompt} ${remixScript}`
                 }),
             })
                 .then(res => res.json())

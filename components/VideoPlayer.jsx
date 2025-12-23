@@ -1,7 +1,77 @@
+import { useState } from 'react';
+
 export default function VideoPlayer({ video, useStandardImg, analysis, analysisLoading }) {
+    const [isHovered, setIsHovered] = useState(false);
+
+    const containerStyle = {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+    };
+
+    const playerWrapperStyle = {
+        backgroundColor: 'black',
+        borderRadius: '12px',
+        overflow: 'hidden',
+        boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+        position: 'relative',
+        aspectRatio: video.platform === 'tiktok' || video.platform === 'instagram' ? '9/16' : '16/9',
+    };
+
+    const overlayStyle = {
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        cursor: 'pointer',
+    };
+
+    const imageStyle = {
+        width: '100%',
+        height: '100%',
+        objectFit: 'cover',
+        opacity: isHovered ? 0.6 : 0.8,
+        transition: 'opacity 0.2s ease-in-out',
+    };
+
+    const centerIconContainerStyle = {
+        position: 'absolute',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+    };
+
+    const playButtonStyle = {
+        width: '64px',
+        height: '64px',
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        backdropFilter: 'blur(4px)',
+        borderRadius: '50%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+    };
+
+    const externalLinkBadgeStyle = {
+        position: 'absolute',
+        bottom: '16px',
+        left: '16px',
+        color: 'white',
+        fontSize: '12px',
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        padding: '4px 8px',
+        borderRadius: '4px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '4px',
+    };
+
     return (
-        <div className="flex flex-col gap-4">
-            <div className="bg-black rounded-xl overflow-hidden shadow-lg relative" style={{ aspectRatio: video.platform === 'tiktok' || video.platform === 'instagram' ? '9/16' : '16/9' }}>
+        <div style={containerStyle}>
+            <div style={playerWrapperStyle}>
                 {video.platform === 'youtube' || video.platform === 'instagram' ? (
                     <iframe
                         width="100%"
@@ -9,34 +79,40 @@ export default function VideoPlayer({ video, useStandardImg, analysis, analysisL
                         src={video.platform === 'youtube' ? `https://www.youtube.com/embed/${video.id}` : video.videoUrl}
                         frameBorder="0"
                         allowFullScreen
-                        style={{ aspectRatio: '16/9', borderRadius: '12px' }}
+                        style={{ aspectRatio: '16/9', borderRadius: '12px', width: '100%', height: '100%' }}
                     />
                 ) : (
                     // Placeholder for non-embeddable TikTok/Instagram play - usually needs custom player or embed code which is complex.
                     // For now, allow opening original link or showing thumbnail.
-                    <div className="relative w-full h-full group cursor-pointer" onClick={() => {
-                        let url = '';
-                        if (video.platform === 'instagram') {
-                            // Instagram format: https://www.instagram.com/reel/<code>/
-                            url = `https://www.instagram.com/reel/${video.id}/`;
-                        } else if (video.platform === 'tiktok') {
-                            // TikTok format: https://www.tiktok.com/@username/video/<id>
-                            url = `https://www.tiktok.com/@${video.channelTitle}/video/${video.id}`;
-                        }
-                        if (url) window.open(url, '_blank');
-                    }}>
+                    <div
+                        style={overlayStyle}
+                        onMouseEnter={() => setIsHovered(true)}
+                        onMouseLeave={() => setIsHovered(false)}
+                        onClick={() => {
+                            let url = '';
+                            if (video.platform === 'instagram') {
+                                // Instagram format: https://www.instagram.com/reel/<code>/
+                                url = `https://www.instagram.com/reel/${video.id}/`;
+                            } else if (video.platform === 'tiktok') {
+                                // TikTok format: https://www.tiktok.com/@username/video/<id>
+                                url = `https://www.tiktok.com/@${video.channelTitle}/video/${video.id}`;
+                            }
+                            if (url) window.open(url, '_blank');
+                        }}
+                    >
                         <img
                             src={useStandardImg ? `/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}` : video.thumbnail}
-                            className="w-full h-full object-cover opacity-80 group-hover:opacity-60 transition-opacity"
+                            style={imageStyle}
                             referrerPolicy="no-referrer"
+                            alt="Video thumbnail"
                         />
-                        <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center">
-                                <i className="fa-solid fa-play text-white text-2xl ml-1"></i>
+                        <div style={centerIconContainerStyle}>
+                            <div style={playButtonStyle}>
+                                <i className="fa-solid fa-play" style={{ color: 'white', fontSize: '24px', marginLeft: '4px' }}></i>
                             </div>
                         </div>
-                        <div className="absolute bottom-4 left-4 text-white text-xs bg-black/50 px-2 py-1 rounded">
-                            Play in new tab <i className="fa-solid fa-external-link-alt ml-1"></i>
+                        <div style={externalLinkBadgeStyle}>
+                            Play in new tab <i className="fa-solid fa-external-link-alt"></i>
                         </div>
                     </div>
                 )}

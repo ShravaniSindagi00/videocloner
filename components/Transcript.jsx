@@ -1,15 +1,56 @@
 export default function Transcript({ analysis, analysisLoading }) {
+    const containerStyle = {
+        backgroundColor: 'white',
+        border: '1px solid #e5e7eb',
+        borderRadius: '12px',
+        padding: '24px',
+    };
+
+    const headerStyle = {
+        fontSize: '18px',
+        fontWeight: 600,
+        marginBottom: '16px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        color: '#111827',
+    };
+
+    const boxStyle = {
+        backgroundColor: '#f9fafb',
+        border: '1px solid #e5e7eb',
+        borderRadius: '8px',
+        padding: '16px',
+        fontSize: '14px',
+        lineHeight: 1.6,
+        color: '#374151',
+        maxHeight: '384px',
+        overflowY: 'auto',
+    };
+
+    const loadingStyle = {
+        fontStyle: 'italic',
+        color: '#6b7280',
+    };
+
+    const errorStyle = {
+        fontStyle: 'italic',
+        color: '#ef4444',
+    };
+
     return (
         <div id="section-transcript">
-            <div className="bg-white border border-gray-200 rounded-xl p-6">
-                <h3 className="text-lg font-semibold mb-4 flex items-center gap-2"><i className="fa-solid fa-microphone text-blue-600"></i> Transcript</h3>
-                <div className="description-box bg-gray-50 p-4 rounded text-sm text-gray-700 max-h-96 overflow-y-auto">
+            <div style={containerStyle}>
+                <h3 style={headerStyle}>
+                    <i className="fa-solid fa-microphone" style={{ color: '#2563eb' }}></i> Transcript
+                </h3>
+                <div style={boxStyle}>
                     {analysisLoading ? (
-                        <p className="italic text-gray-500">Loading transcript...</p>
+                        <p style={loadingStyle}>Loading transcript...</p>
                     ) : analysis?.fullText ? (
                         <p>{analysis.fullText}</p>
                     ) : (
-                        <p className="italic text-red-500">Transcript not available or analysis pending.</p>
+                        <p style={errorStyle}>Transcript not available or analysis pending.</p>
                     )}
                 </div>
             </div>
