@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import Layout from '@/components/Layout';
 import Dashboard from '@/components/Dashboard';
@@ -16,7 +17,15 @@ import { Analytics } from '@/lib/analytics';
 import { formatNumber, extractHandleFromUrl } from '@/lib/utils';
 
 export default function Home() {
+  const searchParams = useSearchParams();
   const [currentView, setCurrentView] = useState('dashboard');
+
+  useEffect(() => {
+    const view = searchParams.get('view');
+    if (view) {
+      setCurrentView(view);
+    }
+  }, [searchParams]);
   const [creators, setCreators] = useState([]);
   const [videos, setVideos] = useState([]);
   const [selectedChannelForAnalytics, setSelectedChannelForAnalytics] = useState(null);

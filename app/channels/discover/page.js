@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Layout from '@/components/Layout';
 import { YouTube } from '@/lib/youtube';
 
 import Header from '@/components/channels/discover/Header';
@@ -66,11 +67,15 @@ export default function DiscoverChannelsPage() {
         }
     };
 
+    const handleNavigation = (view) => {
+        router.push(`/?view=${view}`);
+    };
+
     return (
-        <div className="page-wrapper flex">
+        <Layout currentView="channels" onNavigate={handleNavigation}>
             <div
                 className="view-container"
-                style={{ padding: "32px", maxWidth: "1000px", margin: "0 auto" }}
+                style={{ maxWidth: "1000px", margin: "0 auto" }}
             >
                 {!hasSearched ? (
                     <div className="flex flex-col gap-6 w-full justify-center max-w-3xl mx-auto pt-20">
@@ -90,7 +95,7 @@ export default function DiscoverChannelsPage() {
                     />
                 )}
             </div>
-        </div>
+        </Layout>
     );
 }
 

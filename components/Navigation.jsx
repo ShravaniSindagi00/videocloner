@@ -13,7 +13,7 @@ export default function Navigation({ currentView, onNavigate, onOpenSettings, is
 
     // If we are on the screens page and trying to navigate to a dashboard view
     if (pathname === '/screens') {
-      router.push('/');
+      router.push(`/?view=${view}`);
       // We can't immediately set the view on the other page, but the default page.js loads dashboard
       return;
     }
