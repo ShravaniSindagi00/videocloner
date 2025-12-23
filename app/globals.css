@@ -1030,3 +1030,7 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.editor-textarea::placeholder {
+  color: #9ca3af;
+}

@@ -24,12 +24,8 @@ export default function EditorContent({ value, onChange }) {
                 }}
                 spellCheck="false"
                 placeholder="Start writing..."
+                className="editor-textarea"
             />
-            <style jsx>{`
-                ::placeholder {
-                    color: #9ca3af;
-                }
-            `}</style>
         </div>
     );
 }

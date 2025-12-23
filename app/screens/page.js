@@ -61,17 +61,59 @@ In and out, no nonsense, everyone walks away happy.
 
 And that's how you close a deal on a collector's dream in less than two hours.`);
 
+    const [isLoading, setIsLoading] = useState(false);
+
     useEffect(() => {
         const remixScript = localStorage.getItem('remix_script');
         if (remixScript) {
-            setText(remixScript);
+            // Remove immediately to prevent double-firing in StrictMode or re-renders
             localStorage.removeItem('remix_script');
+            setIsLoading(true);
+            // Set the original script first while loading (optional, but good UX to see something)
+            // Actually, user asked to "present the remixed script", implying replace it.
+            // Let's fetch then set.
+
+            fetch('/api/gemini/generate', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    prompt: `Remix this script to make it more engaging and viral, but keep the core message:
+
+${remixScript}`
+                }),
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        setText(data.data);
+                    } else {
+                        console.error('Remix failed:', data.error, data.details);
+                        setText(remixScript); // Fallback to original
+                    }
+                })
+                .catch(err => {
+                    console.error('Remix error:', err);
+                    setText(remixScript); // Fallback to original
+                })
+                .finally(() => {
+                    setIsLoading(false);
+                });
         }
     }, []);
 
     return (
         <Layout currentView="scripts">
-            <div className="bg-white min-h-screen text-black font-sans p-6 -m-8">
+            <div className="bg-white min-h-screen text-black font-sans p-6 -m-8 relative">
+                {isLoading && (
+                    <div className="absolute inset-0 bg-white/80 z-50 flex items-center justify-center backdrop-blur-sm">
+                        <div className="flex flex-col items-center gap-4">
+                            <div className="animate-spin rounded-full h-12 w-12 border-4 border-gray-200 border-t-blue-600"></div>
+                            <p className="text-gray-600 font-medium animate-pulse">Remixing your script...</p>
+                        </div>
+                    </div>
+                )}
                 <Editor content={text} onContentChange={setText} />
             </div>
         </Layout>

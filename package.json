@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@danielxceron/youtube-transcript": "^1.2.3",
+    "@google/generative-ai": "^0.24.1",
     "axios": "^1.13.2",
     "next": "16.1.0",
     "react": "19.2.3",
