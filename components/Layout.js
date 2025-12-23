@@ -20,6 +20,7 @@ export default function Layout({ children, currentView, onNavigate }) {
     return { viralThreshold: 3.0, viralMinViews: 2000 };
   });
   const [showSettings, setShowSettings] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   const saveSettings = (newSettings) => {
     setSettings(newSettings);
@@ -31,13 +32,19 @@ export default function Layout({ children, currentView, onNavigate }) {
 
   return (
     <div className="app-container">
-      <Navigation currentView={currentView} onNavigate={onNavigate} onOpenSettings={() => setShowSettings(true)} />
-      <div className="main-content">
+      <Navigation
+        currentView={currentView}
+        onNavigate={onNavigate}
+        onOpenSettings={() => setShowSettings(true)}
+        isCollapsed={isCollapsed}
+        onToggle={() => setIsCollapsed(!isCollapsed)}
+      />
+      <div className={`main-content ${isCollapsed ? 'collapsed' : ''}`}>
         {children}
       </div>
-      <SettingsModal 
-        isOpen={showSettings} 
-        onClose={() => setShowSettings(false)} 
+      <SettingsModal
+        isOpen={showSettings}
+        onClose={() => setShowSettings(false)}
         settings={settings}
         onSave={saveSettings}
       />
