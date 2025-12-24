@@ -1,5 +1,6 @@
 import axios from 'axios';
 
+
 const API_KEY = process.env.SCRAPECREATORS_API_KEY;
 
 export async function GET(request, { params }) {
@@ -86,6 +87,7 @@ export async function GET(request, { params }) {
     return Response.json(videos);
   } catch (error) {
     console.error("Instagram API error:", error);
+
     return Response.json({
       error: error.message,
       debug: {

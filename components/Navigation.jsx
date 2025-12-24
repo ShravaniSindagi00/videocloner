@@ -10,6 +10,10 @@ export default function Navigation({ currentView, onNavigate, onOpenSettings, is
       router.push('/screens');
       return;
     }
+    if (view === 'campaigns') {
+      router.push('/campaigns');
+      return;
+    }
 
     // If we are on the screens page and trying to navigate to a dashboard view
     if (pathname === '/screens') {
@@ -27,6 +31,9 @@ export default function Navigation({ currentView, onNavigate, onOpenSettings, is
   const isActive = (view) => {
     if (view === 'scripts') {
       return pathname === '/screens';
+    }
+    if (view === 'campaigns') {
+      return pathname === '/campaigns';
     }
     // If we are on screens page, no other tab should be active (unless we want to consider something else)
     if (pathname === '/screens') return false;
@@ -87,6 +94,14 @@ export default function Navigation({ currentView, onNavigate, onOpenSettings, is
         >
           <i className="fa-solid fa-chart-line"></i>
           <span>Outliers</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('campaigns') ? 'active' : ''}`}
+          onClick={() => handleNavigation('campaigns')}
+          title={isCollapsed ? "Campaigns" : ""}
+        >
+          <i className="fa-solid fa-bullhorn"></i>
+          <span>Campaigns</span>
         </button>
       </div>
       <div className="nav-footer">

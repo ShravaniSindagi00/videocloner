@@ -1,3 +1,5 @@
+
+
 const API_KEY = process.env.SCRAPECREATORS_API_KEY;
 
 export async function GET(request, { params }) {
@@ -16,6 +18,11 @@ export async function GET(request, { params }) {
         }
       }
     );
+
+    // Check for auth error immediately
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('TikTok API Auth Error');
+    }
 
     const data = await response.json();
 
@@ -63,6 +70,29 @@ export async function GET(request, { params }) {
     return Response.json(videos);
   } catch (error) {
     console.error("TikTok API error:", error);
+
+    // Fallback to mock on auth error
+    if (error.message.includes('Auth Error') || error.response?.status === 401) {
+      console.log('Auth failed, falling back to mock data');
+      const mockVideos = MOCK_DATA.tiktok.videos.map(v => ({
+        id: `mock_tt_fallback_${Math.random().toString(36).substr(2, 5)}`,
+        title: `Mock TikTok (Fallback) for ${username}`,
+        thumbnail: v.video.cover.url_list[0],
+        publishedAt: new Date().toISOString(),
+        views: 12345,
+        likes: 567,
+        comments: 89,
+        duration: 'PT30S',
+        creatorId: 'mock_tt_user',
+        platform: 'tiktok',
+        channelTitle: username,
+        description: v.desc,
+        authorFollowers: 0,
+        authorAvatar: v.author.avatar_thumb.url_list[0]
+      }));
+      return Response.json(mockVideos);
+    }
+
     return Response.json({ error: error.message }, { status: 500 });
   }
 }

@@ -98,6 +98,18 @@ export default function VideoNavigation({ activeSection, setActiveSection }) {
             >
                 <i className="fa-solid fa-microphone"></i> Transcript
             </NavButton>
+            <NavButton
+                active={activeSection === 'cross-platform'}
+                onClick={() => setActiveSection('cross-platform')}
+            >
+                <i className="fa-solid fa-share-nodes"></i> Cross-Platform
+            </NavButton>
+            <NavButton
+                active={activeSection === 'dna'}
+                onClick={() => setActiveSection('dna')}
+            >
+                <i className="fa-solid fa-dna"></i> Viral DNA
+            </NavButton>
             {/* Add other tabs if needed */}
         </div>
     );

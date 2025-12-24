@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q');
+    const order = searchParams.get('order') || 'relevance'; // relevance, viewCount, date, videoCount
 
     if (!query) {
         return NextResponse.json({ error: 'Query parameter is required' }, { status: 400 });
@@ -15,7 +16,7 @@ export async function GET(request) {
 
     try {
         // 1. Search for channels
-        const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(query)}&maxResults=12&key=${apiKey}`;
+        const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(query)}&order=${order}&maxResults=12&key=${apiKey}`;
         const searchRes = await fetch(searchUrl);
 
         if (!searchRes.ok) {

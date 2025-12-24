@@ -1,3 +1,5 @@
+
+
 const API_KEY = process.env.YOUTUBE_API_KEY;
 
 export async function GET(request) {
@@ -8,10 +10,15 @@ export async function GET(request) {
     return Response.json({ error: 'Query parameter required' }, { status: 400 });
   }
 
+
+
   try {
     // Search for channel
     const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(query)}&key=${API_KEY}`;
     const res = await fetch(searchUrl);
+
+    if (res.status === 403) throw new Error('Quota exceeded or Key invalid');
+
     const data = await res.json();
 
     if (!data.items || data.items.length === 0) {
@@ -37,6 +44,7 @@ export async function GET(request) {
       platform: 'youtube'
     });
   } catch (error) {
+
     return Response.json({ error: error.message }, { status: 500 });
   }
 }

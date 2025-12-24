@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export default function Actions({ analysis, analysisLoading }) {
+export default function Actions({ analysis, analysisLoading, onGenerateBrief }) {
     const router = useRouter();
     const [showRemixModal, setShowRemixModal] = useState(false);
     const [remixPrompt, setRemixPrompt] = useState('');
@@ -59,6 +59,11 @@ export default function Actions({ analysis, analysisLoading }) {
                     <ActionButton
                         icon="fa-regular fa-folder"
                         text="Add to project"
+                    />
+                    <ActionButton
+                        icon="fa-solid fa-file-pen"
+                        text="Generate Brief"
+                        onClick={onGenerateBrief}
                     />
                     <ActionButton
                         icon="fa-solid fa-layer-group"

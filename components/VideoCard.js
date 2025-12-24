@@ -5,7 +5,8 @@ import Image from 'next/image';
 import { formatNumber, formatDate } from '@/lib/utils';
 
 export default function VideoCard({ video }) {
-  const engPercent = (video.metrics.engagement * 100).toFixed(0);
+  const metrics = video.metrics || { engagement: 0, multiplier: 1 };
+  const engPercent = (metrics.engagement * 100).toFixed(0);
   const timeLabel = formatDate(video.publishedAt);
 
   // Use standard img tag for non-YouTube platforms avoiding Next.js domain config issues
@@ -17,14 +18,24 @@ export default function VideoCard({ video }) {
     <Link href={`/video/${video.id}`} className="card-video block no-underline text-inherit">
       <div className="video-thumbnail">
         {useStandardImg ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={`/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}`}
-            alt={video.title}
-            loading="lazy"
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            referrerPolicy="no-referrer"
-          />
+          <>
+            {/* Background Blur for Vertical Videos */}
+            <img
+              src={`/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}`}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover blur-xl opacity-50 scale-110"
+              referrerPolicy="no-referrer"
+            />
+            {/* Main Image - Contained */}
+            <img
+              src={`/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}`}
+              alt={video.title}
+              loading="lazy"
+              className="relative w-full h-full object-contain z-10"
+              referrerPolicy="no-referrer"
+            />
+          </>
         ) : (
           <Image
             src={video.thumbnail}
@@ -50,7 +61,7 @@ export default function VideoCard({ video }) {
 
         <div className="video-stats-pills">
           <div className="stat-pill pill-green">
-            <i className="fa-solid fa-arrow-trend-up"></i> {video.metrics.multiplier}x
+            <i className="fa-solid fa-arrow-trend-up"></i> {metrics.multiplier}x
           </div>
           <div className="stat-pill pill-blue">
             <i className="fa-regular fa-eye"></i> {formatNumber(video.views)}

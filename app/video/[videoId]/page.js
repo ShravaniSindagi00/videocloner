@@ -15,11 +15,15 @@ import Actions from '@/components/Actions';
 import Metrics from '@/components/Metrics';
 import Description from '@/components/Description';
 import Transcript from '@/components/Transcript';
+import CrossPlatformStats from '@/components/CrossPlatformStats';
+import ViralDNA from '@/components/video/ViralDNA';
+import CreativeBrief from '@/components/video/CreativeBrief';
 
 export default function VideoDetailPage({ params }) {
     const { videoId } = use(params);
     const router = useRouter();
     const [activeSection, setActiveSection] = useState('actions');
+    const [showBrief, setShowBrief] = useState(false);
 
     // Custom hook encapsulates data fetching logic
     const { video, loading, analysis, analysisLoading } = useVideoDetail(videoId);
@@ -66,7 +70,13 @@ export default function VideoDetailPage({ params }) {
                     <div className="flex flex-col gap-8">
                         <VideoNavigation activeSection={activeSection} setActiveSection={setActiveSection} />
                         {/* Conditional rendering managed by parent */}
-                        {activeSection === 'actions' && <Actions analysis={analysis} analysisLoading={analysisLoading} />}
+                        {activeSection === 'actions' && (
+                            <Actions
+                                analysis={analysis}
+                                analysisLoading={analysisLoading}
+                                onGenerateBrief={() => setShowBrief(true)}
+                            />
+                        )}
 
                         {(activeSection === 'actions' || activeSection === 'metrics') && (
                             <Metrics video={video} engPercent={engPercent} />
@@ -79,9 +89,23 @@ export default function VideoDetailPage({ params }) {
                         {activeSection === 'transcript' && (
                             <Transcript analysis={analysis} analysisLoading={analysisLoading} />
                         )}
+
+                        {activeSection === 'cross-platform' && (
+                            <CrossPlatformStats video={video} />
+                        )}
+
+                        {activeSection === 'dna' && (
+                            <ViralDNA video={video} analysis={analysis} />
+                        )}
                     </div>
                 </div>
             </div>
+
+            <CreativeBrief
+                video={video}
+                isOpen={showBrief}
+                onClose={() => setShowBrief(false)}
+            />
         </Layout>
     );
 }

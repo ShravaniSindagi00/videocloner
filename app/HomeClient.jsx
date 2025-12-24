@@ -240,6 +240,8 @@ export default function HomeClient() {
                         creators={creators}
                         selectedChannel={selectedChannelForAnalytics}
                         onChannelChange={setSelectedChannelForAnalytics}
+                        settings={settings}
+                        onUpdateSettings={updateSettings}
                     />
                 );
 
@@ -248,7 +250,28 @@ export default function HomeClient() {
         }
     };
 
-    /* Settings watcher */
+    const updateSettings = (newSettings) => {
+        const merged = { ...settings, ...newSettings };
+        setSettings(merged);
+        Storage.set('sa_settings', merged);
+
+        // Trigger re-analysis immediately
+        const original = videos.map(v => {
+            const { stats, metrics, outlier, ...o } = v;
+            return o;
+        });
+
+        const analyzed = Analytics.analyze(
+            original,
+            merged.viralThreshold,
+            merged.viralMinViews
+        );
+
+        setVideos(analyzed);
+        Storage.set('sa_videos', analyzed);
+    };
+
+    /* Settings watcher - Keep as backup for cross-tab sync but relying on direct update mainly */
     useEffect(() => {
         const interval = setInterval(() => {
             const saved = Storage.get('sa_settings', settings);

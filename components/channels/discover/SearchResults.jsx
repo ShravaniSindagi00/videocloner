@@ -1,6 +1,6 @@
 import ChannelCard from './ChannelCard';
 
-export default function SearchResults({ results, query, setHasSearched }) {
+export default function SearchResults({ results, query, setHasSearched, onAdd, onFindSimilar, addedChannels = {} }) {
     return (
         <div>
             {/* Results header */}
@@ -31,7 +31,13 @@ export default function SearchResults({ results, query, setHasSearched }) {
             {results.length > 0 ? (
                 <div className="flex flex-col gap-3">
                     {results.map((channel) => (
-                        <ChannelCard key={channel.id} channel={channel} />
+                        <ChannelCard
+                            key={channel.id}
+                            channel={channel}
+                            onAdd={onAdd}
+                            isAdded={addedChannels[channel.id]}
+                            onFindSimilar={() => onFindSimilar(channel)}
+                        />
                     ))}
                 </div>
             ) : (
