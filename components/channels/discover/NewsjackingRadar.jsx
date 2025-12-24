@@ -11,36 +11,136 @@ export default function NewsjackingRadar({ onTopicClick }) {
     ]);
 
     return (
-        <div className="w-full max-w-3xl mx-auto mb-10 overflow-hidden">
-            <div className="flex items-center gap-2 mb-3">
-                <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded animate-pulse">
+        <div
+            style={{
+                width: '100%',
+                maxWidth: 768,
+                margin: '0 auto 40px',
+                overflow: 'hidden'
+            }}
+        >
+            <div
+                style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginBottom: 12
+                }}
+            >
+                <span
+                    style={{
+                        backgroundColor: '#ef4444',
+                        color: '#fff',
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        animation: 'pulse 1.5s infinite'
+                    }}
+                >
                     LIVE
                 </span>
-                <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest">
+
+                <h3
+                    style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: '#6b7280',
+                        letterSpacing: 1.5,
+                        textTransform: 'uppercase'
+                    }}
+                >
                     Newsjacking Radar
                 </h3>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div
+                style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                    gap: 12
+                }}
+            >
                 {trends.map((trend) => (
                     <button
                         key={trend.id}
                         onClick={() => onTopicClick(trend.topic)}
-                        className="bg-white border border-gray-100 p-3 rounded-lg shadow-sm hover:shadow-md hover:border-red-100 transition-all text-left group"
+                        style={{
+                            backgroundColor: '#ffffff',
+                            border: '1px solid #f3f4f6',
+                            padding: 12,
+                            borderRadius: 10,
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s ease'
+                        }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.boxShadow = '0 6px 14px rgba(0,0,0,0.08)';
+                            e.currentTarget.style.borderColor = '#fecaca';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.boxShadow = '0 1px 2px rgba(0,0,0,0.05)';
+                            e.currentTarget.style.borderColor = '#f3f4f6';
+                        }}
                     >
-                        <div className="flex justify-between items-start mb-1">
-                            <span className="text-xs font-medium text-gray-400">
+                        <div
+                            style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                marginBottom: 4
+                            }}
+                        >
+                            <span
+                                style={{
+                                    fontSize: 12,
+                                    color: '#9ca3af',
+                                    fontWeight: 500
+                                }}
+                            >
                                 #{trend.id}
                             </span>
-                            <span className="text-green-600 text-xs font-bold flex items-center gap-1 bg-green-50 px-1.5 py-0.5 rounded">
+
+                            <span
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 4,
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    color: '#16a34a',
+                                    backgroundColor: '#dcfce7',
+                                    padding: '2px 6px',
+                                    borderRadius: 6
+                                }}
+                            >
                                 <i className="fa-solid fa-arrow-trend-up"></i>
                                 {trend.velocity}%
                             </span>
                         </div>
-                        <h4 className="font-bold text-gray-800 text-sm group-hover:text-red-600 transition-colors truncate">
+
+                        <h4
+                            style={{
+                                fontSize: 14,
+                                fontWeight: 700,
+                                color: '#1f2937',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis'
+                            }}
+                        >
                             {trend.topic}
                         </h4>
-                        <div className="text-[10px] text-gray-400 mt-1 flex gap-2">
+
+                        <div
+                            style={{
+                                marginTop: 4,
+                                fontSize: 10,
+                                color: '#9ca3af',
+                                display: 'flex',
+                                gap: 6
+                            }}
+                        >
                             <span>Vol: {trend.volume}</span>
                             <span>•</span>
                             <span>{trend.sentiment}</span>
