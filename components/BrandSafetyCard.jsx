@@ -48,44 +48,115 @@ export default function BrandSafetyCard({ channel, video }) {
 
         // Determine Level
         let level = 'SAFE';
-        let color = 'bg-green-100 text-green-700';
-        let icon = 'fa-shield-check';
+        let theme = {
+            background: 'rgba(220, 252, 231, 0.5)', // green-100 @ 50%
+            color: '#15803d', // green-700
+            borderColor: 'rgba(21, 128, 61, 0.2)' // green-700 @ 20%
+        };
+        // fa-shield-check is Pro only, employing fa-shield (free) as fallback
+        let icon = 'fa-shield';
 
         if (score < 40) {
             level = 'RISKY';
-            color = 'bg-red-100 text-red-700';
+            theme = {
+                background: 'rgba(254, 226, 226, 0.5)', // red-100 @ 50%
+                color: '#b91c1c', // red-700
+                borderColor: 'rgba(185, 28, 28, 0.2)' // red-700 @ 20%
+            };
             icon = 'fa-triangle-exclamation';
+
         } else if (score < 80) {
             level = 'CAUTION';
-            color = 'bg-amber-100 text-amber-700';
+            theme = {
+                background: 'rgba(254, 243, 199, 0.5)', // amber-100 @ 50%
+                color: '#b45309', // amber-700
+                borderColor: 'rgba(180, 83, 9, 0.2)' // amber-700 @ 20%
+            };
             icon = 'fa-shield-halved';
         }
 
-        return { score, level, color, icon, risks };
+        return { score, level, theme, icon, risks };
     }, [channel, video]);
 
     if (!video && !channel) return null;
 
+    const styles = {
+        container: {
+            borderRadius: '0.5rem',
+            padding: '0.75rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.75rem',
+            backgroundColor: safetyData.theme.background,
+            color: safetyData.theme.color,
+            border: `1px solid ${safetyData.theme.borderColor}`,
+        },
+        iconWrapper: {
+            width: '2.5rem',
+            height: '2.5rem',
+            borderRadius: '9999px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: 'rgba(255, 255, 255, 0.6)',
+            fontSize: '1.25rem',
+            flexShrink: 0,
+        },
+        content: {
+            flex: 1,
+            minWidth: 0,
+        },
+        header: {
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+        },
+        label: {
+            fontWeight: 700,
+            fontSize: '0.875rem',
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em',
+            margin: 0,
+        },
+        score: {
+            fontWeight: 700,
+            fontSize: '1.125rem',
+        },
+        risksList: {
+            fontSize: '0.75rem',
+            marginTop: '0.25rem',
+            paddingLeft: '1rem',
+            opacity: 0.9,
+            listStyleType: 'disc',
+            margin: '0.25rem 0 0 0',
+        },
+        noRisksText: {
+            fontSize: '0.75rem',
+            opacity: 0.9,
+            margin: 0,
+        }
+    };
+
     return (
-        <div className={`rounded-lg p-3 flex items-center gap-3 ${safetyData.color} bg-opacity-50 border border-current border-opacity-20`}>
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center bg-white bg-opacity-60 text-xl`}>
+        <div style={styles.container}>
+            <div style={styles.iconWrapper}>
                 <i className={`fa-solid ${safetyData.icon}`}></i>
             </div>
 
-            <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                    <h4 className="font-bold text-sm uppercase tracking-wider">{safetyData.level} CANDIDATE</h4>
-                    <span className="font-bold text-lg">{safetyData.score}/100</span>
+            <div style={styles.content}>
+                <div style={styles.header}>
+                    <h4 style={styles.label}>{safetyData.level} CANDIDATE</h4>
+                    <span style={styles.score}>{safetyData.score}/100</span>
                 </div>
 
                 {safetyData.risks.length > 0 ? (
-                    <ul className="text-xs mt-1 list-disc pl-4 opacity-90">
+                    <ul style={styles.risksList}>
                         {safetyData.risks.map((r, i) => (
                             <li key={i}>{r.msg}</li>
                         ))}
                     </ul>
                 ) : (
-                    <p className="text-xs opacity-90">No visible brand risks detected.</p>
+                    <p style={styles.noRisksText}>No visible brand risks detected.</p>
                 )}
             </div>
         </div>

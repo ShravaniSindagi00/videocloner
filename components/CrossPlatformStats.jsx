@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { VideoMatcher } from '@/lib/video-matcher';
 import { Storage } from '@/lib/storage';
-import { YouTube } from '@/lib/youtube';
 import { TikTok } from '@/lib/tiktok';
 import { Instagram } from '@/lib/instagram';
 import { Analytics } from '@/lib/analytics';
@@ -17,6 +16,10 @@ export default function CrossPlatformStats({ video, creators }) {
     const [manualLinkUrl, setManualLinkUrl] = useState('');
     const [showLinkInput, setShowLinkInput] = useState(null); // 'tiktok' | 'instagram' | null
 
+    // Hover states
+    const [hoveredLinkCard, setHoveredLinkCard] = useState(null);
+    const [hoveredAddCard, setHoveredAddCard] = useState(null);
+
     useEffect(() => {
         loadMatches();
     }, [video]);
@@ -25,7 +28,6 @@ export default function CrossPlatformStats({ video, creators }) {
         setLoading(true);
         const allLinked = [];
 
-        // 1. Load manual links
         // 1. Load manual links and sanitize
         let manualLinks = VideoMatcher.getManualLinks(video.id);
 
@@ -177,10 +179,6 @@ export default function CrossPlatformStats({ video, creators }) {
             setManualLinkUrl('');
             setShowLinkInput(null);
 
-            // Also need to ensure the Creator is known? 
-            // The prompt says "ask user to enter channel if channel is not already added".
-            // We can check if we track this creator on the new platform.
-
         } catch (e) {
             alert('Failed to link video: ' + e.message);
         } finally {
@@ -194,41 +192,223 @@ export default function CrossPlatformStats({ video, creators }) {
         setLinkedVideos(updated);
     }
 
-    return (
-        <div className="metrics-container animate-fade-in">
-            <h3 className="text-lg font-semibold mb-4">Cross-Platform Performance</h3>
+    const styles = {
+        container: {
+            animation: 'fadeIn 0.5s ease-out'
+        },
+        title: {
+            fontSize: '1.125rem',
+            lineHeight: '1.75rem',
+            fontWeight: 600,
+            marginBottom: '1rem',
+        },
+        grid: {
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+            gap: '1rem',
+        },
+        card: (isBest) => ({
+            border: isBest ? '1px solid transparent' : '1px solid #bfdbfe',
+            borderRadius: '0.5rem',
+            padding: '0.5rem',
+            position: 'relative',
+            backgroundColor: isBest ? '#fffbeb' : '#eff6ff',
+            boxShadow: isBest ? '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)' : 'none',
+            // Mimic ring-2 ring-amber-100 logic roughly with border/outline if needed, 
+            // but border-amber-400 is usually enough visual distinction.
+            borderColor: isBest ? '#fbbf24' : '#bfdbfe',
+            outline: isBest ? '2px solid #fef3c7' : 'none',
+        }),
+        bestPerformerBadge: {
+            position: 'absolute',
+            top: '-0.75rem',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: '#f59e0b',
+            color: 'white',
+            padding: '0.25rem 0.75rem',
+            borderRadius: '9999px',
+            fontSize: '0.75rem',
+            fontWeight: 700,
+            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+            zIndex: 30,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.25rem',
+            whiteSpace: 'nowrap'
+        },
+        trophyIcon: {
+            color: '#fde68a'
+        },
+        originalBadge: {
+            position: 'absolute',
+            top: '0.5rem',
+            right: '0.5rem',
+            fontSize: '0.75rem',
+            fontWeight: 700,
+            color: '#2563eb',
+            backgroundColor: '#dbeafe',
+            padding: '0.25rem 0.5rem',
+            borderRadius: '0.25rem',
+        },
+        linkedCard: (id, isBest) => ({
+            border: '1px solid',
+            borderColor: isBest ? '#fbbf24' : '#e5e7eb',
+            borderRadius: '0.5rem',
+            position: 'relative',
+            backgroundColor: 'white',
+            overflow: 'hidden',
+            outline: isBest ? '2px solid #fef3c7' : 'none',
+            boxShadow: isBest ? '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)' : 'none',
+            zIndex: isBest ? 10 : 'auto',
+        }),
+        removeButton: (isHovered) => ({
+            position: 'absolute',
+            top: '0.5rem',
+            right: '0.5rem',
+            color: 'white',
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            width: '2rem',
+            height: '2rem',
+            borderRadius: '9999px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 20,
+            cursor: 'pointer',
+            border: 'none',
+            backdropFilter: 'blur(4px)',
+            transition: 'opacity 0.2s, background-color 0.2s',
+            opacity: isHovered ? 1 : 0,
+        }),
+        manualBadgeContainer: {
+            position: 'absolute',
+            top: '0.5rem',
+            left: '0.5rem',
+            zIndex: 20,
+        },
+        manualBadge: {
+            backgroundColor: '#2563eb',
+            color: 'white',
+            padding: '0.125rem 0.5rem',
+            borderRadius: '0.25rem',
+            fontSize: '10px',
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em',
+            boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+        },
+        addCard: (platform) => ({
+            border: '2px dashed',
+            borderColor: hoveredAddCard === platform ? '#93c5fd' : '#e5e7eb',
+            borderRadius: '0.5rem',
+            padding: '1.5rem',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textAlign: 'center',
+            transition: 'border-color 0.2s',
+            minHeight: '200px', // approximate height to match others
+        }),
+        platformIcon: {
+            fontSize: '1.875rem',
+            lineHeight: '2.25rem',
+            marginBottom: '0.75rem',
+            color: '#d1d5db',
+        },
+        inputContainer: {
+            width: '100%',
+        },
+        input: {
+            width: '100%',
+            padding: '0.5rem',
+            border: '1px solid #e5e7eb',
+            borderRadius: '0.25rem',
+            marginBottom: '0.5rem',
+            fontSize: '0.875rem',
+        },
+        buttonGroup: {
+            display: 'flex',
+            gap: '0.5rem',
+            justifyContent: 'center',
+        },
+        confirmButton: {
+            padding: '0.25rem 0.75rem',
+            backgroundColor: '#2563eb',
+            color: 'white',
+            borderRadius: '0.25rem',
+            fontSize: '0.875rem',
+            border: 'none',
+            cursor: 'pointer',
+        },
+        cancelButton: {
+            padding: '0.25rem 0.75rem',
+            backgroundColor: '#e5e7eb',
+            color: '#374151',
+            borderRadius: '0.25rem',
+            fontSize: '0.875rem',
+            border: 'none',
+            cursor: 'pointer',
+        },
+        noLinkText: {
+            color: '#6b7280',
+            fontSize: '0.875rem',
+            marginBottom: '0.75rem',
+            margin: 0,
+        },
+        addLinkButton: {
+            color: '#2563eb',
+            fontWeight: 500,
+            fontSize: '0.875rem',
+            textDecoration: 'none',
+            border: 'none',
+            background: 'none',
+            cursor: 'pointer',
+            padding: 0,
+        },
+    };
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    return (
+        <div style={styles.container}>
+            <h3 style={styles.title}>Cross-Platform Performance</h3>
+
+            <div style={styles.grid}>
                 {/* Source Video (Current) */}
-                <div className={`border rounded-lg p-4 relative ${bestPerformerId === video.id ? 'border-amber-400 bg-amber-50 shadow-md ring-2 ring-amber-100' : 'border-blue-200 bg-blue-50'}`}>
+                <div style={styles.card(bestPerformerId === video.id)}>
                     {bestPerformerId === video.id && (
-                        <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-amber-500 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg z-30 flex items-center gap-1">
-                            <i className="fa-solid fa-trophy text-yellow-200"></i> BEST PERFORMER
+                        <div style={styles.bestPerformerBadge}>
+                            <i className="fa-solid fa-trophy" style={styles.trophyIcon}></i> BEST PERFORMER
                         </div>
                     )}
-                    <div className="absolute top-2 right-2 text-xs font-bold text-blue-600 bg-blue-100 px-2 py-1 rounded">ORIGINAL</div>
+                    <div style={styles.originalBadge}>ORIGINAL</div>
                     <VideoCard video={video} />
                 </div>
 
                 {/* Linked Videos */}
                 {linkedVideos.map((v) => (
-                    <div key={v.id} className={`border rounded-lg relative bg-white overflow-hidden group ${bestPerformerId === v.id ? 'border-amber-400 shadow-md ring-2 ring-amber-100 z-10' : 'border-gray-200'}`}>
+                    <div
+                        key={v.id}
+                        style={styles.linkedCard(v.id, bestPerformerId === v.id)}
+                        onMouseEnter={() => setHoveredLinkCard(v.id)}
+                        onMouseLeave={() => setHoveredLinkCard(null)}
+                    >
                         {bestPerformerId === v.id && (
-                            <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-amber-500 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg z-30 flex items-center gap-1">
-                                <i className="fa-solid fa-trophy text-yellow-200"></i> BEST PERFORMER
+                            <div style={styles.bestPerformerBadge}>
+                                <i className="fa-solid fa-trophy" style={styles.trophyIcon}></i> BEST PERFORMER
                             </div>
                         )}
                         <button
                             onClick={() => removeLink(v.id)}
-                            className="absolute top-2 right-2 text-white bg-black/50 hover:bg-red-600 rounded-full w-8 h-8 flex items-center justify-center z-20 backdrop-blur-sm transition-all opacity-0 group-hover:opacity-100"
+                            style={styles.removeButton(hoveredLinkCard === v.id)}
                             title="Remove link"
                         >
                             <i className="fa-solid fa-trash text-xs"></i>
                         </button>
 
                         {v.matchType === 'manual' && (
-                            <div className="absolute top-2 left-2 z-20">
-                                <span className="bg-blue-600 text-white px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shadow-sm">
+                            <div style={styles.manualBadgeContainer}>
+                                <span style={styles.manualBadge}>
                                     Manual Link
                                 </span>
                             </div>
@@ -244,30 +424,39 @@ export default function CrossPlatformStats({ video, creators }) {
                     if (existing) return null;
 
                     return (
-                        <div key={platform} className="border-2 border-dashed border-gray-200 rounded-lg p-6 flex flex-col items-center justify-center text-center hover:border-blue-300 transition-colors">
-                            <i className={`fa-brands fa-${platform} text-3xl mb-3 text-gray-300`}></i>
+                        <div
+                            key={platform}
+                            style={styles.addCard(platform)}
+                            onMouseEnter={() => setHoveredAddCard(platform)}
+                            onMouseLeave={() => setHoveredAddCard(null)}
+                        >
+                            <i className={`fa-brands fa-${platform}`} style={styles.platformIcon}></i>
 
                             {showLinkInput === platform ? (
-                                <div className="w-full">
+                                <div style={styles.inputContainer}>
                                     <input
                                         type="text"
-                                        className="w-full p-2 border rounded mb-2 text-sm"
+                                        style={styles.input}
                                         placeholder={`Paste ${platform} URL...`}
                                         value={manualLinkUrl}
                                         onChange={e => setManualLinkUrl(e.target.value)}
                                         autoFocus
                                     />
-                                    <div className="flex gap-2 justify-center">
+                                    <div style={styles.buttonGroup}>
                                         <button
                                             onClick={() => handleAddManualLink(platform)}
                                             disabled={loading}
-                                            className="px-3 py-1 bg-blue-600 text-white rounded text-sm hover:bg-blue-700"
+                                            style={{
+                                                ...styles.confirmButton,
+                                                opacity: loading ? 0.7 : 1,
+                                                backgroundColor: hoveredAddCard === platform ? '#1d4ed8' : '#2563eb'
+                                            }}
                                         >
                                             {loading ? 'Adding...' : 'Link'}
                                         </button>
                                         <button
                                             onClick={() => setShowLinkInput(null)}
-                                            className="px-3 py-1 bg-gray-200 text-gray-700 rounded text-sm hover:bg-gray-300"
+                                            style={styles.cancelButton}
                                         >
                                             Cancel
                                         </button>
@@ -275,10 +464,13 @@ export default function CrossPlatformStats({ video, creators }) {
                                 </div>
                             ) : (
                                 <div>
-                                    <p className="text-gray-500 text-sm mb-3">No {platform} version linked</p>
+                                    <p style={styles.noLinkText}>No {platform} version linked</p>
                                     <button
                                         onClick={() => setShowLinkInput(platform)}
-                                        className="text-blue-600 font-medium text-sm hover:underline"
+                                        style={{
+                                            ...styles.addLinkButton,
+                                            textDecoration: hoveredAddCard === platform ? 'underline' : 'none'
+                                        }}
                                     >
                                         + Add Manual Link
                                     </button>
