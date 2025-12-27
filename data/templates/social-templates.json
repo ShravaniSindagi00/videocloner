@@ -1,0 +1,122 @@
+[
+    {
+        "id": "product_launch",
+        "emoji": "🚀",
+        "title": "Product launch: Let's ship something great",
+        "description": "You've built something amazing — now it's time to tell the world. Share your product with pride.",
+        "category": "product",
+        "template": "Big news: [Product Name] is live! 🎉\n\nAfter [X months/weeks] of work, we're thrilled to introduce [what it does in one line].\n\nHere's what makes it special:\n- [Feature 1]\n- [Feature 2]\n- [Feature 3]\n\nReady to try it? [Link]\n\n[Your thoughts or call-to-action]"
+    },
+    {
+        "id": "behind_scenes",
+        "emoji": "✨",
+        "title": "Behind the scenes: How we made this",
+        "description": "Pull back the curtain. Give your audience a rare glimpse into your creative process or workflow.",
+        "category": "storytelling",
+        "template": "Ever wondered how we [achieve X]? Let me show you. 👀\n\nStep 1: [First step in the process]\nStep 2: [What happens next]\nStep 3: [The final touch]\n\nThe result? [Outcome or lesson learned]\n\nWhat part of your process would you love to show?"
+    },
+    {
+        "id": "customer_spotlight",
+        "emoji": "💬",
+        "title": "Customer spotlight: Real stories",
+        "description": "Let your customers' success speak for you. Highlight how your product helped solve a real problem.",
+        "category": "social_proof",
+        "template": "[Customer name] had a challenge: [problem they faced]\n\nHere's how [your product/service] helped:\n\"[Customer quote]\"\n\nThe result:\n- [Metric or outcome 1]\n- [Metric or outcome 2]\n\nCurious if this could work for you? [Link or CTA]"
+    },
+    {
+        "id": "tips_list",
+        "emoji": "💡",
+        "title": "Quick tips: [X] ways to improve [Y]",
+        "description": "Share actionable advice your audience can use today. Make it scannable, valuable, and easy to save.",
+        "category": "educational",
+        "template": "[X] tips for [achieving Y]:\n\n1. [Tip #1 - keep it practical]\n2. [Tip #2 - add context if needed]\n3. [Tip #3 - show the benefit]\n4. [Tip #4 - make it specific]\n5. [Tip #5 - give them a win]\n\nWhich one are you trying first? 👇"
+    },
+    {
+        "id": "thought_leader",
+        "emoji": "🧠",
+        "title": "Unpopular opinion: [Your hot take]",
+        "description": "Take a stand and spark a conversation. Share a perspective that challenges the norm.",
+        "category": "thought_leadership",
+        "template": "Unpopular opinion: [Your contrarian take]\n\nHere's why:\n\n[Reason 1 that backs up your point]\n[Reason 2 with a real example]\n[Final thought on why this matters]\n\nDo you agree or disagree? Let's discuss. 💬"
+    },
+    {
+        "id": "milestone_celebration",
+        "emoji": "🎉",
+        "title": "We just hit [milestone]!",
+        "description": "Celebrate wins with your community. Whether it's big or small, let people share in your success.",
+        "category": "community",
+        "template": "We did it! 🎉\n\nWe just [hit X milestone] and honestly, we couldn't have done it without you.\n\nSome highlights:\n- [What got you here]\n- [Who helped along the way]\n- [What this means for the future]\n\nThank you for being part of this journey. Here's to what's next! 🚀"
+    },
+    {
+        "id": "how_to_guide",
+        "emoji": "📝",
+        "title": "How to [do X] in [Y] steps",
+        "description": "Break down a complex task into simple, actionable steps your audience can follow.",
+        "category": "educational",
+        "template": "How to [achieve X] in [Y] steps:\n\nStep 1: [Clear, actionable instruction]\nStep 2: [What to do next]\nStep 3: [Next step with context]\nStep 4: [Keep it specific]\nStep 5: [End with the result]\n\nBonus tip: [Extra insight or shortcut]\n\nTry it out and let me know how it goes!"
+    },
+    {
+        "id": "common_mistakes",
+        "emoji": "🚫",
+        "title": "[X] mistakes you're probably making with [Y]",
+        "description": "Help your audience avoid pitfalls. Call out the errors they might not even know they're making.",
+        "category": "educational",
+        "template": "[X] mistakes I see people make with [Y]:\n\n❌ [Mistake #1]\n✅ Do this instead: [Better approach]\n\n❌ [Mistake #2]\n✅ Try this: [Alternative]\n\n❌ [Mistake #3]\n✅ Here's how to fix it: [Solution]\n\nWhich one surprised you?"
+    },
+    {
+        "id": "ask_question",
+        "emoji": "❓",
+        "title": "Let's talk: [Question for your audience]",
+        "description": "Spark engagement by asking a meaningful question. Make it open-ended and easy to answer.",
+        "category": "engagement",
+        "template": "Quick question for you:\n\n[Thoughtful, open-ended question]\n\nFor me, [your answer and why it matters to you].\n\nWhat about you? Drop your answer in the comments 👇"
+    },
+    {
+        "id": "trend_response",
+        "emoji": "🗣️",
+        "title": "What no one's saying about this trend",
+        "description": "Take a trend that's everywhere — and dig deeper. What are people missing?",
+        "category": "thought_leadership",
+        "template": "Everyone's talking about [trending topic], but here's what's being overlooked:\n\n[Your unique angle or insight]\n\nWhy does this matter?\n\n[Explain the implications]\n\nWhat do you think? Am I onto something or off base? 💭"
+    },
+    {
+        "id": "book_recommendations",
+        "emoji": "📚",
+        "title": "Books that changed how I work",
+        "description": "Share a curated list of books that helped you level up in your career or craft.",
+        "category": "resources",
+        "template": "Books that changed how I [work/think/create]:\n\n📖 [Book #1]\nWhy it matters: [Key takeaway]\n\n📖 [Book #2]\nThe lesson: [What you learned]\n\n📖 [Book #3]\nGame-changer: [How it helped]\n\nWhat's a book that changed your perspective?"
+    },
+    {
+        "id": "tool_stack",
+        "emoji": "🛠️",
+        "title": "My favorite tools for [task]",
+        "description": "Share your go-to tools and why they work. Help your audience discover resources they didn't know they needed.",
+        "category": "resources",
+        "template": "My go-to tools for [specific task]:\n\n🔧 [Tool #1] → [What it does & why you love it]\n🔧 [Tool #2] → [How it saves you time/money]\n🔧 [Tool #3] → [The benefit it provides]\n\nBonus: [One more tool or hack]\n\nWhat tools do you swear by?"
+    },
+    {
+        "id": "myth_buster",
+        "emoji": "🔍",
+        "title": "Myth: [Common misconception]",
+        "description": "Debunk a widespread myth in your industry. Set the record straight with facts and clarity.",
+        "category": "educational",
+        "template": "Let's bust a myth:\n\n❌ Myth: [Common misconception]\n✅ Reality: [What's actually true]\n\nWhy this matters:\n[Explain the implications]\n\nHave you heard this before? What other myths should we tackle?"
+    },
+    {
+        "id": "before_after",
+        "emoji": "⚡",
+        "title": "Before vs. After: [Your transformation]",
+        "description": "Show the power of change. Compare where you started to where you are now.",
+        "category": "storytelling",
+        "template": "Before vs. After:\n\nBefore:\n[Where you started - paint the picture]\n\nAfter:\n[Where you are now - show the progress]\n\nWhat changed?\n[The key actions or mindset shifts]\n\nWhere are you in your journey?"
+    },
+    {
+        "id": "lesson_learned",
+        "emoji": "💭",
+        "title": "The lesson I learned the hard way",
+        "description": "Share a mistake or setback that taught you something valuable. Make it relatable and honest.",
+        "category": "storytelling",
+        "template": "A lesson I learned the hard way:\n\n[What went wrong or what you struggled with]\n\nWhat I learned:\n[The insight or realization]\n\nNow I:\n[How you do things differently]\n\nWhat's a lesson you learned from failure?"
+    }
+]

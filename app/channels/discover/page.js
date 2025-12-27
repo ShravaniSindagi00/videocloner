@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 import { YouTube } from '@/lib/youtube';
+import { Instagram } from '@/lib/instagram';
+import { TikTok } from '@/lib/tiktok';
 import { Storage } from '@/lib/storage';
 
 import Header from '@/components/channels/discover/Header';
@@ -18,17 +20,19 @@ export default function DiscoverChannelsPage() {
     const [results, setResults] = useState([]);
     const [loading, setLoading] = useState(false);
     const [sortOrder, setSortOrder] = useState('relevance');
+    // Added Channels map: key = id, value = status ('complete' | 'syncing' | 'error' | true)
     const [addedChannels, setAddedChannels] = useState({});
 
-    // Load existing channels to prevent duplicates and mark as added
+    // Load existing channels
     useEffect(() => {
         const saved = Storage.get('sa_creators', []);
         const map = {};
-        saved.forEach(c => map[c.id] = true);
+        // Mark existing as complete (or true)
+        saved.forEach(c => map[c.id] = 'complete');
         setAddedChannels(map);
     }, []);
 
-    // Helper to extract topics from description
+    // Helper to extract topics
     const extractTopics = (description, query) => {
         if (!description) return [query, 'Content', 'Videos'];
         const words = description.split(/\s+/).filter(w => w.length > 4);
@@ -57,13 +61,15 @@ export default function DiscoverChannelsPage() {
         setResults([]);
 
         try {
-            const data = await YouTube.searchChannels(query, { order: sortOrder });
-            if (data && data.channels) {
-                // Enhance with topics
-                const enhancedResults = data.channels.map(ch => ({
+            // Use Unified Search with Smart Discovery Mode (OSINT)
+            const data = await YouTube.unifiedSearch(query, 'smart');
+
+            if (data && data.results) {
+                // Enhance with topics if missing
+                const enhancedResults = data.results.map(ch => ({
                     ...ch,
                     bio: ch.description || 'No description available',
-                    topics: extractTopics(ch.description, query)
+                    topics: extractTopics(ch.description || '', query)
                 }));
                 setResults(enhancedResults);
             } else {
@@ -71,7 +77,7 @@ export default function DiscoverChannelsPage() {
             }
         } catch (error) {
             console.error("Search failed:", error);
-            alert("Failed to search channels. Please try again.");
+            alert("Failed to search. Please try again.");
             setResults([]);
         } finally {
             setHasSearched(true);
@@ -79,36 +85,83 @@ export default function DiscoverChannelsPage() {
         }
     };
 
-    const handleAddChannel = (channel) => {
-        // Optimistic update
-        setAddedChannels(prev => ({ ...prev, [channel.id]: true }));
+    const handleAddChannel = async (channel) => {
+        // Prevent adding if already added
+        if (addedChannels[channel.id] === 'complete' || addedChannels[channel.id] === 'syncing') return;
 
-        const savedCreators = Storage.get('sa_creators', []);
+        // Optimistic update: Mark as syncing
+        setAddedChannels(prev => ({ ...prev, [channel.id]: 'syncing' }));
 
-        // Avoid duplicate adds
-        if (savedCreators.find(c => c.id === channel.id)) return;
+        try {
+            const savedCreators = Storage.get('sa_creators', []);
 
-        const newCreator = {
-            id: channel.id,
-            name: channel.name,
-            subscriberCount: channel.followers || 0,
-            avatar: channel.avatar,
-            platform: 'youtube'
-        };
+            // Double check existence
+            if (savedCreators.find(c => c.id === channel.id)) {
+                setAddedChannels(prev => ({ ...prev, [channel.id]: 'complete' }));
+                return;
+            }
 
-        const updated = [...savedCreators, newCreator];
-        Storage.set('sa_creators', updated);
+            const newCreator = {
+                id: channel.id,
+                name: channel.title || channel.name, // Unified API uses title
+                subscriberCount: channel.followers || channel.subscriberCount || 0,
+                avatar: channel.avatar,
+                platform: channel.platform || 'youtube',
+                handle: channel.handle
+            };
 
-        // Trigger fetch of videos for this channel if needed?
-        // HomeClient will pick this up on remount, but won't auto-fetch videos unless we trigger it.
-        // For now, adding the creator is enough. Video fetch happens on main Dashboard load if videos count is 0.
+            const updatedCreators = [...savedCreators, newCreator];
+            Storage.set('sa_creators', updatedCreators);
+
+            // Ingestion: Fetch Videos
+            let newVideos = [];
+            const platform = newCreator.platform;
+
+            if (platform === 'youtube') {
+                newVideos = await YouTube.fetchVideos(channel.id);
+            } else if (platform === 'instagram') {
+                // Use handle for IG
+                newVideos = await Instagram.fetchVideos(channel.handle || channel.id);
+            } else if (platform === 'tiktok') {
+                // Use handle for TikTok
+                newVideos = await TikTok.fetchVideos(channel.handle || channel.id);
+            }
+
+            if (newVideos.length > 0) {
+                const currentVideos = Storage.get('sa_videos', []);
+                // Filter out duplicates just in case
+                const existingIds = new Set(currentVideos.map(v => v.id));
+                const uniqueNew = newVideos.filter(v => !existingIds.has(v.id));
+
+                const combined = [...currentVideos, ...uniqueNew];
+                Storage.set('sa_videos', combined);
+            }
+
+            // Mark complete
+            setAddedChannels(prev => ({ ...prev, [channel.id]: 'complete' }));
+
+        } catch (e) {
+            console.error("Ingestion failed", e);
+            // Revert state or show error? For now, revert to not added so user can retry
+            // Or keep as error state
+            alert(`Failed to sync videos: ${e.message}`);
+            setAddedChannels(prev => {
+                const copy = { ...prev };
+                delete copy[channel.id];
+                return copy;
+            });
+            // Also invoke cleanup of creator from storage if it was partial?
+            // Ideally yes, but simpler to leave creator added but without videos than to have broken state.
+            // Actually, if video fetch fails, we still have the creator.
+            setAddedChannels(prev => ({ ...prev, [channel.id]: 'complete' })); // Mark as added anyway
+        }
     };
 
     const handleFindSimilar = async (channel) => {
         // Use the channel's topics or name to find similar channels
         const similarQuery = channel.topics && channel.topics.length > 0
             ? channel.topics.slice(0, 2).join(' ')
-            : `similar to ${channel.name}`;
+            : `similar to ${channel.name || channel.title}`;
 
         setQuery(similarQuery);
         setHasSearched(false); // Reset to show loading state or clear previous
@@ -118,12 +171,15 @@ export default function DiscoverChannelsPage() {
         try {
             // Artificial delay for UX
             await new Promise(r => setTimeout(r, 600));
-            const data = await YouTube.searchChannels(similarQuery, { order: 'relevance' });
-            if (data && data.channels) {
-                const enhancedResults = data.channels.map(ch => ({
+
+            // Unified Search for lookalikes
+            const data = await YouTube.unifiedSearch(similarQuery);
+
+            if (data && data.results) {
+                const enhancedResults = data.results.map(ch => ({
                     ...ch,
                     bio: ch.description || 'No description available',
-                    topics: extractTopics(ch.description, similarQuery)
+                    topics: extractTopics(ch.description || '', similarQuery)
                 }));
                 // Filter out the original channel from results if present
                 setResults(enhancedResults.filter(c => c.id !== channel.id));
@@ -182,6 +238,7 @@ export default function DiscoverChannelsPage() {
                         onAdd={handleAddChannel}
                         onFindSimilar={handleFindSimilar}
                         addedChannels={addedChannels}
+                    // Note: ChannelCard inside SearchResults needs to handle the status string from addedChannels
                     />
                 )}
             </div>

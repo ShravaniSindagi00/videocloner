@@ -7,6 +7,26 @@ export default function CreativeBrief({ video, isOpen, onClose }) {
 
     const [format, setFormat] = useState('Short-form');
     const [tone, setTone] = useState('Energetic');
+    const [selectedStyleId, setSelectedStyleId] = useState('');
+    const [savedStyles, setSavedStyles] = useState([]);
+
+    // Load styles
+    useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const styles = JSON.parse(localStorage.getItem('sa_styles') || '[]');
+                setSavedStyles(styles);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+    }, []);
+
+    const getStyleInstruction = () => {
+        if (!selectedStyleId) return '';
+        const style = savedStyles.find(s => s.id === selectedStyleId);
+        return style ? `\n\nSTYLE GUIDE:\n${style.prompt}` : '';
+    };
 
     const hookIdea = video.title.includes('?')
         ? `Start with the question: "${video.title}"`
@@ -15,7 +35,7 @@ export default function CreativeBrief({ video, isOpen, onClose }) {
     const handleCopy = () => {
         const briefText = `
 CREATIVE BRIEF: ${video.title}
-Format: ${format} | Tone: ${tone}
+Format: ${format} | Tone: ${tone}${getStyleInstruction()}
 
 HOOK (0-3s):
 ${hookIdea}
@@ -167,6 +187,40 @@ NOTES:
                                 <option>Calm/ASMR</option>
                             </select>
                         </div>
+
+                        {/* Style Filter */}
+                        {savedStyles.length > 0 && (
+                            <div style={{ flex: 1 }}>
+                                <label
+                                    style={{
+                                        display: 'block',
+                                        fontSize: 10,
+                                        fontWeight: 700,
+                                        color: '#6b7280',
+                                        textTransform: 'uppercase',
+                                        marginBottom: 4,
+                                    }}
+                                >
+                                    My Style
+                                </label>
+                                <select
+                                    value={selectedStyleId}
+                                    onChange={(e) => setSelectedStyleId(e.target.value)}
+                                    style={{
+                                        width: '100%',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: 8,
+                                        padding: 8,
+                                        fontSize: 14,
+                                    }}
+                                >
+                                    <option value="">Default Tone</option>
+                                    {savedStyles.map(s => (
+                                        <option key={s.id} value={s.id}>{s.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
                     </div>
 
                     {/* Brief Output */}
@@ -185,7 +239,7 @@ NOTES:
                         }}
                     >
                         {`CREATIVE BRIEF: ${video.title}
-Format: ${format} | Tone: ${tone}
+Format: ${format} | Tone: ${tone}${getStyleInstruction()}
 
 HOOK (0-3s):
 ${hookIdea}

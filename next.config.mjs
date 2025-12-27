@@ -16,6 +16,18 @@ const nextConfig = {
         protocol: 'https',
         hostname: '**.tiktokcdn-us.com',
       },
+      {
+        protocol: 'https',
+        hostname: 'scontent.cdninstagram.com',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.cdninstagram.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'yt3.ggpht.com',
+      },
     ],
   },
 };

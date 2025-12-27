@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import Navigation from './Navigation';
 import SettingsModal from './SettingsModal';
+import IdeaInbox from './IdeaInbox';
+import ContentIdeaWidget from './ContentIdeaWidget';
 
 export default function Layout({ children, currentView, onNavigate }) {
   // Use lazy initializer to read from localStorage
@@ -21,6 +23,7 @@ export default function Layout({ children, currentView, onNavigate }) {
   });
   const [showSettings, setShowSettings] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [showIdeaInbox, setShowIdeaInbox] = useState(true); // Always available, starts minimized
 
   const saveSettings = (newSettings) => {
     setSettings(newSettings);
@@ -42,6 +45,10 @@ export default function Layout({ children, currentView, onNavigate }) {
       <div className={`main-content ${isCollapsed ? 'collapsed' : ''}`}>
         {children}
       </div>
+
+      <IdeaInbox isOpen={showIdeaInbox} onToggle={() => setShowIdeaInbox(!showIdeaInbox)} />
+      <ContentIdeaWidget niche="social media" />
+
       <SettingsModal
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}

@@ -18,12 +18,14 @@ import Transcript from '@/components/Transcript';
 import CrossPlatformStats from '@/components/CrossPlatformStats';
 import ViralDNA from '@/components/video/ViralDNA';
 import CreativeBrief from '@/components/video/CreativeBrief';
+import RepurposeButton from '@/components/RepurposeButton';
 
 export default function VideoDetailPage({ params }) {
     const { videoId } = use(params);
     const router = useRouter();
     const [activeSection, setActiveSection] = useState('actions');
     const [showBrief, setShowBrief] = useState(false);
+    const [showRepurpose, setShowRepurpose] = useState(false);
 
     // Custom hook encapsulates data fetching logic
     const { video, loading, analysis, analysisLoading } = useVideoDetail(videoId);
@@ -71,11 +73,45 @@ export default function VideoDetailPage({ params }) {
                         <VideoNavigation activeSection={activeSection} setActiveSection={setActiveSection} />
                         {/* Conditional rendering managed by parent */}
                         {activeSection === 'actions' && (
-                            <Actions
-                                analysis={analysis}
-                                analysisLoading={analysisLoading}
-                                onGenerateBrief={() => setShowBrief(true)}
-                            />
+                            <>
+                                <Actions
+                                    analysis={analysis}
+                                    analysisLoading={analysisLoading}
+                                    onGenerateBrief={() => setShowBrief(true)}
+                                />
+
+                                {/* Quick Action Buttons */}
+                                <div style={{
+                                    display: 'flex',
+                                    gap: '12px',
+                                    marginTop: '16px'
+                                }}>
+                                    <button
+                                        onClick={() => setShowRepurpose(true)}
+                                        style={{
+                                            flex: 1,
+                                            padding: '12px 20px',
+                                            fontSize: '14px',
+                                            fontWeight: '600',
+                                            color: 'white',
+                                            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '8px',
+                                            transition: 'transform 0.2s'
+                                        }}
+                                        onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+                                        onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                                    >
+                                        <i className="fa-solid fa-recycle"></i>
+                                        Repurpose Content
+                                    </button>
+                                </div>
+                            </>
                         )}
 
                         {(activeSection === 'actions' || activeSection === 'metrics') && (
@@ -106,6 +142,14 @@ export default function VideoDetailPage({ params }) {
                 isOpen={showBrief}
                 onClose={() => setShowBrief(false)}
             />
+
+            {showRepurpose && (
+                <RepurposeButton
+                    video={video}
+                    isOpen={showRepurpose}
+                    onClose={() => setShowRepurpose(false)}
+                />
+            )}
         </Layout>
     );
 }

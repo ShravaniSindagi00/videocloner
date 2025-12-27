@@ -17,12 +17,30 @@ export default function Actions({ analysis, analysisLoading, onGenerateBrief }) 
         }
     };
 
+    const [selectedStyleId, setSelectedStyleId] = useState('');
+    const [savedStyles, setSavedStyles] = useState([]);
+
     const onRemixClick = () => {
+        const styles = localStorage.getItem('sa_styles');
+        if (styles) {
+            try {
+                setSavedStyles(JSON.parse(styles));
+            } catch (e) {
+                console.error('Failed to parse styles', e);
+            }
+        }
         setShowRemixModal(true);
     };
 
     const confirmRemix = () => {
-        localStorage.setItem('remix_prompt', remixPrompt);
+        let finalPrompt = remixPrompt;
+        if (selectedStyleId) {
+            const style = savedStyles.find(s => s.id === selectedStyleId);
+            if (style) {
+                finalPrompt += `\n\nStyle/Tone Instruction:\n${style.prompt}`;
+            }
+        }
+        localStorage.setItem('remix_prompt', finalPrompt);
         handleRemix();
         setShowRemixModal(false);
     };
@@ -109,6 +127,34 @@ export default function Actions({ analysis, analysisLoading, onGenerateBrief }) 
                                 marginBottom: '16px',
                                 fontSize: '0.875rem'
                             }}>How would you like to transform this content?</p>
+
+                            {savedStyles.length > 0 && (
+                                <div style={{ marginBottom: '12px' }}>
+                                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4b5563', marginBottom: '4px' }}>
+                                        Apply My Style (Optional)
+                                    </label>
+                                    <select
+                                        value={selectedStyleId}
+                                        onChange={(e) => setSelectedStyleId(e.target.value)}
+                                        style={{
+                                            width: '100%',
+                                            border: '1px solid #e5e7eb',
+                                            borderRadius: '8px',
+                                            padding: '8px',
+                                            fontSize: '14px',
+                                            outline: 'none',
+                                            backgroundColor: '#f9fafb'
+                                        }}
+                                    >
+                                        <option value="">No specific style</option>
+                                        {savedStyles.map(style => (
+                                            <option key={style.id} value={style.id}>
+                                                {style.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
 
                             <textarea
                                 style={{

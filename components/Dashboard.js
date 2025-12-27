@@ -1,16 +1,16 @@
 'use client';
 
-export default function Dashboard({ onNavigate }) {
+export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTemplateLibrary }) {
   return (
     <div className="welcome-container">
       <div className="welcome-header">
         <div style={{ fontSize: '16px', color: '#666', marginBottom: '8px' }}>👋 Hello, Joshua</div>
         <h2>What do you want to do today?</h2>
       </div>
-      
+
       <div className="action-cards-row">
-        <div 
-          className="action-card" 
+        <div
+          className="action-card"
           onClick={() => onNavigate('channels')}
         >
           <div className="action-icon">
@@ -20,9 +20,9 @@ export default function Dashboard({ onNavigate }) {
           <p>To learn from their success</p>
           <i className="fa-solid fa-arrow-right" style={{ marginTop: '20px', fontSize: '12px', opacity: 0.3 }}></i>
         </div>
-        
-        <div 
-          className="action-card" 
+
+        <div
+          className="action-card"
           onClick={() => onNavigate('videos')}
         >
           <div className="action-icon" style={{ color: '#22c55e' }}>
@@ -32,13 +32,68 @@ export default function Dashboard({ onNavigate }) {
           <p>And extract winning patterns</p>
           <i className="fa-solid fa-arrow-right" style={{ marginTop: '20px', fontSize: '12px', opacity: 0.3 }}></i>
         </div>
-        
-        <div className="action-card">
-          <div className="action-icon" style={{ color: '#a855f7' }}>
-            <i className="fa-solid fa-file-lines"></i>
+
+        <div
+          className="action-card"
+          onClick={onOpenContentStudio}
+          style={{ cursor: 'pointer' }}
+        >
+          <div className="action-icon" style={{ color: '#f59e0b' }}>
+            <i className="fa-solid fa-wand-magic-sparkles"></i>
           </div>
-          <h3>Write winning scripts</h3>
-          <p>Using proven hooks and styles</p>
+          <h3>AI Content Studio</h3>
+          <p>Generate multi-platform variations</p>
+          <i className="fa-solid fa-arrow-right" style={{ marginTop: '20px', fontSize: '12px', opacity: 0.3 }}></i>
+        </div>
+      </div>
+
+      <div className="action-cards-row" style={{ marginTop: '16px' }}>
+        <div
+          className="action-card"
+          onClick={onOpenTemplateLibrary}
+          style={{ cursor: 'pointer' }}
+        >
+          <div className="action-icon" style={{ color: '#8b5cf6' }}>
+            <i className="fa-solid fa-book"></i>
+          </div>
+          <h3>Template Library</h3>
+          <p>15 professional post templates</p>
+          <i className="fa-solid fa-arrow-right" style={{ marginTop: '20px', fontSize: '12px', opacity: 0.3 }}></i>
+        </div>
+
+        <div
+          className="action-card"
+          onClick={() => onNavigate('drafts')}
+        >
+          <div className="action-icon" style={{ color: '#ec4899' }}>
+            <i className="fa-solid fa-inbox"></i>
+          </div>
+          <h3>Draft Board</h3>
+          <p>Manage ideas to calendar</p>
+          <i className="fa-solid fa-arrow-right" style={{ marginTop: '20px', fontSize: '12px', opacity: 0.3 }}></i>
+        </div>
+
+        <div
+          className="action-card"
+          onClick={() => onNavigate('calendar')}
+        >
+          <div className="action-icon" style={{ color: '#06b6d4' }}>
+            <i className="fa-solid fa-calendar-days"></i>
+          </div>
+          <h3>Content Calendar</h3>
+          <p>Schedule posts with holidays</p>
+          <i className="fa-solid fa-arrow-right" style={{ marginTop: '20px', fontSize: '12px', opacity: 0.3 }}></i>
+        </div>
+
+        <div
+          className="action-card"
+          onClick={() => onNavigate('trend-radar')}
+        >
+          <div className="action-icon" style={{ color: '#3b82f6' }}>
+            <i className="fa-solid fa-radar"></i>
+          </div>
+          <h3>Trend Radar</h3>
+          <p>Real-time niche trends</p>
           <i className="fa-solid fa-arrow-right" style={{ marginTop: '20px', fontSize: '12px', opacity: 0.3 }}></i>
         </div>
       </div>

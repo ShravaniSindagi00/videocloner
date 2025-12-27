@@ -1,14 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useNewsjackingTrends } from '@/hooks/useNewsjackingTrends';
 
 export default function NewsjackingRadar({ onTopicClick }) {
-    const [trends] = useState([
-        { id: 1, topic: 'AI Wearables', velocity: 450, volume: 'High', sentiment: 'Mixed' },
-        { id: 2, topic: 'GPT-5 Rumors', velocity: 320, volume: 'Med', sentiment: 'Positive' },
-        { id: 3, topic: 'Creator Economy 2.0', velocity: 180, volume: 'Low', sentiment: 'Neutral' },
-        { id: 4, topic: 'Shorts vs Reels', velocity: 125, volume: 'High', sentiment: 'Controversial' },
-    ]);
+    const { trends } = useNewsjackingTrends();
 
     return (
         <div

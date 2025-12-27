@@ -3,11 +3,28 @@ import { useState } from 'react';
 import { formatNumber } from '@/lib/utils';
 import BrandSafetyCard from '@/components/BrandSafetyCard';
 
-export default function ChannelCard({ channel, onAdd, isAdded, onFindSimilar }) {
+export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFindSimilar }) {
     const [isCardHovered, setIsCardHovered] = useState(false);
     const [isAddHovered, setIsAddHovered] = useState(false);
     const [isSimilarHovered, setIsSimilarHovered] = useState(false);
     const [hoveredTopicIndex, setHoveredTopicIndex] = useState(null);
+
+    const isMock = channel.provenance === 'mock';
+
+    // Default to youtube if platform is missing
+    const platform = channel.platform || 'youtube';
+
+    const platformIcon = {
+        youtube: 'fa-youtube',
+        instagram: 'fa-instagram',
+        tiktok: 'fa-tiktok'
+    }[platform];
+
+    const platformColor = {
+        youtube: '#dc2626',
+        instagram: '#E1306C',
+        tiktok: '#000000'
+    }[platform];
 
     const styles = {
         card: {
@@ -22,6 +39,7 @@ export default function ChannelCard({ channel, onAdd, isAdded, onFindSimilar }) 
             height: '100%',
             display: 'flex',
             flexDirection: 'column',
+            position: 'relative'
         },
         headerContainer: {
             display: 'flex',
@@ -54,7 +72,7 @@ export default function ChannelCard({ channel, onAdd, isAdded, onFindSimilar }) 
             borderRadius: '9999px',
         },
         platformIcon: {
-            color: '#dc2626',
+            color: platformColor,
             fontSize: '14px',
             lineHeight: 1,
         },
@@ -111,11 +129,12 @@ export default function ChannelCard({ channel, onAdd, isAdded, onFindSimilar }) 
             alignItems: 'center',
             justifyContent: 'center',
             gap: '0.375rem',
-            cursor: isAdded ? 'default' : 'pointer',
-            border: isAdded ? '1px solid #bbf7d0' : 'none',
-            backgroundColor: isAdded ? '#f0fdf4' : (isAddHovered ? '#1f2937' : '#000000'),
-            color: isAdded ? '#16a34a' : 'white',
-            boxShadow: !isAdded ? '0 1px 2px 0 rgba(0, 0, 0, 0.05)' : 'none',
+            cursor: (isAdded || syncStatus === 'syncing' || syncStatus === 'complete') ? 'default' : 'pointer',
+            border: (isAdded || syncStatus === 'complete') ? '1px solid #bbf7d0' : 'none',
+            backgroundColor: (isAdded || syncStatus === 'complete') ? '#f0fdf4' : (isAddHovered ? '#1f2937' : '#000000'),
+            color: (isAdded || syncStatus === 'complete') ? '#16a34a' : 'white',
+            boxShadow: (!isAdded && syncStatus !== 'syncing' && syncStatus !== 'complete') ? '0 1px 2px 0 rgba(0, 0, 0, 0.05)' : 'none',
+            opacity: syncStatus === 'syncing' ? 0.8 : 1,
         },
         similarButton: {
             height: '2.25rem',
@@ -191,6 +210,20 @@ export default function ChannelCard({ channel, onAdd, isAdded, onFindSimilar }) 
             fontSize: '10px',
             opacity: 0.7,
         },
+        provenanceBadge: {
+            position: 'absolute',
+            top: '1rem',
+            right: '1rem',
+            fontSize: '0.65rem',
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            padding: '2px 6px',
+            borderRadius: '4px',
+            backgroundColor: isMock ? '#fef3c7' : '#dcfce7',
+            color: isMock ? '#d97706' : '#16a34a',
+            border: `1px solid ${isMock ? '#fde68a' : '#bbf7d0'}`,
+            letterSpacing: '0.05em',
+        }
     };
 
     return (
@@ -199,6 +232,10 @@ export default function ChannelCard({ channel, onAdd, isAdded, onFindSimilar }) 
             onMouseEnter={() => setIsCardHovered(true)}
             onMouseLeave={() => setIsCardHovered(false)}
         >
+            <div style={styles.provenanceBadge}>
+                {isMock ? 'Mock Data' : 'Live Data'}
+            </div>
+
             <div style={styles.headerContainer}>
                 <div style={styles.avatarSection}>
                     <div style={styles.avatarWrapper}>
@@ -210,21 +247,21 @@ export default function ChannelCard({ channel, onAdd, isAdded, onFindSimilar }) 
                         />
                         <div style={styles.platformIconWrapper}>
                             <div style={styles.platformIcon}>
-                                <i className="fa-brands fa-youtube"></i>
+                                <i className={`fa-brands ${platformIcon}`}></i>
                             </div>
                         </div>
                     </div>
 
                     <div style={styles.infoSection}>
                         <h3 style={styles.title}>
-                            {channel.name}
+                            {channel.name || channel.title}
                             {channel.isVerified && <i className="fa-solid fa-circle-check" style={styles.verifiedIcon}></i>}
                         </h3>
 
                         <div style={styles.statsRow}>
-                            <span style={styles.statValue}>{formatNumber(channel.followers)}</span> followers
+                            <span style={styles.statValue}>{formatNumber(channel.followers || channel.subscriberCount)}</span> {platform === 'youtube' ? 'subscribers' : 'followers'}
                             <span style={styles.dotSeparator}>•</span>
-                            <span style={styles.statValue}>{formatNumber(channel.views)}</span> views
+                            <span style={styles.statValue}>{formatNumber(channel.views || 0)}</span> views
                         </div>
                     </div>
                 </div>
@@ -232,12 +269,14 @@ export default function ChannelCard({ channel, onAdd, isAdded, onFindSimilar }) 
                 <div style={styles.actionsSection}>
                     <button
                         onClick={() => onAdd(channel)}
-                        disabled={isAdded}
+                        disabled={isAdded || syncStatus === 'syncing' || syncStatus === 'complete'}
                         style={styles.addButton}
                         onMouseEnter={() => setIsAddHovered(true)}
                         onMouseLeave={() => setIsAddHovered(false)}
                     >
-                        {isAdded ? (
+                        {syncStatus === 'syncing' ? (
+                            <><i className="fa-solid fa-circle-notch fa-spin"></i> Syncing</>
+                        ) : (isAdded || syncStatus === 'complete') ? (
                             <><i className="fa-solid fa-check"></i> Added</>
                         ) : (
                             <><i className="fa-solid fa-plus"></i> Add</>
@@ -260,7 +299,7 @@ export default function ChannelCard({ channel, onAdd, isAdded, onFindSimilar }) 
             </div>
 
             <p style={styles.bio}>
-                {channel.bio}
+                {channel.description || channel.bio}
             </p>
 
             <div style={styles.footer}>

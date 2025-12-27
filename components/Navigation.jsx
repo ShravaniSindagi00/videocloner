@@ -10,15 +10,50 @@ export default function Navigation({ currentView, onNavigate, onOpenSettings, is
       router.push('/screens');
       return;
     }
-    if (view === 'campaigns') {
-      router.push('/campaigns');
+
+    if (view === 'watchlist') {
+      router.push('/watchlist');
       return;
     }
+    if (view === 'my-social') {
+      router.push('/my-social');
+      return;
+    }
+    if (view === 'my-style') {
+      router.push('/my-style');
+      return;
+    }
+    if (view === 'calendar') {
+      router.push('/calendar');
+      return;
+    }
+    if (view === 'predict') {
+      router.push('/predict');
+      return;
+    }
+    if (view === 'drafts') {
+      router.push('/drafts');
+      return;
+    }
+    if (view === 'feeds') {
+      router.push('/feeds');
+      return;
+    }
+    if (view === 'brand-kit') {
+      router.push('/brand-kit');
+      return;
+    }
+    if (view === 'trend-radar') {
+      // Direct dashboard view
+      if (pathname !== '/') {
+        router.push('/?view=trend-radar');
+        return;
+      }
+    }
 
-    // If we are on the screens page and trying to navigate to a dashboard view
-    if (pathname === '/screens') {
+    // If we are on a different page (like /screens) and trying to navigate to a dashboard view
+    if (pathname !== '/') {
       router.push(`/?view=${view}`);
-      // We can't immediately set the view on the other page, but the default page.js loads dashboard
       return;
     }
 
@@ -29,16 +64,22 @@ export default function Navigation({ currentView, onNavigate, onOpenSettings, is
   };
 
   const isActive = (view) => {
-    if (view === 'scripts') {
-      return pathname === '/screens';
-    }
-    if (view === 'campaigns') {
-      return pathname === '/campaigns';
-    }
-    // If we are on screens page, no other tab should be active (unless we want to consider something else)
-    if (pathname === '/screens') return false;
+    if (view === 'scripts') return pathname === '/screens';
 
-    return currentView === view;
+    if (view === 'watchlist') return pathname === '/watchlist';
+    if (view === 'my-social') return pathname === '/my-social';
+    if (view === 'my-style') return pathname === '/my-style';
+    if (view === 'calendar') return pathname === '/calendar';
+    if (view === 'predict') return pathname === '/predict';
+    if (view === 'drafts') return pathname === '/drafts';
+    if (view === 'feeds') return pathname === '/feeds';
+    if (view === 'brand-kit') return pathname === '/brand-kit';
+    if (view === 'trend-radar') return pathname === '/' && currentView === 'trend-radar';
+
+    // Default dashboard views
+    if (pathname === '/') return currentView === view;
+
+    return false;
   };
 
   return (
@@ -72,6 +113,70 @@ export default function Navigation({ currentView, onNavigate, onOpenSettings, is
           <span>Channels</span>
         </button>
         <button
+          className={`nav-item ${isActive('watchlist') ? 'active' : ''}`}
+          onClick={() => handleNavigation('watchlist')}
+          title={isCollapsed ? "Watchlist" : ""}
+        >
+          <i className="fa-solid fa-binoculars"></i>
+          <span>Watchlist</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('my-social') ? 'active' : ''}`}
+          onClick={() => handleNavigation('my-social')}
+          title={isCollapsed ? "My Social" : ""}
+        >
+          <i className="fa-solid fa-link"></i>
+          <span>My Social</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('my-style') ? 'active' : ''}`}
+          onClick={() => handleNavigation('my-style')}
+          title={isCollapsed ? "My Style" : ""}
+        >
+          <i className="fa-solid fa-pen-nib"></i>
+          <span>My Style</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('calendar') ? 'active' : ''}`}
+          onClick={() => handleNavigation('calendar')}
+          title={isCollapsed ? "Calendar" : ""}
+        >
+          <i className="fa-solid fa-calendar-days"></i>
+          <span>Calendar</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('trend-radar') ? 'active' : ''}`}
+          onClick={() => handleNavigation('trend-radar')}
+          title={isCollapsed ? "Trend Radar" : ""}
+        >
+          <i className="fa-solid fa-arrow-trend-up"></i>
+          <span>Trend Radar</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('predict') ? 'active' : ''}`}
+          onClick={() => handleNavigation('predict')}
+          title={isCollapsed ? "Predict" : ""}
+        >
+          <i className="fa-solid fa-wand-magic-sparkles"></i>
+          <span>Predict</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('drafts') ? 'active' : ''}`}
+          onClick={() => handleNavigation('drafts')}
+          title={isCollapsed ? "Drafts" : ""}
+        >
+          <i className="fa-solid fa-inbox"></i>
+          <span>Drafts</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('feeds') ? 'active' : ''}`}
+          onClick={() => handleNavigation('feeds')}
+          title={isCollapsed ? "RSS Feeds" : ""}
+        >
+          <i className="fa-solid fa-rss"></i>
+          <span>RSS Feeds</span>
+        </button>
+        <button
           className={`nav-item ${isActive('scripts') ? 'active' : ''}`}
           onClick={() => handleNavigation('scripts')}
           title={isCollapsed ? "Scripts" : ""}
@@ -95,13 +200,14 @@ export default function Navigation({ currentView, onNavigate, onOpenSettings, is
           <i className="fa-solid fa-chart-line"></i>
           <span>Outliers</span>
         </button>
+
         <button
-          className={`nav-item ${isActive('campaigns') ? 'active' : ''}`}
-          onClick={() => handleNavigation('campaigns')}
-          title={isCollapsed ? "Campaigns" : ""}
+          className={`nav-item ${isActive('brand-kit') ? 'active' : ''}`}
+          onClick={() => handleNavigation('brand-kit')}
+          title={isCollapsed ? "Brand Kit" : ""}
         >
-          <i className="fa-solid fa-bullhorn"></i>
-          <span>Campaigns</span>
+          <i className="fa-solid fa-palette"></i>
+          <span>Brand Kit</span>
         </button>
       </div>
       <div className="nav-footer">

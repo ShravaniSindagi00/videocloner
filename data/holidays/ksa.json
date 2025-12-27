@@ -1,0 +1,65 @@
+[
+    {
+        "name": "New Year's Day",
+        "date": "01-01",
+        "type": "international",
+        "recurring": "yearly",
+        "color": "#3b82f6"
+    },
+    {
+        "name": "Saudi National Day",
+        "date": "09-23",
+        "type": "national",
+        "recurring": "yearly",
+        "color": "#059669",
+        "duration": 1
+    },
+    {
+        "name": "Saudi Foundation Day",
+        "date": "02-22",
+        "type": "national",
+        "recurring": "yearly",
+        "color": "#059669"
+    },
+    {
+        "name": "Eid al-Fitr",
+        "month": "islamic",
+        "type": "religious",
+        "recurring": "yearly",
+        "color": "#10b981",
+        "duration": 4,
+        "note": "Date varies based on Islamic calendar"
+    },
+    {
+        "name": "Eid al-Adha",
+        "month": "islamic",
+        "type": "religious",
+        "recurring": "yearly",
+        "color": "#10b981",
+        "duration": 4,
+        "note": "Date varies based on Islamic calendar"
+    },
+    {
+        "name": "Islamic New Year",
+        "month": "islamic",
+        "type": "religious",
+        "recurring": "yearly",
+        "color": "#8b5cf6"
+    },
+    {
+        "name": "Prophet's Birthday",
+        "month": "islamic",
+        "type": "religious",
+        "recurring": "yearly",
+        "color": "#8b5cf6"
+    },
+    {
+        "name": "Ramadan Begins",
+        "month": "islamic",
+        "type": "religious",
+        "recurring": "yearly",
+        "color": "#f59e0b",
+        "duration": 30,
+        "note": "Month of fasting"
+    }
+]

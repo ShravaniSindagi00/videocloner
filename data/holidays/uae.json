@@ -1,0 +1,58 @@
+[
+    {
+        "name": "New Year's Day",
+        "date": "01-01",
+        "type": "international",
+        "recurring": "yearly",
+        "color": "#3b82f6"
+    },
+    {
+        "name": "UAE National Day",
+        "date": "12-02",
+        "type": "national",
+        "recurring": "yearly",
+        "color": "#dc2626",
+        "duration": 2
+    },
+    {
+        "name": "Eid al-Fitr",
+        "month": "islamic",
+        "type": "religious",
+        "recurring": "yearly",
+        "color": "#10b981",
+        "duration": 3,
+        "note": "Date varies based on Islamic calendar"
+    },
+    {
+        "name": "Eid al-Adha",
+        "month": "islamic",
+        "type": "religious",
+        "recurring": "yearly",
+        "color": "#10b981",
+        "duration": 4,
+        "note": "Date varies based on Islamic calendar"
+    },
+    {
+        "name": "Islamic New Year",
+        "month": "islamic",
+        "type": "religious",
+        "recurring": "yearly",
+        "color": "#8b5cf6"
+    },
+    {
+        "name": "Prophet's Birthday",
+        "month": "islamic",
+        "type": "religious",
+        "recurring": "yearly",
+        "color": "#8b5cf6"
+    },
+    {
+        "name": "Ramadan Begins",
+        "month": "islamic",
+        "type": "religious",
+        "recurring": "yearly",
+        "color": "#f59e0b",
+        "duration": 30,
+        "note": "Month of fasting"
+    }
+]
