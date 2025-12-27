@@ -1,44 +1,54 @@
-# Project Status Update - December 27, 2025
+# Project Status Update - December 28, 2025
 
 ## 🚀 Features Implemented
 
-### 1. Harmonized Content Workflow
+### 1. RSS Feed & Content Engine Enhancements
+- **AI Blog Generation**: Added "Generate Blog" to RSS items, allowing users to instantly turn news into SEO-optimized articles.
+- **Trending Topics Widget**: Implemented a new dashboard widget that surfaces top keywords/trends from your subscribed feeds.
+- **Smart Inbox Integration**: "Save to Drafts" now seamlessly moves RSS content to your Idea Inbox.
+- **UX Refinements**: 
+    - Fixed "Read Original" links.
+    - Disabled "Video Script" generation from RSS based on user feedback.
+
+### 2. Competitor Analytics 2.0
+- **Robust Deduplication**: Implemented strict ID-based deduplication to resolve the "duplicate top videos" issue and React key warnings.
+- **Cross-Platform Switching**: Fixed the navigation bug where switching platforms (e.g., YouTube -> Instagram) failed to fetch new data. The system now intelligently detects missing platform data and fetches it on demand.
+- **Content Harmonization**: Added a "Recent Blog Posts" section to competitor profiles, pulling from their matching RSS feeds.
+
+### 3. Harmonized Content Workflow (Previous)
 - **Predict Feature**: Added script/outline input for deeper AI analysis.
-- **Drafts Integration**: 
-  - "Save to Drafts" now includes the script/notes.
-  - Moving a card to "Scheduled" column in Drafts now automatically creates a calendar event for the next day.
-  - **In-Card Prediction**: Added an "AI Performance Prediction" section directly inside the Draft Editor modal. You can now get view predictions and improvement tips without leaving the editor.
+- **Drafts Integration**: Moving a card to "Scheduled" automatically creates a calendar event.
 
-### 2. Calendar Synchronization
-- **Drafts to Calendar Link**: 
-  - Fixed the "Add to Calendar" button in the "Ready" column.
-  - It now passes valid draft data to the Calendar page.
-  - The Calendar page automatically detects this data and opens the "New Post" modal pre-filled with your draft's title, content, and script.
-
-### 3. Discover Channels & Search Logic
-- **Stricter Search Logic**: 
-  - Fixed the "Supercar Blondie" issue where irrelevant channels appeared in specific niche searches.
-  - Implemented a stricter keyword matching algorithm (requires >50% keyword match for multi-word queries).
-- **UI/UX Polish**: 
-  - Cleaned up the Search Results header and removed debug text (e.g., "v2.1-filters").
-  - Improved typography for better readability.
-
-### 4. Real-Time Newsjacking Radar
-- **Live Trends Integration**: 
-  - The "Newsjacking Radar" on the Discover page now fetches real data from the Trend Radar API instead of using hardcoded placeholders.
-  - It consistently displays the same trending topics as the main Trends Dashboard.
+### 4. Discover Channels & Search Logic (Previous)
+- **Stricter Search Logic**: Improved keyword matching for more accurate channel discovery.
+- **Real-Time Newsjacking**: Connected "Newsjacking Radar" to the live Trend Radar API.
 
 ---
 
-## 🧐 Items to Review
-Please review the following to ensure they meet your expectations:
-- **Search Logic**: Test the "Discover Channel" search with various niche queries (e.g., "tech reviews", "vegan cooking") to verify accuracy.
-- **Thumbnails**: Check if channel/video thumbnails are loading correctly in the search results.
+## 🚧 Pending Tasks & OAuth Dependencies
+The following features are currently simulated or limited and require valid **OAuth 2.0 App Approvals** from the respective platforms to function fully:
+
+1.  **Direct Social Posting**: 
+    - *Requirement*: OAuth Write Permissions (Instagram Graph API, YouTube Data API, TikTok Posting API).
+    - *Current State*: Users can generate content but must manually copy/paste or use a workaround. Real "One-Click Publish" needs verified apps.
+    
+2.  **Private Analytics & Deep Insights**:
+    - *Requirement*: OAuth Read Permissions for user-owned channels.
+    - *Current State*: We use public scraping/API data. To see private metrics (impressions, CTR, exact follower growth), users must log in via OAuth.
+
+3.  **Real-Time Comment Management**:
+    - *Requirement*: Webhooks/OAuth to read and reply to comments.
 
 ---
 
-## 🛠 Features to Work On (Next Steps)
-- **OAuth Integration**: Implement real authentication for Instagram, TikTok, and YouTube to replace simulated/scraper data.
-- **Real-Time Analysis**: enhance the "Predict" engine with live data streams.
-- **UI/UX Fixes**: ongoing polish of any visual inconsistencies.
-- **User Login**: Implement secure user authentication and session management.
+## 📚 Feature References & Inspiration
+We are modeling our best-in-class workflow and UI/UX after these industry leaders:
+
+- **Buffer**: [https://buffer.com](https://buffer.com) - *For seamless multi-channel scheduling and calendar flows.*
+- **HubSpot**: [https://www.hubspot.com](https://www.hubspot.com) - *For the integrated "Marketing Hub" approach to content and analytics.*
+
+---
+
+## 🛠 Next Steps
+- **UI Refactor**: Align the entire application (Competitor Analytics specifically) with the global premium design system (Sidebar/TopBar patterns).
+- **Authentication**: Set up the foundational auth layer to prepare for the OAuth integrations mentioned above.

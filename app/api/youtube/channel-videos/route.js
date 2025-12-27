@@ -52,16 +52,19 @@ export async function GET(request) {
             statsMap[item.id] = item.statistics;
         });
 
-        const videos = videosData.items.map(item => ({
-            id: item.snippet.resourceId.videoId,
-            title: item.snippet.title,
-            description: item.snippet.description,
-            thumbnail: item.snippet.thumbnails.high?.url || item.snippet.thumbnails.default?.url,
-            publishedAt: item.snippet.publishedAt,
-            viewCount: statsMap[item.snippet.resourceId.videoId]?.viewCount || '0',
-            likeCount: statsMap[item.snippet.resourceId.videoId]?.likeCount || '0',
-            commentCount: statsMap[item.snippet.resourceId.videoId]?.commentCount || '0'
-        }));
+        const videos = videosData.items.map(item => {
+            const thumbs = item.snippet.thumbnails || {};
+            return {
+                id: item.snippet.resourceId.videoId,
+                title: item.snippet.title,
+                description: item.snippet.description,
+                thumbnail: thumbs.maxres?.url || thumbs.standard?.url || thumbs.high?.url || thumbs.medium?.url || thumbs.default?.url,
+                publishedAt: item.snippet.publishedAt,
+                viewCount: statsMap[item.snippet.resourceId.videoId]?.viewCount || '0',
+                likeCount: statsMap[item.snippet.resourceId.videoId]?.likeCount || '0',
+                commentCount: statsMap[item.snippet.resourceId.videoId]?.commentCount || '0'
+            };
+        });
 
         return NextResponse.json({
             success: true,

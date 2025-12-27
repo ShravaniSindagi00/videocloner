@@ -1,8 +1,10 @@
 'use client';
 
+import TrendingWidget from './TrendingWidget';
+
 export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTemplateLibrary }) {
   return (
-    <div className="welcome-container">
+    <div className="welcome-container" style={{ paddingBottom: '100px' }}>
       <div className="welcome-header">
         <div style={{ fontSize: '16px', color: '#666', marginBottom: '8px' }}>👋 Hello, Joshua</div>
         <h2>What do you want to do today?</h2>
@@ -97,7 +99,11 @@ export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTempl
           <i className="fa-solid fa-arrow-right" style={{ marginTop: '20px', fontSize: '12px', opacity: 0.3 }}></i>
         </div>
       </div>
+
+      {/* RSS Trends Widget */}
+      <div style={{ marginTop: '40px', marginBottom: '40px', height: '350px' }}>
+        <TrendingWidget />
+      </div>
     </div>
   );
 }
-

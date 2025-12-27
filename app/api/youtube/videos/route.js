@@ -27,9 +27,12 @@ export async function GET(request) {
 
     const videos = statsData.items.map(v => {
       // High Quality Thumbnail Logic
-      const thumb = v.snippet.thumbnails.maxres
-        ? v.snippet.thumbnails.maxres.url
-        : (v.snippet.thumbnails.standard ? v.snippet.thumbnails.standard.url : v.snippet.thumbnails.high.url);
+      const thumbnails = v.snippet.thumbnails || {};
+      const thumb = thumbnails.maxres?.url ||
+        thumbnails.standard?.url ||
+        thumbnails.high?.url ||
+        thumbnails.medium?.url ||
+        thumbnails.default?.url;
 
       return {
         id: v.id,

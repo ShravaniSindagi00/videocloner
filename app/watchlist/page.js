@@ -4,9 +4,13 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 import { Storage } from '@/lib/storage';
-import { formatNumber } from '@/lib/utils';
+import { formatNumber, extractHandleFromUrl } from '@/lib/utils';
 import { getAlertConfig, setAlertConfig, getRecentActivity, pollAllChannels } from '@/lib/competitor-monitor';
 import { requestNotificationPermission, showCompetitorAlert, hasNotificationPermission } from '@/lib/notifications';
+import { YouTube } from '@/lib/youtube';
+import { TikTok } from '@/lib/tiktok';
+import { Instagram } from '@/lib/instagram';
+import { Analytics } from '@/lib/analytics';
 
 export default function WatchlistPage() {
     const router = useRouter();
@@ -676,64 +680,133 @@ export default function WatchlistPage() {
                                 Cancel
                             </button>
                             <button
-                                onClick={() => {
+                                onClick={async () => {
                                     if (!addInput.trim()) return;
+                                    setChecking(true);
 
-                                    // Helper to extract handle/ID from URL
-                                    let cleanInput = addInput.trim();
-                                    let detectedPlatform = addPlatform;
+                                    const query = addInput.trim();
+                                    const platform = addPlatform;
 
-                                    // 1. YouTube Channel ID URL
-                                    if (cleanInput.includes('youtube.com/channel/')) {
-                                        cleanInput = cleanInput.split('youtube.com/channel/')[1].split('/')[0].split('?')[0];
-                                        detectedPlatform = 'youtube';
-                                    }
-                                    // 2. YouTube Handle URL
-                                    else if (cleanInput.includes('youtube.com/@')) {
-                                        cleanInput = '@' + cleanInput.split('youtube.com/@')[1].split('/')[0].split('?')[0];
-                                        detectedPlatform = 'youtube';
-                                    }
-                                    // 3. Instagram/TikTok URL
-                                    else if (cleanInput.includes('instagram.com/')) {
-                                        cleanInput = cleanInput.split('instagram.com/')[1].split('/')[0].split('?')[0];
-                                        detectedPlatform = 'instagram';
-                                    }
-                                    else if (cleanInput.includes('tiktok.com/@')) {
-                                        cleanInput = cleanInput.split('tiktok.com/@')[1].split('/')[0].split('?')[0];
-                                        detectedPlatform = 'tiktok';
-                                    }
+                                    try {
+                                        // 1. Resolve handle (clean up URL if pasted)
+                                        const handle = query.includes('/') || query.includes('@') ? extractHandleFromUrl(query) : query;
+                                        if (!handle && platform !== 'youtube') throw new Error('Invalid input');
 
-                                    const newCreator = {
-                                        id: cleanInput,
-                                        name: cleanInput,
-                                        handle: cleanInput,
-                                        platform: detectedPlatform,
-                                        subscriberCount: 0,
-                                        avatar: `https://ui-avatars.com/api/?name=${cleanInput}&background=random`
-                                    };
-                                    const updated = [...creators, newCreator];
-                                    setCreators(updated);
-                                    Storage.set('sa_creators', updated);
-                                    setShowAddModal(false);
-                                    setAddInput('');
+                                        // 2. Fetch Creator & Videos
+                                        let newVideos = [];
+                                        let creator = null;
+
+                                        if (platform === 'youtube') {
+                                            creator = await YouTube.resolveChannel(query);
+
+                                            // Check duplicates by ID
+                                            if (creators.find(c => c.id === creator.id)) {
+                                                alert('Channel already added!');
+                                                setChecking(false);
+                                                return;
+                                            }
+                                            newVideos = await YouTube.fetchVideos(creator.id);
+                                        }
+                                        else if (platform === 'instagram') {
+                                            newVideos = await Instagram.fetchVideos(query);
+                                            if (newVideos.length > 0) {
+                                                creator = {
+                                                    id: String(newVideos[0].creatorId || handle),
+                                                    name: newVideos[0].channelTitle || handle,
+                                                    platform: 'instagram',
+                                                    subscriberCount: newVideos[0].authorFollowers || 0,
+                                                    avatar: newVideos[0].authorAvatar || `https://ui-avatars.com/api/?name=${handle}&background=E1306C&color=fff`,
+                                                    handle: handle
+                                                };
+                                            }
+                                        }
+                                        else if (platform === 'tiktok') {
+                                            newVideos = await TikTok.fetchVideos(query);
+                                            if (newVideos.length > 0) {
+                                                creator = {
+                                                    id: String(newVideos[0].creatorId || handle),
+                                                    name: newVideos[0].channelTitle || handle,
+                                                    platform: 'tiktok',
+                                                    subscriberCount: newVideos[0].authorFollowers || 0,
+                                                    avatar: newVideos[0].authorAvatar || `https://ui-avatars.com/api/?name=${handle}&background=000&color=fff`,
+                                                    handle: handle
+                                                };
+                                            }
+                                        }
+
+                                        if (!creator && newVideos.length > 0) {
+                                            creator = {
+                                                id: String(newVideos[0].creatorId),
+                                                name: newVideos[0].channelTitle,
+                                                subscriberCount: newVideos[0].authorFollowers || 0,
+                                                avatar: newVideos[0].authorAvatar || newVideos[0].thumbnail,
+                                                platform: platform,
+                                                handle: handle
+                                            };
+                                        }
+
+                                        if (!creator) throw new Error('Could not resolve channel/profile. Try a direct URL.');
+
+                                        if (creators.find(c => c.id === creator.id)) {
+                                            alert('Channel already added!');
+                                            setChecking(false);
+                                            return;
+                                        }
+
+                                        // 3. Save Creator
+                                        const updatedCreators = [...creators, creator];
+                                        setCreators(updatedCreators);
+                                        Storage.set('sa_creators', updatedCreators);
+
+                                        // 4. Save Videos
+                                        if (newVideos.length > 0) {
+                                            const currentVideos = Storage.get('sa_videos', []);
+                                            const allVideos = [...currentVideos, ...newVideos];
+                                            const analyzed = Analytics.analyze(allVideos, 3.0, 2000);
+                                            Storage.set('sa_videos', analyzed);
+                                        }
+
+                                        // 5. Enable Alerts
+                                        setAlertConfig(creator.id, true);
+
+                                        setShowAddModal(false);
+                                        setAddInput('');
+
+                                    } catch (e) {
+                                        console.error(e);
+                                        alert('Failed to add competitor: ' + e.message);
+                                    } finally {
+                                        setChecking(false);
+                                    }
                                 }}
+                                disabled={checking}
                                 style={{
                                     padding: '8px 16px',
-                                    background: '#2563eb',
+                                    background: checking ? '#9ca3af' : '#2563eb',
                                     border: 'none',
                                     borderRadius: '8px',
                                     color: 'white',
-                                    cursor: 'pointer',
+                                    cursor: checking ? 'wait' : 'pointer',
                                     fontSize: '14px',
-                                    fontWeight: '600'
+                                    fontWeight: '600',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px'
                                 }}
                             >
-                                Add Competitor
+                                {checking ? (
+                                    <>
+                                        <i className="fa-solid fa-spinner fa-spin"></i> Adding...
+                                    </>
+                                ) : (
+                                    'Add Competitor'
+                                )}
                             </button>
                         </div>
                     </div>
                 </div>
-            )}
-        </Layout>
+            )
+            }
+        </Layout >
     );
 }

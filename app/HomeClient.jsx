@@ -32,6 +32,7 @@ export default function HomeClient() {
     // New feature modals
     const [showContentStudio, setShowContentStudio] = useState(false);
     const [showTemplateLibrary, setShowTemplateLibrary] = useState(false);
+    const [initialContentIdea, setInitialContentIdea] = useState('');
 
     const [filters, setFilters] = useState({
         search: '',
@@ -53,6 +54,12 @@ export default function HomeClient() {
     useEffect(() => {
         const view = searchParams.get('view');
         if (view) setCurrentView(view);
+
+        const source = searchParams.get('source');
+        if (source) {
+            setInitialContentIdea(decodeURIComponent(source));
+            setShowContentStudio(true);
+        }
     }, [searchParams]);
 
     /* Initial load */
@@ -373,7 +380,15 @@ export default function HomeClient() {
             {/* New Feature Modals */}
             <ContentStudioModal
                 isOpen={showContentStudio}
-                onClose={() => setShowContentStudio(false)}
+                onClose={() => {
+                    setShowContentStudio(false);
+                    setInitialContentIdea(''); // Reset handling
+                    // Remove param from URL without reload
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('source');
+                    window.history.replaceState({}, '', url);
+                }}
+                initialIdea={initialContentIdea}
             />
 
             <TemplateLibraryModal

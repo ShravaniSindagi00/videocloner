@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { generateContentVariations, saveVariation } from '@/lib/content-studio';
 import { saveIdea } from '@/lib/idea-inbox';
 import { Storage } from '@/lib/storage';
@@ -12,6 +12,13 @@ export default function ContentStudioModal({ isOpen, onClose, initialIdea = '' }
     const [selectedPlatforms, setSelectedPlatforms] = useState(['youtube', 'instagram', 'tiktok']);
     const [selectedTones, setSelectedTones] = useState(['professional', 'casual']);
     const [useMyStyle, setUseMyStyle] = useState(true);
+
+    // Sync idea state when initialIdea changes (e.g. from RSS)
+    useEffect(() => {
+        if (initialIdea) {
+            setIdea(initialIdea);
+        }
+    }, [initialIdea]);
 
     const platforms = [
         { id: 'youtube', label: 'YouTube', icon: 'fa-youtube', color: '#dc2626' },

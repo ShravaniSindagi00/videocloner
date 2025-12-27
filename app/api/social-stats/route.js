@@ -25,7 +25,7 @@ export async function GET(req) {
             url = `https://api.scrapecreators.com/v1/tiktok/profile?handle=${handle}`;
         } else if (platform === 'youtube') {
             if (handle.startsWith('UC')) {
-                url = `https://api.scrapecreators.com/v1/youtube/channel?id=${handle}`;
+                url = `https://api.scrapecreators.com/v1/youtube/channel?channelId=${handle}`;
                 console.log('📺 [API] Using YouTube ID:', handle);
             } else {
                 url = `https://api.scrapecreators.com/v1/youtube/channel?handle=${handle}`;
@@ -83,17 +83,20 @@ export async function GET(req) {
 
 function formatStats(data, platform) {
     if (platform === 'instagram') {
+        // ScrapeCreators often nests data in data.user or data.data.user
+        const user = data.data?.user || data.user || data;
+
         return {
             platform: 'instagram',
-            username: data.username,
-            displayName: data.full_name,
-            avatar: data.profile_pic_url,
-            followers: data.follower_count,
-            following: data.following_count,
-            posts: data.media_count,
-            bio: data.biography,
-            verified: data.is_verified,
-            isPrivate: data.is_private
+            username: user.username,
+            displayName: user.full_name,
+            avatar: user.profile_pic_url_hd || user.profile_pic_url,
+            followers: user.edge_followed_by?.count || user.follower_count || 0,
+            following: user.edge_follow?.count || user.following_count || 0,
+            posts: user.edge_owner_to_timeline_media?.count || user.media_count || 0,
+            bio: user.biography,
+            verified: user.is_verified,
+            isPrivate: user.is_private
         };
     } else if (platform === 'tiktok') {
         // Handle different response structures from ScrapeCreators

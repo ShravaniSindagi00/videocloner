@@ -4,6 +4,11 @@ import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 import { Storage } from '@/lib/storage';
+import { YouTube } from '@/lib/youtube';
+import { Instagram } from '@/lib/instagram';
+import { TikTok } from '@/lib/tiktok';
+import { Analytics } from '@/lib/analytics';
+import { fetchAllFeeds, getFeedItems } from '@/lib/rss-feed';
 
 function CompetitorAnalyticsContent() {
     const searchParams = useSearchParams();
@@ -20,17 +25,117 @@ function CompetitorAnalyticsContent() {
     const [error, setError] = useState(null);
     const [userStats, setUserStats] = useState({});
 
+    // Load videos for this competitor
+    const [competitorVideos, setCompetitorVideos] = useState([]);
+    const [allCreators, setAllCreators] = useState([]);
+    const [blogPosts, setBlogPosts] = useState([]);
+
+    const fetchVideos = async (compData, platformName) => {
+        try {
+            let newVideos = [];
+            let query = platformName === 'youtube' ? (compData.id || compData.handle) : (compData.handle || compData.username);
+
+            // Clean up handle if needed
+            if (query && query.startsWith('@') && platformName !== 'tiktok') query = query.substring(1);
+
+            if (platformName === 'youtube') {
+                if (compData.id) {
+                    newVideos = await YouTube.fetchVideos(compData.id);
+                } else {
+                    const resolved = await YouTube.resolveChannel(query);
+                    newVideos = await YouTube.fetchVideos(resolved.id);
+                }
+            } else if (platformName === 'instagram') {
+                newVideos = await Instagram.fetchVideos(query);
+            } else if (platformName === 'tiktok') {
+                newVideos = await TikTok.fetchVideos(query);
+            }
+
+            if (newVideos.length > 0) {
+                // augment videos with platform
+                newVideos = newVideos.map(v => ({ ...v, platform: platformName }));
+
+                const currentAllVideos = Storage.get('sa_videos', []);
+                // Remove old videos for this creator AND platform to avoid stale data piling up
+                const otherVideos = currentAllVideos.filter(v =>
+                    !(String(v.creatorId) === String(compData.id) && v.platform === platformName)
+                );
+
+                const analyzedNew = Analytics.analyze(newVideos, 3.0, 2000);
+                const updatedAllVideos = [...otherVideos, ...analyzedNew];
+
+                Storage.set('sa_videos', updatedAllVideos);
+
+                // Update local state
+                const vids = analyzedNew;
+                vids.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+                setCompetitorVideos(vids);
+            }
+
+            // Also check for matching RSS feeds
+            const feeds = fetchAllFeeds();
+            const matchingFeeds = feeds.filter(f =>
+                f.title.toLowerCase().includes(compData.name.toLowerCase()) ||
+                compData.name.toLowerCase().includes(f.title.toLowerCase())
+            );
+
+            let blogs = [];
+            if (matchingFeeds.length > 0) {
+                for (const feed of matchingFeeds) {
+                    const items = getFeedItems(feed.id);
+                    blogs = [...blogs, ...items];
+                }
+                // Sort by date (assuming pubDate exists, or just take first few)
+                blogs.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
+                blogs = blogs.slice(0, 5);
+            }
+            setBlogPosts(blogs);
+
+        } catch (e) {
+            console.error('Failed to fetch videos:', e);
+            // Don't set global error here to avoid blocking stats view
+        }
+    };
+
     useEffect(() => {
         // Load stored data
         const creators = Storage.get('sa_creators', []);
+        const allVideos = Storage.get('sa_videos', []);
         const mySocialStats = Storage.get('sa_real_stats', {});
+
+        setAllCreators(creators); // Store for use in handlers
         setUserStats(mySocialStats);
+
+        console.log('[CompetitorAnalytics] Loading with ID:', id, 'Platform:', initialPlatform);
 
         // Find competitor in storage
         if (id) {
-            const found = creators.find(c => c.id === id);
+            // Use String comparison to handle numeric IDs from TikTok/IG
+            const found = creators.find(c => String(c.id) === String(id));
+
             if (found) {
                 setCompetitor(found);
+
+                // Filter videos for this creator AND platform
+                const vids = allVideos.filter(v =>
+                    String(v.creatorId) === String(id) &&
+                    (v.platform === platform || (!v.platform && platform === 'youtube')) // Fallback for old YT vids
+                );
+
+                // Deduplicate vids by ID before storing in state
+                const uniqueVids = [];
+                const seenIds = new Set();
+                for (const v of vids) {
+                    if (!seenIds.has(v.id)) {
+                        seenIds.add(v.id);
+                        uniqueVids.push(v);
+                    }
+                }
+
+                // Sort by date desc
+                uniqueVids.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+                setCompetitorVideos(uniqueVids);
+
                 // If the stored platform matches current view, or if we just loaded
                 if (found.platform && !searchParams.get('platform')) {
                     setPlatform(found.platform);
@@ -38,11 +143,19 @@ function CompetitorAnalyticsContent() {
 
                 // Trigger fetch
                 fetchCompetitorStats(found, platform);
+
+                // If no videos found in storage for this platform, try to fetch them automatically
+                if (uniqueVids.length === 0) {
+                    // We run this without blocking 'loading' state so stats show up first
+                    fetchVideos(found, platform);
+                }
             } else {
+                console.error('[CompetitorAnalytics] Error: Competitor ID matches nothing in storage.');
                 setError('Competitor not found in watchlist');
                 setLoading(false);
             }
         } else {
+            console.warn('[CompetitorAnalytics] No ID provided in URL params.');
             setError('No competitor specified');
             setLoading(false);
         }
@@ -117,6 +230,22 @@ function CompetitorAnalyticsContent() {
         }
     };
 
+    const refreshData = async () => {
+        if (!competitor) return;
+        setLoading(true);
+        try {
+            await Promise.all([
+                fetchCompetitorStats(competitor, platform),
+                fetchVideos(competitor, platform)
+            ]);
+        } catch (err) {
+            console.error('Refresh failed:', err);
+            setError('Failed to refresh data: ' + err.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     const formatNumber = (num) => {
         if (!num) return '0';
         if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
@@ -133,264 +262,544 @@ function CompetitorAnalyticsContent() {
         };
     };
 
+    // Calculate Real Metrics
+    const metrics = (() => {
+        // Only show metrics if the platform matches the tracked competitor
+        // (Unless we modify the logic to allow cross-platform video aggregation, but for now we safeguard it)
+        if (platform !== competitor?.platform) {
+            return { engagement: '-', frequency: '-', topVideos: [] };
+        }
+
+        if (!competitorVideos || competitorVideos.length === 0) {
+            return { engagement: '0.00', frequency: '0', topVideos: [] };
+        }
+
+        // 1. Avg Engagement: (Likes + Comments) / Views (Standard approximation)
+        let totalEngParams = 0;
+        let validEngCount = 0;
+
+        competitorVideos.forEach(v => {
+            if (v.views > 0) {
+                const eng = ((v.likes || 0) + (v.comments || 0)) / v.views;
+                totalEngParams += eng;
+                validEngCount++;
+            }
+        });
+
+        const avgEngagement = validEngCount > 0 ? ((totalEngParams / validEngCount) * 100).toFixed(2) : '0.00';
+
+        // 2. Frequency: Videos per week
+        let frequency = '0';
+        if (competitorVideos.length > 1) {
+            const newest = new Date(competitorVideos[0].publishedAt);
+            const oldest = new Date(competitorVideos[competitorVideos.length - 1].publishedAt);
+            const daysDiff = (newest - oldest) / (1000 * 60 * 60 * 24);
+            const weeks = Math.max(daysDiff / 7, 1); // Avoid division by zero
+            frequency = (competitorVideos.length / weeks).toFixed(1);
+        } else if (competitorVideos.length === 1) {
+            frequency = '1.0'; // Approx
+        }
+
+        // 3. Top Content
+        // 3. Top Content
+        const sortedVids = [...competitorVideos].sort((a, b) => (b.views || 0) - (a.views || 0));
+        const uniqueVideos = [];
+        const seenIds = new Set();
+        const seenTitles = new Set();
+
+        for (const v of sortedVids) {
+            // Deduplicate by ID and Title
+            if (!seenIds.has(v.id) && !seenTitles.has(v.title)) {
+                seenIds.add(v.id);
+                seenTitles.add(v.title);
+                uniqueVideos.push(v);
+            }
+            if (uniqueVideos.length >= 6) break;
+        }
+
+        const topVideos = uniqueVideos;
+
+        return { engagement: avgEngagement, frequency, topVideos };
+    })();
+
     const myStats = userStats?.[platform];
 
     return (
-        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 32px' }}>
-            {/* Header */}
-            <div style={{ marginBottom: '32px' }}>
-                <button
-                    onClick={() => router.push('/watchlist')}
-                    style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#6b7280',
-                        fontSize: '14px',
-                        cursor: 'pointer',
-                        marginBottom: '12px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px'
-                    }}
-                >
-                    <i className="fa-solid fa-arrow-left"></i> Back to Watchlist
-                </button>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                        <h1 style={{ fontSize: '24px', fontWeight: '700', color: '#111827' }}>
-                            Competitor Analytics
-                        </h1>
-                        <p style={{ color: '#6b7280', fontSize: '14px' }}>
-                            Deep dive into {competitor?.name}s performance
-                        </p>
-                    </div>
-                    {/* Platform Switcher */}
-                    <div style={{ display: 'flex', gap: '8px', background: 'white', padding: '4px', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                        {['instagram', 'tiktok', 'youtube'].map(p => (
+        <div style={{ padding: '0px' }}>
+            <div style={{
+                maxWidth: '1200px',
+                margin: '0 auto',
+                padding: '32px 24px',
+                minHeight: '100vh',
+                background: '#f9fafb'
+            }}>
+                {/* Header Section */}
+                <div style={{ marginBottom: '32px' }}>
+                    <button
+                        onClick={() => router.push('/watchlist')}
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#6b7280',
+                            fontSize: '14px',
+                            cursor: 'pointer',
+                            marginBottom: '16px',
+                            padding: 0
+                        }}
+                    >
+                        <i className="fa-solid fa-arrow-left"></i>
+                        Back to Watchlist
+                    </button>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                            <h1 style={{
+                                fontSize: '28px',
+                                fontWeight: '800',
+                                color: '#111827',
+                                letterSpacing: '-0.025em',
+                                marginBottom: '4px'
+                            }}>
+                                Competitor Analytics
+                            </h1>
+                            <p style={{ color: '#6b7280', fontSize: '15px' }}>
+                                Deep dive into performance metrics and content strategy.
+                            </p>
+                        </div>
+
+                        {/* Platform Toggle */}
+                        <div style={{
+                            background: 'white',
+                            padding: '4px',
+                            borderRadius: '10px',
+                            border: '1px solid #e5e7eb',
+                            display: 'flex',
+                            gap: '4px',
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                        }}>
                             <button
-                                key={p}
-                                onClick={() => {
-                                    setPlatform(p);
-                                    if (competitor) fetchCompetitorStats(competitor, p);
-                                }}
+                                onClick={refreshData}
+                                title="Refresh Data"
                                 style={{
-                                    padding: '8px 16px',
-                                    fontSize: '13px',
-                                    fontWeight: '600',
-                                    color: platform === p ? 'white' : '#6b7280',
-                                    background: platform === p ?
-                                        (p === 'youtube' ? '#dc2626' : p === 'instagram' ? '#db2777' : '#000000')
-                                        : 'transparent',
+                                    padding: '8px 12px',
+                                    fontSize: '14px',
+                                    color: '#6b7280',
+                                    background: 'transparent',
                                     border: 'none',
                                     borderRadius: '6px',
                                     cursor: 'pointer',
-                                    textTransform: 'capitalize'
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    transition: 'all 0.2s ease'
                                 }}
+                                onMouseEnter={(e) => { e.currentTarget.style.background = '#f3f4f6'; e.currentTarget.style.color = '#374151'; }}
+                                onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#6b7280'; }}
                             >
-                                <i className={`fa-brands fa-${p}`} style={{ marginRight: '6px' }}></i>
-                                {p}
+                                <i className={`fa-solid fa-rotate-right ${loading ? 'fa-spin' : ''}`}></i>
                             </button>
-                        ))}
+                            {['instagram', 'tiktok', 'youtube'].map(p => (
+                                <button
+                                    key={p}
+                                    onClick={() => {
+                                        const linkedCreator = allCreators.find(c =>
+                                            c.platform === p &&
+                                            (
+                                                (c.handle && competitor.handle && c.handle.toLowerCase().replace('@', '') === competitor.handle.toLowerCase().replace('@', '')) ||
+                                                (c.name && competitor.name && c.name.toLowerCase() === competitor.name.toLowerCase())
+                                            )
+                                        );
+
+                                        if (linkedCreator) {
+                                            router.push(`/competitor-analytics?id=${linkedCreator.id}&platform=${p}`);
+                                        } else {
+                                            setPlatform(p);
+                                            if (competitor) fetchCompetitorStats(competitor, p);
+                                        }
+                                    }}
+                                    style={{
+                                        padding: '8px 16px',
+                                        fontSize: '13px',
+                                        fontWeight: '600',
+                                        color: platform === p ? 'white' : '#6b7280',
+                                        background: platform === p ?
+                                            (p === 'youtube' ? 'linear-gradient(135deg, #ef4444, #dc2626)' :
+                                                p === 'instagram' ? 'linear-gradient(135deg, #ec4899, #db2777)' :
+                                                    '#000000')
+                                            : 'transparent',
+                                        border: 'none',
+                                        borderRadius: '6px',
+                                        cursor: 'pointer',
+                                        textTransform: 'capitalize',
+                                        transition: 'all 0.2s ease',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '6px'
+                                    }}
+                                >
+                                    <i className={`fa-brands fa-${p}`}></i>
+                                    {p}
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            {loading ? (
-                <div style={{ textAlign: 'center', padding: '100px 0' }}>
-                    <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '40px', color: '#2563eb', marginBottom: '16px' }}></i>
-                    <p style={{ color: '#6b7280' }}>Fetching latest analytics...</p>
-                </div>
-            ) : error ? (
-                <div style={{ padding: '24px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px', color: '#dc2626' }}>
-                    <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: '8px' }}></i>
-                    {error}
-                    <div style={{ marginTop: '16px' }}>
+                {loading ? (
+                    <div style={{ textAlign: 'center', padding: '120px 0', color: '#6b7280' }}>
+                        <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '40px', marginBottom: '20px', color: '#3b82f6' }}></i>
+                        <p style={{ fontSize: '16px', fontWeight: '500' }}>Analyzing competitor data...</p>
+                    </div>
+                ) : error ? (
+                    <div style={{
+                        textAlign: 'center',
+                        padding: '60px',
+                        background: 'white',
+                        borderRadius: '16px',
+                        border: '1px solid #fee2e2',
+                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
+                    }}>
+                        <div style={{
+                            width: '64px', height: '64px', background: '#fee2e2', borderRadius: '50%',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px',
+                            color: '#dc2626', fontSize: '24px'
+                        }}>
+                            <i className="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#991b1b', marginBottom: '8px' }}>
+                            Analysis Failed
+                        </h3>
+                        <p style={{ color: '#b91c1c', marginBottom: '24px' }}>{error}</p>
                         <button
-                            onClick={() => fetchCompetitorStats(competitor, platform)}
+                            onClick={() => window.location.reload()}
                             style={{
-                                padding: '8px 16px',
+                                padding: '10px 24px',
                                 background: 'white',
-                                border: '1px solid #fca5a5',
-                                borderRadius: '6px',
-                                color: '#dc2626',
+                                border: '1px solid #e5e7eb',
+                                borderRadius: '8px',
+                                color: '#374151',
                                 fontWeight: '600',
-                                cursor: 'pointer'
+                                cursor: 'pointer',
+                                transition: 'all 0.2s',
+                                boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
                             }}
                         >
-                            <i className="fa-solid fa-rotate-right" style={{ marginRight: '6px' }}></i>
                             Try Again
                         </button>
                     </div>
-                </div>
-            ) : stats && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '32px' }}>
-                    {/* Main Stats Column */}
-                    <div>
-                        {/* Profile Card */}
-                        <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '24px', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '20px' }}>
-                            <img
-                                src={stats.avatar}
-                                alt={stats.displayName}
-                                style={{ width: '80px', height: '80px', borderRadius: '50%', objectFit: 'cover' }}
-                            />
-                            <div>
-                                <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#111827' }}>
-                                    {stats.displayName}
-                                    {stats.verified && <i className="fa-solid fa-circle-check" style={{ color: '#2563eb', marginLeft: '8px', fontSize: '16px' }}></i>}
-                                </h2>
-                                <p style={{ color: '#6b7280', marginBottom: '8px' }}>@{stats.username}</p>
-                                <p style={{ fontSize: '14px', color: '#374151', maxWidth: '500px' }}>{stats.bio}</p>
-                            </div>
-                        </div>
-
-                        {/* KPIS */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '24px' }}>
-                            <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '20px', textAlign: 'center' }}>
-                                <div style={{ fontSize: '28px', fontWeight: '800', color: '#111827' }}>{formatNumber(stats.followers)}</div>
-                                <div style={{ fontSize: '13px', color: '#6b7280', textTransform: 'uppercase', fontWeight: '600' }}>Followers</div>
-                            </div>
-                            <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '20px', textAlign: 'center' }}>
-                                <div style={{ fontSize: '28px', fontWeight: '800', color: '#111827' }}>{formatNumber(stats.posts)}</div>
-                                <div style={{ fontSize: '13px', color: '#6b7280', textTransform: 'uppercase', fontWeight: '600' }}>{platform === 'youtube' ? 'Videos' : 'Posts'}</div>
-                            </div>
-                            <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '20px', textAlign: 'center' }}>
-                                <div style={{ fontSize: '28px', fontWeight: '800', color: '#111827' }}>{formatNumber(stats.likes || stats.views || stats.following)}</div>
-                                <div style={{ fontSize: '13px', color: '#6b7280', textTransform: 'uppercase', fontWeight: '600' }}>{platform === 'youtube' ? 'Views' : 'Likes'}</div>
-                            </div>
-                        </div>
-
-                        {/* Additional Info */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
-                            <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '20px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyCenter: 'center', color: '#4b5563' }}>
-                                    <i className="fa-solid fa-earth-americas"></i>
-                                </div>
+                ) : stats && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '32px' }}>
+                        {/* Main Column */}
+                        <div>
+                            {/* Profile Stats Card */}
+                            <div style={{
+                                background: 'white',
+                                border: '1px solid #e5e7eb',
+                                borderRadius: '16px',
+                                padding: '32px',
+                                marginBottom: '24px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '24px',
+                                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
+                            }}>
+                                <img
+                                    src={stats.avatar}
+                                    alt={stats.displayName}
+                                    referrerPolicy="no-referrer"
+                                    onError={(e) => {
+                                        // Fallback to UI Avatar if image fails
+                                        e.target.onerror = null; // Prevent loop
+                                        e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(stats.displayName)}&background=random&color=fff&size=200`;
+                                    }}
+                                    style={{
+                                        width: '100px',
+                                        height: '100px',
+                                        borderRadius: '50%',
+                                        objectFit: 'cover',
+                                        border: '4px solid #f9fafb',
+                                        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                                    }}
+                                />
                                 <div>
-                                    <div style={{ fontSize: '12px', color: '#6b7280' }}>Country</div>
-                                    <div style={{ fontSize: '15px', fontWeight: '600' }}>{stats.raw?.country || 'Global'}</div>
+                                    <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        {stats.displayName}
+                                        {stats.verified && <i className="fa-solid fa-circle-check" style={{ color: '#2563eb', fontSize: '18px' }}></i>}
+                                    </h2>
+                                    <p style={{ color: '#6b7280', fontSize: '15px', marginBottom: '12px' }}>@{stats.username}</p>
+                                    <p style={{ fontSize: '15px', color: '#374151', maxWidth: '600px', lineHeight: '1.5' }}>{stats.bio}</p>
                                 </div>
                             </div>
-                            <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '20px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyCenter: 'center', color: '#4b5563' }}>
-                                    <i className="fa-solid fa-calendar-days"></i>
-                                </div>
-                                <div>
-                                    <div style={{ fontSize: '12px', color: '#6b7280' }}>Joined</div>
-                                    <div style={{ fontSize: '15px', fontWeight: '600' }}>{stats.raw?.joinedDateText?.replace('Joined ', '') || 'N/A'}</div>
-                                </div>
-                            </div>
-                        </div>
 
-                        {/* Top Content (Mock/Planned) */}
-                        <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '24px' }}>
-                            <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <i className="fa-solid fa-fire" style={{ color: '#f59e0b' }}></i>
-                                Top Performing Content
-                            </h3>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                                {[1, 2, 3].map(i => (
-                                    <div key={i} style={{ display: 'flex', gap: '16px', padding: '12px', border: '1px solid #f3f4f6', borderRadius: '8px' }}>
-                                        <div style={{ width: '80px', height: '45px', background: '#e5e7eb', borderRadius: '4px', overflow: 'hidden' }}>
-                                            <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9ca3af' }}>
-                                                <i className="fa-solid fa-image"></i>
+                            {/* KPIs Grid */}
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '24px' }}>
+                                {[
+                                    { label: 'Followers', value: stats.followers, icon: 'fa-users' },
+                                    { label: platform === 'youtube' ? 'Videos' : 'Posts', value: stats.posts, icon: 'fa-video' },
+                                    { label: platform === 'youtube' ? 'Views' : 'Likes', value: stats.likes || stats.views || stats.following, icon: 'fa-chart-simple' }
+                                ].map((metric, i) => (
+                                    <div key={i} style={{
+                                        background: 'white',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '16px',
+                                        padding: '24px',
+                                        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+                                    }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+                                            <div style={{
+                                                width: '32px', height: '32px', borderRadius: '8px',
+                                                background: '#eff6ff', color: '#3b82f6',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                            }}>
+                                                <i className={`fa-solid ${metric.icon}`}></i>
                                             </div>
+                                            <span style={{ fontSize: '13px', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                                {metric.label}
+                                            </span>
                                         </div>
-                                        <div style={{ flex: 1 }}>
-                                            <div style={{ fontSize: '14px', fontWeight: '600', color: '#111827', marginBottom: '4px', height: '20px', background: '#f3f4f6', borderRadius: '4px', width: (80 - i * 10) + '%' }}></div>
-                                            <div style={{ display: 'flex', gap: '12px' }}>
-                                                <span style={{ fontSize: '12px', color: '#6b7280' }}><i className="fa-solid fa-eye" style={{ marginRight: '4px' }}></i> 0</span>
-                                                <span style={{ fontSize: '12px', color: '#6b7280' }}><i className="fa-solid fa-heart" style={{ marginRight: '4px' }}></i> 0</span>
-                                            </div>
+                                        <div style={{ fontSize: '32px', fontWeight: '800', color: '#111827', letterSpacing: '-0.025em' }}>
+                                            {formatNumber(metric.value)}
                                         </div>
                                     </div>
                                 ))}
-                                <div style={{ textAlign: 'center', padding: '12px' }}>
-                                    <p style={{ fontSize: '13px', color: '#9ca3af' }}>Content analysis coming soon...</p>
-                                </div>
                             </div>
-                        </div>
-                    </div>
 
-                    {/* Comparison Sidebar */}
-                    <div>
-                        <div style={{ background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)', borderRadius: '12px', padding: '24px', color: 'white' }}>
-                            <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '20px', display: 'flex', alignItems: 'center' }}>
-                                <i className="fa-solid fa-scale-balanced" style={{ marginRight: '10px', color: '#60a5fa' }}></i>
-                                VS Your Stats
+                            {/* Engagement & Posting */}
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '24px' }}>
+                                {[
+                                    {
+                                        label: 'Avg. Engagement',
+                                        value: metrics.engagement + '%',
+                                        desc: 'Per post',
+                                        bg: 'linear-gradient(135deg, #10b981, #059669)',
+                                        icon: 'fa-bolt'
+                                    },
+                                    {
+                                        label: 'Post Frequency',
+                                        value: metrics.frequency + '/week',
+                                        desc: 'Last 30 days',
+                                        bg: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+                                        icon: 'fa-calendar-check'
+                                    }
+                                ].map((m, i) => (
+                                    <div key={i} style={{
+                                        background: m.bg,
+                                        borderRadius: '16px',
+                                        padding: '24px',
+                                        color: 'white',
+                                        position: 'relative',
+                                        overflow: 'hidden',
+                                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                                    }}>
+                                        <div style={{ position: 'relative', zIndex: 1 }}>
+                                            <div style={{ fontSize: '13px', fontWeight: '600', opacity: 0.9, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
+                                                {m.label}
+                                            </div>
+                                            <div style={{ fontSize: '32px', fontWeight: '800', marginBottom: '4px' }}>{m.value}</div>
+                                            <div style={{ fontSize: '13px', opacity: 0.8 }}>{m.desc}</div>
+                                        </div>
+                                        <i className={`fa-solid ${m.icon}`} style={{
+                                            position: 'absolute',
+                                            right: '-10px',
+                                            bottom: '-10px',
+                                            fontSize: '80px',
+                                            opacity: 0.1,
+                                            transform: 'rotate(-15deg)'
+                                        }}></i>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Top Performing Content */}
+                            <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#111827', marginBottom: '16px' }}>
+                                🏆 Top Performing Content
                             </h3>
 
-                            {myStats ? (
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                                    <div>
-                                        <div style={{ fontSize: '13px', color: '#94a3b8', marginBottom: '4px' }}>Audience Gap</div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '8px' }}>
-                                            <span style={{ fontSize: '20px', fontWeight: '700' }}>{formatNumber(stats.followers)}</span>
-                                            <span style={{ fontSize: '14px', color: '#cbd5e1' }}>You: {formatNumber(myStats.followers)}</span>
-                                        </div>
-                                        {(() => {
-                                            const comp = getComparison(myStats.followers, stats.followers);
-                                            return comp && (
-                                                <div style={{
-                                                    padding: '8px',
-                                                    background: comp.winning ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
-                                                    borderRadius: '6px',
-                                                    color: comp.winning ? '#6ee7b7' : '#fca5a5',
-                                                    fontSize: '13px',
-                                                    fontWeight: '600',
-                                                    textAlign: 'center'
-                                                }}>
-                                                    {comp.winning ? 'You are leading!' : `${Math.abs(comp.diff)}% difference`}
-                                                </div>
-                                            );
-                                        })()}
-                                    </div>
-                                    <div style={{ height: '1px', background: 'rgba(255,255,255,0.1)' }}></div>
-                                    <div>
-                                        <div style={{ fontSize: '13px', color: '#94a3b8', marginBottom: '4px' }}>Content Output</div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                            <span style={{ fontWeight: '600' }}>{formatNumber(stats.posts)} posts</span>
-                                            <span style={{ color: '#cbd5e1', fontSize: '14px' }}>You: {formatNumber(myStats.posts)}</span>
-                                        </div>
-                                    </div>
+                            {metrics.topVideos.length === 0 ? (
+                                <div style={{ padding: '40px', textAlign: 'center', background: 'white', borderRadius: '12px', border: '1px solid #e5e7eb' }}>
+                                    <p style={{ color: '#6b7280' }}>No top performing content found.</p>
                                 </div>
                             ) : (
-                                <div style={{ textAlign: 'center', padding: '20px', color: '#cbd5e1', fontSize: '14px' }}>
-                                    <i className="fa-solid fa-plug" style={{ fontSize: '24px', marginBottom: '12px', display: 'block', opacity: 0.5 }}></i>
-                                    Connect your {platform} account in My Social to see comparison stats.
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px', marginBottom: '40px' }}>
+                                    {metrics.topVideos.slice(0, 6).map(video => (
+                                        <div key={video.id} style={{
+                                            background: 'white',
+                                            borderRadius: '12px',
+                                            border: '1px solid #e5e7eb',
+                                            overflow: 'hidden',
+                                            boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
+                                        }}>
+                                            <div style={{ position: 'relative', paddingTop: '56.25%' }}>
+                                                <img
+                                                    src={video.thumbnail || "https://placehold.co/600x400?text=No+Thumbnail"}
+                                                    alt={video.title}
+                                                    referrerPolicy="no-referrer"
+                                                    style={{
+                                                        position: 'absolute',
+                                                        top: 0,
+                                                        left: 0,
+                                                        width: '100%',
+                                                        height: '100%',
+                                                        objectFit: 'cover'
+                                                    }}
+                                                />
+                                                <div style={{
+                                                    position: 'absolute',
+                                                    top: '10px',
+                                                    right: '10px',
+                                                    background: 'rgba(0,0,0,0.7)',
+                                                    color: 'white',
+                                                    padding: '4px 8px',
+                                                    borderRadius: '4px',
+                                                    fontSize: '12px',
+                                                    fontWeight: '600'
+                                                }}>
+                                                    {video.metrics.multiplier}x Viral
+                                                </div>
+                                            </div>
+                                            <div style={{ padding: '16px' }}>
+                                                <h4 style={{
+                                                    fontSize: '15px',
+                                                    fontWeight: '600',
+                                                    color: '#111827',
+                                                    marginBottom: '8px',
+                                                    display: '-webkit-box',
+                                                    WebkitLineClamp: 2,
+                                                    WebkitBoxOrient: 'vertical',
+                                                    overflow: 'hidden',
+                                                    height: '42px'
+                                                }}>
+                                                    {video.title}
+                                                </h4>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#6b7280', fontSize: '13px' }}>
+                                                    <span>{new Date(video.publishedAt).toLocaleDateString()}</span>
+                                                    <span>{Number(video.views).toLocaleString()} views</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
+                            )}
+
+                            {/* Recent Blog Posts (New) */}
+                            {blogPosts.length > 0 && (
+                                <>
+                                    <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#111827', marginBottom: '16px' }}>
+                                        📰 Recent Blog Posts
+                                    </h3>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px', marginBottom: '40px' }}>
+                                        {blogPosts.map((post, i) => (
+                                            <div key={i} style={{
+                                                background: 'white',
+                                                borderRadius: '12px',
+                                                border: '1px solid #e5e7eb',
+                                                padding: '20px',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                height: '100%'
+                                            }}>
+                                                <div style={{ marginBottom: '12px' }}>
+                                                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#2563eb', background: '#eff6ff', padding: '4px 8px', borderRadius: '4px' }}>
+                                                        BLOG
+                                                    </span>
+                                                </div>
+                                                <h4 style={{ fontSize: '16px', fontWeight: '600', color: '#111827', marginBottom: '8px', flex: 1 }}>
+                                                    <a href={post.link} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>
+                                                        {post.title}
+                                                    </a>
+                                                </h4>
+                                                <p style={{ fontSize: '13px', color: '#6b7280', marginBottom: '16px', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                                                    {post.contentSnippet}
+                                                </p>
+                                                <a
+                                                    href={post.link}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    style={{
+                                                        color: '#2563eb',
+                                                        fontSize: '13px',
+                                                        fontWeight: '600',
+                                                        textDecoration: 'none',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '4px'
+                                                    }}
+                                                >
+                                                    Read Article <i className="fa-solid fa-arrow-up-right-from-square"></i>
+                                                </a>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </>
                             )}
                         </div>
 
-                        {/* Engagement Analysis */}
-                        <div style={{
-                            marginTop: '24px',
-                            background: 'white',
-                            border: '1px solid #e5e7eb',
-                            borderRadius: '12px',
-                            padding: '24px'
-                        }}>
-                            <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#111827', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <i className="fa-solid fa-chart-simple" style={{ color: '#8b5cf6' }}></i>
-                                Performance Insights
-                            </h3>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                                    <span style={{ color: '#6b7280' }}>Avg Engagement</span>
-                                    <span style={{ fontWeight: '600', color: '#111827' }}>{(Math.random() * 5 + 2).toFixed(2)}%</span>
+                        {/* Sidebar Column */}
+                        <div>
+                            <div style={{
+                                background: 'white',
+                                border: '1px solid #e5e7eb',
+                                borderRadius: '16px',
+                                padding: '24px',
+                                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
+                                position: 'sticky',
+                                top: '24px'
+                            }}>
+                                <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '20px' }}>
+                                    Details
+                                </h3>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                                    {[
+                                        { label: 'Country', value: stats.raw?.country || 'Global', icon: 'fa-earth-americas' },
+                                        { label: 'Joined', value: stats.raw?.joinedDateText?.replace('Joined ', '') || 'N/A', icon: 'fa-calendar-days' },
+                                        { label: 'Avg. Views', value: formatNumber(metrics.topVideos.reduce((acc, v) => acc + (v.views || 0), 0) / (metrics.topVideos.length || 1)), icon: 'fa-eye' }
+                                    ].map((item, i) => (
+                                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                            <div style={{
+                                                width: '40px', height: '40px', borderRadius: '10px',
+                                                background: '#f3f4f6', color: '#4b5563',
+                                                display: 'flex', alignItems: 'center', justifyContent: 'center'
+                                            }}>
+                                                <i className={`fa-solid ${item.icon}`}></i>
+                                            </div>
+                                            <div>
+                                                <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '2px' }}>{item.label}</div>
+                                                <div style={{ fontSize: '14px', fontWeight: '600', color: '#111827' }}>{item.value}</div>
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                                    <span style={{ color: '#6b7280' }}>Post Frequency</span>
-                                    <span style={{ fontWeight: '600', color: '#111827' }}>~2.5 / week</span>
-                                </div>
-                                <div style={{ marginTop: '8px', padding: '12px', background: '#f5f3ff', borderRadius: '8px', fontSize: '12px', color: '#5b21b6', lineHeight: '1.5' }}>
-                                    <i className="fa-solid fa-lightbulb" style={{ marginRight: '6px' }}></i>
-                                    {competitor?.name} has high engagement on weekends. Consider matching their posting schedule for better reach.
+
+                                <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid #e5e7eb' }}>
+                                    <button
+                                        onClick={() => window.open(`https://${platform}.com/${platform === 'youtube' ? 'channel/' + id : stats.username}`, '_blank')}
+                                        style={{
+                                            width: '100%',
+                                            padding: '12px',
+                                            background: '#111827',
+                                            color: 'white',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            fontWeight: '600',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '8px'
+                                        }}
+                                    >
+                                        View on {platform.charAt(0).toUpperCase() + platform.slice(1)}
+                                        <i className="fa-solid fa-external-link" style={{ fontSize: '12px' }}></i>
+                                    </button>
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 }

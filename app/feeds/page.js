@@ -12,6 +12,7 @@ import {
     fetchAllFeeds,
     analyzeTrendingTopics
 } from '@/lib/rss-feed';
+import { generateMakeSeoBlog } from '@/lib/content-repurposing';
 import { saveIdea } from '@/lib/idea-inbox';
 
 export default function FeedsPage() {
@@ -27,6 +28,11 @@ export default function FeedsPage() {
     const [newFeedUrl, setNewFeedUrl] = useState('');
     const [newFeedName, setNewFeedName] = useState('');
     const [newFeedCategory, setNewFeedCategory] = useState('competitor');
+
+    // Blog Generation State
+    const [showBlogModal, setShowBlogModal] = useState(false);
+    const [generatedBlog, setGeneratedBlog] = useState(null);
+    const [generatingBlog, setGeneratingBlog] = useState(false);
 
     useEffect(() => {
         loadData();
@@ -85,6 +91,52 @@ export default function FeedsPage() {
             tags: ['rss', 'curated']
         });
         alert('✅ Saved to Idea Inbox!');
+    };
+
+    const handleVideoScript = (item) => {
+        // 1. Auto-save to drafts as requested
+        saveIdea({
+            content: `Script Idea from RSS: ${item.title}\n\nSource: ${item.link}\n\n${item.contentSnippet || ''}`,
+            platform: 'youtube', // Default
+            category: 'video-script',
+            tags: ['rss', 'script-idea']
+        });
+
+        // 2. Navigate to Video Cloner (Content Studio)
+        const source = encodeURIComponent(item.link || item.contentSnippet || item.title);
+        router.push(`/?view=dashboard&source=${source}`);
+    };
+
+    const handleGenerateBlog = async (item) => {
+        setGeneratingBlog(true);
+        try {
+            const content = item.contentSnippet || item.title; // Fallback to snippet/title if full content not available
+            const result = await generateMakeSeoBlog(item.link || content, item.link ? 'url' : 'text');
+
+            if (result.success) {
+                setGeneratedBlog(result.blog);
+                setShowBlogModal(true);
+            } else {
+                alert('Failed to generate blog: ' + result.error);
+            }
+        } catch (e) {
+            console.error(e);
+            alert('Error generating blog');
+        } finally {
+            setGeneratingBlog(false);
+        }
+    };
+
+    const saveGeneratedBlog = () => {
+        if (!generatedBlog) return;
+        saveIdea({
+            content: `# ${generatedBlog.title}\n\n${generatedBlog.content}\n\nMeta: ${generatedBlog.metaDescription}`,
+            platform: 'blog',
+            category: 'blog-post',
+            tags: ['seo', 'ai-generated', ...(generatedBlog.tags || [])]
+        });
+        alert('✅ Blog post saved to Drafts!');
+        setShowBlogModal(false);
     };
 
     const categoryColors = {
@@ -453,43 +505,89 @@ export default function FeedsPage() {
                                             <div style={{ fontSize: '13px', color: '#6b7280', lineHeight: '1.5', marginBottom: '12px' }}>
                                                 {item.contentSnippet}
                                             </div>
-                                            <div style={{ display: 'flex', gap: '8px' }}>
+                                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                                {/* Video Script Generation - Temporarily Disabled
+                                                <button
+                                                    onClick={() => handleVideoScript(item)}
+                                                    style={{
+                                                        padding: '6px 12px',
+                                                        fontSize: '12px',
+                                                        fontWeight: '600',
+                                                        color: 'white',
+                                                        background: '#2563eb',
+                                                        border: 'none',
+                                                        borderRadius: '6px',
+                                                        cursor: 'pointer',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '4px'
+                                                    }}
+                                                >
+                                                    <i className="fa-solid fa-video"></i>
+                                                    Video Script
+                                                </button>
+                                                */}
+                                                <button
+                                                    onClick={() => handleGenerateBlog(item)}
+                                                    disabled={generatingBlog}
+                                                    style={{
+                                                        padding: '6px 12px',
+                                                        fontSize: '12px',
+                                                        fontWeight: '600',
+                                                        color: '#7c3aed',
+                                                        background: '#f3e8ff',
+                                                        border: '1px solid #7c3aed',
+                                                        borderRadius: '6px',
+                                                        cursor: generatingBlog ? 'wait' : 'pointer',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '4px'
+                                                    }}
+                                                >
+                                                    <i className={`fa-solid ${generatingBlog ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'}`}></i>
+                                                    {generatingBlog ? 'Generating...' : 'Generate Blog'}
+                                                </button>
                                                 <button
                                                     onClick={() => handleSaveIdeaFromItem(item)}
                                                     style={{
                                                         padding: '6px 12px',
                                                         fontSize: '12px',
                                                         fontWeight: '600',
-                                                        color: '#2563eb',
-                                                        background: '#eff6ff',
-                                                        border: '1px solid #2563eb',
+                                                        color: '#4b5563',
+                                                        background: 'white',
+                                                        border: '1px solid #d1d5db',
                                                         borderRadius: '6px',
-                                                        cursor: 'pointer'
+                                                        cursor: 'pointer',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '4px'
                                                     }}
                                                 >
-                                                    <i className="fa-solid fa-inbox" style={{ marginRight: '4px' }}></i>
-                                                    Save to Inbox
+                                                    <i className="fa-solid fa-inbox"></i>
+                                                    Save Draft
                                                 </button>
                                                 <a
                                                     href={item.link}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
+                                                    onClick={(e) => e.stopPropagation()}
                                                     style={{
                                                         padding: '6px 12px',
                                                         fontSize: '12px',
                                                         fontWeight: '600',
                                                         color: '#6b7280',
-                                                        background: 'white',
-                                                        border: '1px solid #d1d5db',
+                                                        background: 'transparent',
+                                                        border: 'none',
                                                         borderRadius: '6px',
                                                         textDecoration: 'none',
                                                         display: 'inline-flex',
                                                         alignItems: 'center',
-                                                        gap: '4px'
+                                                        gap: '4px',
+                                                        marginLeft: 'auto',
+                                                        cursor: 'pointer'
                                                     }}
                                                 >
-                                                    <i className="fa-solid fa-external-link-alt"></i>
-                                                    Read More
+                                                    Read Original <i className="fa-solid fa-arrow-up-right-from-square"></i>
                                                 </a>
                                             </div>
                                         </div>
@@ -550,6 +648,93 @@ export default function FeedsPage() {
                     </div>
                 )}
             </div>
+            {/* Generated Blog Modal */}
+            {showBlogModal && generatedBlog && (
+                <div style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'rgba(0,0,0,0.5)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 2000,
+                    padding: '20px'
+                }}>
+                    <div style={{
+                        background: 'white',
+                        borderRadius: '12px',
+                        width: '100%',
+                        maxWidth: '800px',
+                        maxHeight: '90vh',
+                        display: 'flex',
+                        flexDirection: 'column'
+                    }}>
+                        <div style={{ padding: '20px', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '700' }}>✨ AI Generated Blog</h3>
+                            <button onClick={() => setShowBlogModal(false)} style={{ border: 'none', background: 'transparent', fontSize: '18px', cursor: 'pointer' }}>
+                                <i className="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+
+                        <div style={{ padding: '24px', overflowY: 'auto' }}>
+                            <h1 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '16px', color: '#111827' }}>{generatedBlog.title}</h1>
+
+                            <div style={{ background: '#f0fdf4', padding: '16px', borderRadius: '8px', marginBottom: '24px', border: '1px solid #bbf7d0' }}>
+                                <h4 style={{ margin: '0 0 8px 0', fontSize: '14px', color: '#166534' }}>SEO Meta Description</h4>
+                                <p style={{ margin: 0, fontSize: '14px', color: '#15803d' }}>{generatedBlog.metaDescription}</p>
+                            </div>
+
+                            <div style={{ fontSize: '15px', lineHeight: '1.7', color: '#374151', whiteSpace: 'pre-wrap' }}>
+                                {generatedBlog.content}
+                            </div>
+
+                            <div style={{ marginTop: '24px', display: 'flex', gap: '8px' }}>
+                                {generatedBlog.tags?.map(tag => (
+                                    <span key={tag} style={{ background: '#f3f4f6', padding: '4px 8px', borderRadius: '4px', fontSize: '12px', color: '#4b5563' }}>#{tag}</span>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div style={{ padding: '20px', borderTop: '1px solid #e5e7eb', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+                            <button
+                                onClick={() => setShowBlogModal(false)}
+                                style={{
+                                    padding: '10px 16px',
+                                    borderRadius: '8px',
+                                    border: '1px solid #d1d5db',
+                                    background: 'white',
+                                    color: '#4b5563',
+                                    fontWeight: '600',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                Discard
+                            </button>
+                            <button
+                                onClick={saveGeneratedBlog}
+                                style={{
+                                    padding: '10px 16px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    background: '#2563eb',
+                                    color: 'white',
+                                    fontWeight: '600',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px'
+                                }}
+                            >
+                                <i className="fa-solid fa-floppy-disk"></i>
+                                Save to Drafts
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </Layout>
     );
 }
