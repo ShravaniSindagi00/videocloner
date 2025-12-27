@@ -201,11 +201,19 @@ export default function DiscoverChannelsPage() {
     return (
         <Layout currentView="channels" onNavigate={handleNavigation}>
             <div
-                className="view-container"
                 style={{ maxWidth: "1000px", margin: "0 auto" }}
             >
                 {!hasSearched ? (
-                    <div className="flex flex-col gap-6 w-full justify-center max-w-3xl mx-auto pt-20">
+                    <div style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '1.5rem',
+                        width: '100%',
+                        justifyContent: 'center',
+                        maxWidth: '48rem',
+                        margin: '0 auto',
+                        paddingTop: '5rem'
+                    }}>
                         <Header />
                         <NewsjackingRadar onTopicClick={(topic) => { setQuery(topic); handleSearch(); }} />
                         <SearchForm
@@ -214,19 +222,48 @@ export default function DiscoverChannelsPage() {
                             handleSearch={handleSearch}
                             loading={loading}
                         />
-                        <div className="flex justify-center gap-4 text-sm text-gray-500 mt-6 animate-fade-in">
-                            <span className="font-semibold text-gray-400 uppercase text-xs tracking-wider">Sort By:</span>
-                            <label className="flex items-center gap-2 cursor-pointer">
+                        <div style={{
+                            display: 'flex',
+                            justifyContent: 'center',
+                            gap: '1rem',
+                            fontSize: '0.875rem',
+                            color: '#6b7280',
+                            marginTop: '1.5rem',
+                            animation: 'fadeIn 0.5s ease-in'
+                        }}>
+                            <span style={{
+                                fontWeight: '600',
+                                color: '#9ca3af',
+                                textTransform: 'uppercase',
+                                fontSize: '0.75rem',
+                                letterSpacing: '0.05em'
+                            }}>Sort By:</span>
+                            <label style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                cursor: 'pointer'
+                            }}>
                                 <input type="radio" name="sort" checked={sortOrder === 'relevance'} onChange={() => setSortOrder('relevance')} />
                                 <span>Relevance</span>
                             </label>
-                            <label className="flex items-center gap-2 cursor-pointer">
+                            <label style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                cursor: 'pointer'
+                            }}>
                                 <input type="radio" name="sort" checked={sortOrder === 'viewCount'} onChange={() => setSortOrder('viewCount')} />
-                                <span><i className="fa-solid fa-fire text-amber-500"></i> Trending</span>
+                                <span><i className="fa-solid fa-fire" style={{ color: '#f59e0b' }}></i> Trending</span>
                             </label>
-                            <label className="flex items-center gap-2 cursor-pointer">
+                            <label style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                cursor: 'pointer'
+                            }}>
                                 <input type="radio" name="sort" checked={sortOrder === 'date'} onChange={() => setSortOrder('date')} />
-                                <span><i className="fa-solid fa-clock text-blue-500"></i> Newest</span>
+                                <span><i className="fa-solid fa-clock" style={{ color: '#3b82f6' }}></i> Newest</span>
                             </label>
                         </div>
                     </div>

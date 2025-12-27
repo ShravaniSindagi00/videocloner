@@ -1,13 +1,43 @@
+import { useState } from 'react';
+
 export default function SearchForm({ query, setQuery, handleSearch, loading }) {
+    const [textareaFocused, setTextareaFocused] = useState(false);
+    const [tryButtonHovered, setTryButtonHovered] = useState(false);
+    const [discoverButtonHovered, setDiscoverButtonHovered] = useState(false);
+    const [discoverButtonActive, setDiscoverButtonActive] = useState(false);
+
     return (
-        <div className="flex flex-col gap-6 w-full">
-            <div className="bg-white border border-gray-200 rounded-xl transition focus-within:border-blue-500 w-full">
+        <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '1.5rem',
+            width: '100%'
+        }}>
+            <div style={{
+                backgroundColor: 'white',
+                border: `1px solid ${textareaFocused ? '#3b82f6' : '#e5e7eb'}`,
+                borderRadius: '0.75rem',
+                transition: 'border-color 0.2s',
+                width: '100%'
+            }}>
                 <textarea
-                    className="w-full h-48 text-[15px] p-5 text-gray-900 bg-transparent outline-none resize-none rounded-lg placeholder:text-gray-400"
-                    style={{ padding: '20px' }}
+                    style={{
+                        width: '100%',
+                        height: '12rem',
+                        fontSize: '15px',
+                        padding: '20px',
+                        color: '#111827',
+                        backgroundColor: 'transparent',
+                        outline: 'none',
+                        resize: 'none',
+                        borderRadius: '0.5rem',
+                        border: 'none'
+                    }}
                     placeholder="What do you want to make content about? The more detail you provide..."
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
+                    onFocus={() => setTextareaFocused(true)}
+                    onBlur={() => setTextareaFocused(false)}
                     onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
@@ -16,14 +46,39 @@ export default function SearchForm({ query, setQuery, handleSearch, loading }) {
                     }}
                 />
             </div>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between text-gray-700 gap-4 h-12">
-                <div className="flex items-center gap-2 flex-wrap text-lg sm:text-xl">
-                    <span className="font-medium">Try:</span>
+            <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                color: '#374151',
+                gap: '1rem',
+                height: '3rem'
+            }}>
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    flexWrap: 'wrap',
+                    fontSize: '1.125rem'
+                }}>
+                    <span style={{ fontWeight: '500' }}>Try:</span>
                     <button
                         onClick={() =>
                             setQuery("Plant care troubleshooting guides for indoor gardening enthusiasts")
                         }
-                        className="text-gray-800 hover:bg-gray-200 rounded px-4 py-2 transition text-md sm:text-lg"
+                        onMouseEnter={() => setTryButtonHovered(true)}
+                        onMouseLeave={() => setTryButtonHovered(false)}
+                        style={{
+                            color: '#1f2937',
+                            backgroundColor: tryButtonHovered ? '#e5e7eb' : 'transparent',
+                            borderRadius: '0.25rem',
+                            padding: '0.5rem 1rem',
+                            transition: 'background-color 0.2s',
+                            fontSize: '1rem',
+                            border: 'none',
+                            cursor: 'pointer'
+                        }}
                     >
                         Plant care troubleshooting guides for indoor gardening enthusiasts
                     </button>
@@ -31,23 +86,33 @@ export default function SearchForm({ query, setQuery, handleSearch, loading }) {
                 <button
                     onClick={handleSearch}
                     disabled={loading}
-                    style={{ height: "45px", width: "150px" }}
-                    className={`
-            inline-flex items-center justify-center gap-2
-            px-8 py-3
-            text-md sm:text-lg font-semibold text-white
-            rounded-md
-            bg-blue-500 hover:bg-blue-600
-            shadow-md
-            transition
-            focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-1
-            disabled:opacity-50 disabled:cursor-not-allowed
-            active:scale-[0.97]
-            sm:w-auto
-            ${loading ? "cursor-wait" : ""}
-          `}
+                    onMouseEnter={() => setDiscoverButtonHovered(true)}
+                    onMouseLeave={() => setDiscoverButtonHovered(false)}
+                    onMouseDown={() => setDiscoverButtonActive(true)}
+                    onMouseUp={() => setDiscoverButtonActive(false)}
+                    style={{
+                        height: "45px",
+                        width: "150px",
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '0.5rem',
+                        padding: '0.75rem 2rem',
+                        fontSize: '1rem',
+                        fontWeight: '600',
+                        color: 'white',
+                        borderRadius: '0.375rem',
+                        backgroundColor: loading ? '#3b82f6' : (discoverButtonHovered ? '#2563eb' : '#3b82f6'),
+                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                        transition: 'all 0.2s',
+                        border: 'none',
+                        outline: 'none',
+                        opacity: loading ? 0.5 : 1,
+                        cursor: loading ? 'wait' : (loading ? 'not-allowed' : 'pointer'),
+                        transform: discoverButtonActive ? 'scale(0.97)' : 'scale(1)'
+                    }}
                 >
-                    {loading && <i className="fa-solid fa-spinner fa-spin text-sm"></i>}
+                    {loading && <i className="fa-solid fa-spinner fa-spin" style={{ fontSize: '0.875rem' }}></i>}
                     Discover
                 </button>
             </div>

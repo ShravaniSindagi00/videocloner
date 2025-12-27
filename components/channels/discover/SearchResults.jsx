@@ -6,6 +6,9 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
     const [isBackHovered, setIsBackHovered] = useState(false);
     const [platformFilter, setPlatformFilter] = useState('all');
     const [minFollowers, setMinFollowers] = useState(0);
+    const [hoveredPlatform, setHoveredPlatform] = useState(null);
+    const [resetButtonHovered, setResetButtonHovered] = useState(false);
+    const [selectFocused, setSelectFocused] = useState(false);
 
     console.log(`[SearchResults] Rendering ${results.length} results. Platform: ${platformFilter}, MinFollowers: ${minFollowers}`);
 
@@ -86,8 +89,10 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
                 <div style={styles.headerRow}>
                     <button
                         onClick={() => setHasSearched(false)}
-                        style={styles.backButton}
-                        className="md:hidden"
+                        style={{
+                            ...styles.backButton,
+                            display: window.innerWidth >= 768 ? 'none' : 'block'
+                        }}
                         onMouseEnter={() => setIsBackHovered(true)}
                         onMouseLeave={() => setIsBackHovered(false)}
                     >
@@ -111,17 +116,57 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
             {/* Filter Bar */}
             {results.length > 0 && (
                 <div
-                    className="flex flex-wrap items-end gap-6 mb-8 p-5 bg-white border-2 border-blue-500 rounded-2xl shadow-lg animate-fade-in"
-                    style={{ position: 'relative', zIndex: 10 }}
+                    style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'flex-end',
+                        gap: '1.5rem',
+                        marginBottom: '2rem',
+                        padding: '1.25rem',
+                        backgroundColor: 'white',
+                        border: '2px solid #3b82f6',
+                        borderRadius: '1rem',
+                        boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+                        animation: 'fadeIn 0.5s ease-in',
+                        position: 'relative',
+                        zIndex: 10
+                    }}
                 >
-                    <div className="flex flex-col gap-2">
-                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pl-1">Platform</label>
-                        <div className="flex gap-1.5 p-1 bg-gray-50 rounded-lg">
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        <label style={{
+                            fontSize: '10px',
+                            fontWeight: '700',
+                            color: '#9ca3af',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.1em',
+                            paddingLeft: '0.25rem'
+                        }}>Platform</label>
+                        <div style={{
+                            display: 'flex',
+                            gap: '0.375rem',
+                            padding: '0.25rem',
+                            backgroundColor: '#f9fafb',
+                            borderRadius: '0.5rem'
+                        }}>
                             {['all', 'youtube', 'tiktok', 'instagram'].map(p => (
                                 <button
                                     key={p}
                                     onClick={() => setPlatformFilter(p)}
-                                    className={`px-4 py-1.5 rounded-md text-xs font-bold capitalize transition-all ${platformFilter === p ? 'bg-white text-black shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                                    onMouseEnter={() => setHoveredPlatform(p)}
+                                    onMouseLeave={() => setHoveredPlatform(null)}
+                                    style={{
+                                        padding: '0.375rem 1rem',
+                                        borderRadius: '0.375rem',
+                                        fontSize: '0.75rem',
+                                        fontWeight: '700',
+                                        textTransform: 'capitalize',
+                                        transition: 'all 0.2s',
+                                        backgroundColor: platformFilter === p ? 'white' : 'transparent',
+                                        color: platformFilter === p ? 'black' : (hoveredPlatform === p ? '#4b5563' : '#9ca3af'),
+                                        boxShadow: platformFilter === p ? '0 1px 2px 0 rgba(0, 0, 0, 0.05)' : 'none',
+                                        border: 'none',
+                                        cursor: 'pointer'
+                                    }}
                                 >
                                     {p}
                                 </button>
@@ -129,12 +174,31 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
                         </div>
                     </div>
 
-                    <div className="flex flex-col gap-2">
-                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pl-1">Min Followers</label>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        <label style={{
+                            fontSize: '10px',
+                            fontWeight: '700',
+                            color: '#9ca3af',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.1em',
+                            paddingLeft: '0.25rem'
+                        }}>Min Followers</label>
                         <select
                             value={minFollowers}
                             onChange={(e) => setMinFollowers(Number(e.target.value))}
-                            className="px-4 py-2 rounded-lg text-xs font-bold bg-gray-50 border border-transparent focus:bg-white focus:border-blue-200 outline-none transition-all cursor-pointer"
+                            onFocus={() => setSelectFocused(true)}
+                            onBlur={() => setSelectFocused(false)}
+                            style={{
+                                padding: '0.5rem 1rem',
+                                borderRadius: '0.5rem',
+                                fontSize: '0.75rem',
+                                fontWeight: '700',
+                                backgroundColor: selectFocused ? 'white' : '#f9fafb',
+                                border: selectFocused ? '1px solid #bfdbfe' : '1px solid transparent',
+                                outline: 'none',
+                                transition: 'all 0.2s',
+                                cursor: 'pointer'
+                            }}
                         >
                             <option value={0}>Any Followers</option>
                             <option value={10000}>10k+</option>
@@ -148,16 +212,48 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
                     {(platformFilter !== 'all' || minFollowers > 0) && (
                         <button
                             onClick={() => { setPlatformFilter('all'); setMinFollowers(0); }}
-                            className="text-xs font-bold text-blue-600 hover:text-blue-700 mb-2 transition-colors flex items-center gap-1"
+                            onMouseEnter={() => setResetButtonHovered(true)}
+                            onMouseLeave={() => setResetButtonHovered(false)}
+                            style={{
+                                fontSize: '0.75rem',
+                                fontWeight: '700',
+                                color: resetButtonHovered ? '#1d4ed8' : '#2563eb',
+                                marginBottom: '0.5rem',
+                                transition: 'color 0.2s',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.25rem',
+                                background: 'none',
+                                border: 'none',
+                                cursor: 'pointer',
+                                padding: 0
+                            }}
                         >
                             <i className="fa-solid fa-rotate-left"></i> Reset
                         </button>
                     )}
 
-                    <div className="ml-auto flex flex-col gap-2">
-                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest text-right pr-1">Sort by</label>
-                        <div className="px-4 py-2 rounded-lg text-xs font-bold bg-gray-50 flex items-center gap-2">
-                            Followers <i className="fa-solid fa-arrow-down-short-wide text-blue-500"></i>
+                    <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                        <label style={{
+                            fontSize: '10px',
+                            fontWeight: '700',
+                            color: '#9ca3af',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.1em',
+                            textAlign: 'right',
+                            paddingRight: '0.25rem'
+                        }}>Sort by</label>
+                        <div style={{
+                            padding: '0.5rem 1rem',
+                            borderRadius: '0.5rem',
+                            fontSize: '0.75rem',
+                            fontWeight: '700',
+                            backgroundColor: '#f9fafb',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.5rem'
+                        }}>
+                            Followers <i className="fa-solid fa-arrow-down-short-wide" style={{ color: '#3b82f6' }}></i>
                         </div>
                     </div>
                 </div>
