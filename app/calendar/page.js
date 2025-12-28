@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Layout from '@/components/Layout';
 import { Storage } from '@/lib/storage';
@@ -8,6 +8,24 @@ import { getPostsForMonth, savePost, updatePost, deletePost, getPostsForDate } f
 import { getHolidaysForMonth, getHolidayForDate, getContentIdeas } from '@/lib/holidays';
 
 export default function CalendarPage() {
+    return (
+        <Suspense fallback={<CalendarLoading />}>
+            <CalendarContent />
+        </Suspense>
+    );
+}
+
+function CalendarLoading() {
+    return (
+        <Layout currentView="calendar">
+            <div style={{ maxWidth: '1600px', margin: '0 auto', padding: '40px 32px', textAlign: 'center' }}>
+                <div style={{ fontSize: '18px', color: '#6b7280' }}>Loading calendar...</div>
+            </div>
+        </Layout>
+    );
+}
+
+function CalendarContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const [currentDate, setCurrentDate] = useState(new Date());
