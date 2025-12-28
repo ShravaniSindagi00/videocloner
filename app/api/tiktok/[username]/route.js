@@ -49,6 +49,8 @@ export async function GET(request, { params }) {
       const likes = parseInt(statistics.digg_count || statistics.like_count || 0);
       const comments = parseInt(statistics.comment_count || 0);
 
+      console.log(v.author?.avatar_medium?.url_list?.[0] || v.author?.avatar_thumb?.url_list?.[0] || '');
+
       return {
         id: v.aweme_id,
         title: v.desc || '',

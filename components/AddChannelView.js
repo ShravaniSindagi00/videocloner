@@ -21,6 +21,18 @@ export default function AddChannelView({ onAddChannel, onBack }) {
   const [platformFilter, setPlatformFilter] = useState('all');
   const [minFollowers, setMinFollowers] = useState(0);
 
+  // Hover states
+  const [backHover, setBackHover] = useState(false);
+  const [directTabHover, setDirectTabHover] = useState(false);
+  const [discoverTabHover, setDiscoverTabHover] = useState(false);
+  const [platformHovers, setPlatformHovers] = useState({});
+  const [inputFocus, setInputFocus] = useState(false);
+  const [newSearchHover, setNewSearchHover] = useState(false);
+  const [clearFilterHover, setClearFilterHover] = useState(false);
+  const [platformFilterHovers, setPlatformFilterHovers] = useState({});
+  const [cardHovers, setCardHovers] = useState({});
+  const [addButtonHovers, setAddButtonHovers] = useState({});
+
   const handleSearch = async () => {
     if (!query.trim()) return;
     setDiscoverLoading(true);
@@ -65,41 +77,134 @@ export default function AddChannelView({ onAddChannel, onBack }) {
   };
 
   return (
-    <div className="add-channel-container">
-      <div className="add-channel-header">
-        <button onClick={onBack} className="btn-back">
+    <div style={{
+      padding: '24px',
+      maxWidth: '800px',
+      margin: '0 auto'
+    }}>
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '20px',
+        marginBottom: '40px'
+      }}>
+        <button
+          onClick={onBack}
+          onMouseEnter={() => setBackHover(true)}
+          onMouseLeave={() => setBackHover(false)}
+          style={{
+            background: 'none',
+            border: 'none',
+            fontSize: '16px',
+            color: backHover ? '#111827' : '#6b7280',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            transition: 'color 0.2s'
+          }}
+        >
           <i className="fa-solid fa-arrow-left"></i> Back
         </button>
-        <h1>Add New Channels</h1>
+        <h1 style={{
+          fontSize: '24px',
+          fontWeight: '600',
+          color: '#111827',
+          margin: '0'
+        }}>Add New Channels</h1>
       </div>
 
-      <div className="add-channel-content">
+      <div style={{
+        background: 'white',
+        borderRadius: '12px',
+        padding: '40px',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
+      }}>
         {/* Tabs */}
-        <div className="flex border-b border-gray-200 mb-6">
+        <div style={{
+          display: 'flex',
+          borderBottom: '1px solid #e5e7eb',
+          marginBottom: '24px'
+        }}>
           <button
-            className={`pb-3 px-6 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'direct' ? 'border-black text-black' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+            onMouseEnter={() => setDirectTabHover(true)}
+            onMouseLeave={() => setDirectTabHover(false)}
+            style={{
+              paddingBottom: '12px',
+              paddingLeft: '24px',
+              paddingRight: '24px',
+              fontSize: '14px',
+              fontWeight: '600',
+              transition: 'all 0.2s',
+              borderBottom: activeTab === 'direct' ? '2px solid #000000' : '2px solid transparent',
+              borderTop: 'none',
+              borderLeft: 'none',
+              borderRight: 'none',
+              color: activeTab === 'direct' ? '#000000' : (directTabHover ? '#374151' : '#6b7280'),
+              background: 'none',
+              cursor: 'pointer'
+            }}
             onClick={() => setActiveTab('direct')}
           >
             Direct Link
           </button>
           <button
-            className={`pb-3 px-6 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'discover' ? 'border-amber-500 text-amber-900' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+            onMouseEnter={() => setDiscoverTabHover(true)}
+            onMouseLeave={() => setDiscoverTabHover(false)}
+            style={{
+              paddingBottom: '12px',
+              paddingLeft: '24px',
+              paddingRight: '24px',
+              fontSize: '14px',
+              fontWeight: '600',
+              transition: 'all 0.2s',
+              borderBottom: activeTab === 'discover' ? '2px solid #f59e0b' : '2px solid transparent',
+              borderTop: 'none',
+              borderLeft: 'none',
+              borderRight: 'none',
+              color: activeTab === 'discover' ? '#78350f' : (discoverTabHover ? '#374151' : '#6b7280'),
+              background: 'none',
+              cursor: 'pointer'
+            }}
             onClick={() => setActiveTab('discover')}
           >
-            <i className="fa-solid fa-compass mr-2"></i> Discover Niche
+            <i className="fa-solid fa-compass" style={{ marginRight: '8px' }}></i> Discover Niche
           </button>
         </div>
 
         {activeTab === 'direct' ? (
-          <form onSubmit={handleSubmit} className="add-channel-form">
-            {/* Direct Form Content (Unchanged) */}
-            <div className="form-section">
-              <label>Platform</label>
-              <div className="platform-select-grid">
+          <form onSubmit={handleSubmit}>
+            {/* Direct Form Content */}
+            <div style={{ marginBottom: '32px' }}>
+              <label style={{
+                display: 'block',
+                fontSize: '16px',
+                fontWeight: '500',
+                color: '#374151',
+                marginBottom: '12px'
+              }}>Platform</label>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: '16px'
+              }}>
                 {platforms.map(p => (
                   <div
                     key={p.id}
-                    className={`platform-option ${platform === p.id ? 'selected' : ''}`}
+                    onMouseEnter={() => setPlatformHovers(prev => ({ ...prev, [p.id]: true }))}
+                    onMouseLeave={() => setPlatformHovers(prev => ({ ...prev, [p.id]: false }))}
+                    style={{
+                      border: platform === p.id ? '2px solid #2563eb' : '2px solid #e5e7eb',
+                      borderRadius: '12px',
+                      padding: '24px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s',
+                      background: platform === p.id ? '#eff6ff' : (platformHovers[p.id] ? '#f9fafb' : 'white'),
+                      borderColor: platform === p.id ? '#2563eb' : (platformHovers[p.id] ? '#d1d5db' : '#e5e7eb')
+                    }}
                     onClick={() => setPlatform(p.id)}
                   >
                     <i className={p.icon} style={{ color: p.color, fontSize: '24px', marginBottom: '8px' }}></i>
@@ -109,28 +214,71 @@ export default function AddChannelView({ onAddChannel, onBack }) {
               </div>
             </div>
 
-            <div className="form-section">
-              <label>Channel Handle or URL</label>
-              <div className="input-with-icon">
-                <i className="fa-solid fa-at"></i>
+            <div style={{ marginBottom: '32px' }}>
+              <label style={{
+                display: 'block',
+                fontSize: '16px',
+                fontWeight: '500',
+                color: '#374151',
+                marginBottom: '12px'
+              }}>Channel Handle or URL</label>
+              <div style={{ position: 'relative' }}>
+                <i className="fa-solid fa-at" style={{
+                  position: 'absolute',
+                  left: '16px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: '#9ca3af'
+                }}></i>
                 <input
                   type="text"
                   placeholder="Enter channel name, @username, or URL"
                   value={handle}
                   onChange={(e) => setHandle(e.target.value)}
+                  onFocus={() => setInputFocus(true)}
+                  onBlur={() => setInputFocus(false)}
                   autoFocus
+                  style={{
+                    width: '100%',
+                    padding: '12px 16px 12px 44px',
+                    border: inputFocus ? '1px solid #2563eb' : '1px solid #d1d5db',
+                    borderRadius: '8px',
+                    fontSize: '16px',
+                    outline: 'none',
+                    boxShadow: inputFocus ? '0 0 0 2px rgba(37,99,235,0.1)' : 'none',
+                    transition: 'all 0.2s'
+                  }}
                 />
               </div>
-              <p className="helper-text">
+              <p style={{
+                fontSize: '14px',
+                color: '#6b7280',
+                marginTop: '8px'
+              }}>
                 {platform === 'youtube' ? "Enter channel name or ID." : "Enter username without @ symbol."}
               </p>
             </div>
 
-            <div className="form-actions">
+            <div>
               <button
                 type="submit"
-                className="btn-primary btn-large"
                 disabled={loading || !handle.trim()}
+                style={{
+                  width: '100%',
+                  padding: '14px',
+                  fontSize: '16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  background: loading || !handle.trim() ? '#9ca3af' : '#2563eb',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: loading || !handle.trim() ? 'not-allowed' : 'pointer',
+                  fontWeight: '600',
+                  transition: 'background 0.2s'
+                }}
               >
                 {loading ? (
                   <>
@@ -145,19 +293,28 @@ export default function AddChannelView({ onAddChannel, onBack }) {
             </div>
           </form>
         ) : (
-          <div className="discover-pane animate-fade-in">
+          <div style={{ animation: 'fadeIn 0.3s' }}>
             {/* Smart Discovery UI */}
             {!hasSearched ? (
               <div style={{ textAlign: 'center', padding: '2rem 0' }}>
                 <div style={{ marginBottom: '20px', fontSize: '3rem', color: '#3b82f6' }}>
                   <i className="fa-solid fa-robot fa-bounce"></i>
                 </div>
-                <h2 className="text-xl font-bold mb-2">Smart Discovery (Beta)</h2>
-                <p className="text-gray-500 text-sm mb-8" style={{ maxWidth: '400px', margin: '0 auto 32px' }}>
+                <h2 style={{
+                  fontSize: '20px',
+                  fontWeight: '700',
+                  marginBottom: '8px'
+                }}>Smart Discovery (Beta)</h2>
+                <p style={{
+                  color: '#6b7280',
+                  fontSize: '14px',
+                  maxWidth: '400px',
+                  margin: '0 auto 32px'
+                }}>
                   Enter a topic (e.g., "Tech Reviewers", "Vegan Chefs") and our bots will scan Google, Instagram, and TikTok to find the best creators for you.
                 </p>
 
-                <div className="search-box-large" style={{ position: 'relative', maxWidth: '500px', margin: '0 auto' }}>
+                <div style={{ position: 'relative', maxWidth: '500px', margin: '0 auto' }}>
                   <input
                     type="text"
                     placeholder="e.g. funny cat videos, crypto news..."
@@ -197,33 +354,89 @@ export default function AddChannelView({ onAddChannel, onBack }) {
                 </div>
 
                 {discoverLoading && (
-                  <div className="loading-feed" style={{ marginTop: '40px', textAlign: 'left', maxWidth: '400px', margin: '40px auto', fontFamily: 'monospace', fontSize: '13px', color: '#6b7280' }}>
-                    <div><i className="fa-solid fa-check text-green-500 mr-2"></i> Initializing bot swarm...</div>
-                    <div style={{ animation: 'fadeIn 0.5s 0.5s forwards', opacity: 0 }}><i className="fa-solid fa-check text-green-500 mr-2"></i> Scanning Google SERPs for "{query}"...</div>
-                    <div style={{ animation: 'fadeIn 0.5s 1.5s forwards', opacity: 0 }}><i className="fa-solid fa-check text-green-500 mr-2"></i> Analyzing TikTok profiles...</div>
-                    <div style={{ animation: 'fadeIn 0.5s 2.5s forwards', opacity: 0 }}><i className="fa-solid fa-check text-green-500 mr-2"></i> Filtering by relevance...</div>
+                  <div style={{ marginTop: '40px', textAlign: 'left', maxWidth: '400px', margin: '40px auto', fontFamily: 'monospace', fontSize: '13px', color: '#6b7280' }}>
+                    <div><i className="fa-solid fa-check" style={{ color: '#10b981', marginRight: '8px' }}></i> Initializing bot swarm...</div>
+                    <div style={{ animation: 'fadeIn 0.5s 0.5s forwards', opacity: 0 }}><i className="fa-solid fa-check" style={{ color: '#10b981', marginRight: '8px' }}></i> Scanning Google SERPs for "{query}"...</div>
+                    <div style={{ animation: 'fadeIn 0.5s 1.5s forwards', opacity: 0 }}><i className="fa-solid fa-check" style={{ color: '#10b981', marginRight: '8px' }}></i> Analyzing TikTok profiles...</div>
+                    <div style={{ animation: 'fadeIn 0.5s 2.5s forwards', opacity: 0 }}><i className="fa-solid fa-check" style={{ color: '#10b981', marginRight: '8px' }}></i> Filtering by relevance...</div>
                   </div>
                 )}
               </div>
             ) : (
               <div>
-                <div className="flex justify-between items-center mb-6">
-                  <button onClick={() => { setHasSearched(false); setResults([]); }} className="text-sm text-gray-500 hover:text-black btn-ghost">
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: '24px'
+                }}>
+                  <button
+                    onClick={() => { setHasSearched(false); setResults([]); }}
+                    onMouseEnter={() => setNewSearchHover(true)}
+                    onMouseLeave={() => setNewSearchHover(false)}
+                    style={{
+                      fontSize: '14px',
+                      color: newSearchHover ? '#000000' : '#6b7280',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      transition: 'color 0.2s'
+                    }}
+                  >
                     <i className="fa-solid fa-arrow-left"></i> Start New Search
                   </button>
-                  <h3 className="font-bold">Found {results.length} creators for "{query}"</h3>
+                  <h3 style={{ fontWeight: '700' }}>Found {results.length} creators for "{query}"</h3>
                 </div>
 
                 {/* Enhanced Filters Bar */}
-                <div className="filters-bar flex flex-wrap items-end gap-6 mb-8 p-5 bg-white border border-gray-100 rounded-2xl shadow-sm">
-                  <div className="filter-group">
-                    <label className="text-[10px] font-bold text-gray-400 uppercase mb-2 block tracking-widest">Platform</label>
-                    <div className="flex gap-1.5 p-1 bg-gray-50 rounded-lg">
+                <div style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'end',
+                  gap: '24px',
+                  marginBottom: '32px',
+                  padding: '20px',
+                  background: 'white',
+                  border: '1px solid #f3f4f6',
+                  borderRadius: '16px',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                }}>
+                  <div>
+                    <label style={{
+                      fontSize: '10px',
+                      fontWeight: '700',
+                      color: '#9ca3af',
+                      textTransform: 'uppercase',
+                      marginBottom: '8px',
+                      display: 'block',
+                      letterSpacing: '0.05em'
+                    }}>Platform</label>
+                    <div style={{
+                      display: 'flex',
+                      gap: '6px',
+                      padding: '4px',
+                      background: '#f9fafb',
+                      borderRadius: '8px'
+                    }}>
                       {['all', 'youtube', 'tiktok', 'instagram'].map(p => (
                         <button
                           key={p}
                           onClick={() => setPlatformFilter(p)}
-                          className={`px-4 py-1.5 rounded-md text-xs font-bold capitalize transition-all ${platformFilter === p ? 'bg-white text-black shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                          onMouseEnter={() => setPlatformFilterHovers(prev => ({ ...prev, [p]: true }))}
+                          onMouseLeave={() => setPlatformFilterHovers(prev => ({ ...prev, [p]: false }))}
+                          style={{
+                            padding: '6px 16px',
+                            borderRadius: '6px',
+                            fontSize: '12px',
+                            fontWeight: '700',
+                            textTransform: 'capitalize',
+                            transition: 'all 0.2s',
+                            background: platformFilter === p ? 'white' : 'transparent',
+                            color: platformFilter === p ? '#000000' : (platformFilterHovers[p] ? '#4b5563' : '#9ca3af'),
+                            boxShadow: platformFilter === p ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
+                            border: 'none',
+                            cursor: 'pointer'
+                          }}
                         >
                           {p === 'all' ? 'All' : p}
                         </button>
@@ -231,12 +444,30 @@ export default function AddChannelView({ onAddChannel, onBack }) {
                     </div>
                   </div>
 
-                  <div className="filter-group">
-                    <label className="text-[10px] font-bold text-gray-400 uppercase mb-2 block tracking-widest">Min Followers</label>
+                  <div>
+                    <label style={{
+                      fontSize: '10px',
+                      fontWeight: '700',
+                      color: '#9ca3af',
+                      textTransform: 'uppercase',
+                      marginBottom: '8px',
+                      display: 'block',
+                      letterSpacing: '0.05em'
+                    }}>Min Followers</label>
                     <select
                       value={minFollowers}
                       onChange={(e) => setMinFollowers(Number(e.target.value))}
-                      className="px-4 py-2 rounded-lg text-xs font-bold bg-gray-50 border border-transparent focus:bg-white focus:border-blue-200 outline-none transition-all cursor-pointer"
+                      style={{
+                        padding: '8px 16px',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                        fontWeight: '700',
+                        background: '#f9fafb',
+                        border: '1px solid transparent',
+                        outline: 'none',
+                        transition: 'all 0.2s',
+                        cursor: 'pointer'
+                      }}
                     >
                       <option value={0}>Any Followers</option>
                       <option value={10000}>10k+</option>
@@ -250,46 +481,130 @@ export default function AddChannelView({ onAddChannel, onBack }) {
                   {(platformFilter !== 'all' || minFollowers > 0) && (
                     <button
                       onClick={() => { setPlatformFilter('all'); setMinFollowers(0); }}
-                      className="text-xs font-bold text-blue-600 hover:text-blue-700 mb-2 transition-colors"
+                      onMouseEnter={() => setClearFilterHover(true)}
+                      onMouseLeave={() => setClearFilterHover(false)}
+                      style={{
+                        fontSize: '12px',
+                        fontWeight: '700',
+                        color: clearFilterHover ? '#1d4ed8' : '#2563eb',
+                        marginBottom: '8px',
+                        transition: 'color 0.2s',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer'
+                      }}
                     >
-                      <i className="fa-solid fa-rotate-left mr-1"></i> Clear
+                      <i className="fa-solid fa-rotate-left" style={{ marginRight: '4px' }}></i> Clear
                     </button>
                   )}
 
-                  <div className="filter-group ml-auto flex items-center mb-2">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mr-3">Sort by:</span>
-                    <button className="text-xs font-black flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 rounded-lg">
-                      Followers <i className="fa-solid fa-arrow-down-short-wide text-blue-500"></i>
+                  <div style={{
+                    marginLeft: 'auto',
+                    display: 'flex',
+                    alignItems: 'center',
+                    marginBottom: '8px'
+                  }}>
+                    <span style={{
+                      fontSize: '10px',
+                      fontWeight: '700',
+                      color: '#9ca3af',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                      marginRight: '12px'
+                    }}>Sort by:</span>
+                    <button style={{
+                      fontSize: '12px',
+                      fontWeight: '900',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '6px 12px',
+                      background: '#f9fafb',
+                      borderRadius: '8px',
+                      border: 'none',
+                      cursor: 'pointer'
+                    }}>
+                      Followers <i className="fa-solid fa-arrow-down-short-wide" style={{ color: '#3b82f6' }}></i>
                     </button>
                   </div>
                 </div>
 
-                <div className="grid-results" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
                   {results
                     .filter(c => platformFilter === 'all' || c.platform === platformFilter)
                     .filter(c => c.followers >= minFollowers)
                     .map(channel => (
-                      <div key={channel.id} className="result-card p-4 border rounded-xl hover:shadow-md transition-shadow bg-white relative">
-                        <div className="absolute top-3 right-3 text-[10px] font-bold bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full border border-blue-100 uppercase tracking-tighter">
+                      <div
+                        key={channel.id}
+                        onMouseEnter={() => setCardHovers(prev => ({ ...prev, [channel.id]: true }))}
+                        onMouseLeave={() => setCardHovers(prev => ({ ...prev, [channel.id]: false }))}
+                        style={{
+                          padding: '16px',
+                          border: '1px solid #e5e7eb',
+                          borderRadius: '12px',
+                          boxShadow: cardHovers[channel.id] ? '0 4px 6px -1px rgba(0,0,0,0.1)' : 'none',
+                          transition: 'box-shadow 0.2s',
+                          background: 'white',
+                          position: 'relative'
+                        }}
+                      >
+                        <div style={{
+                          position: 'absolute',
+                          top: '12px',
+                          right: '12px',
+                          fontSize: '10px',
+                          fontWeight: '700',
+                          background: '#eff6ff',
+                          color: '#2563eb',
+                          padding: '2px 8px',
+                          borderRadius: '9999px',
+                          border: '1px solid #dbeafe',
+                          textTransform: 'uppercase',
+                          letterSpacing: '-0.025em'
+                        }}>
                           {channel.provenance === 'google-osint' ? 'Google OSINT' : 'Direct API'}
                         </div>
-                        <div className="flex items-center gap-3 mb-3">
-                          <img src={channel.avatar} alt="" className="w-12 h-12 rounded-full object-cover border-2 border-gray-50" />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+                          <img src={channel.avatar} alt="" style={{
+                            width: '48px',
+                            height: '48px',
+                            borderRadius: '50%',
+                            objectFit: 'cover',
+                            border: '2px solid #f9fafb'
+                          }} />
                           <div>
-                            <div className="font-bold truncate w-40 text-sm">{channel.title}</div>
-                            <div className="text-[11px] text-gray-400">{channel.handle?.startsWith('@') ? channel.handle : '@' + channel.handle}</div>
+                            <div style={{
+                              fontWeight: '700',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              width: '160px',
+                              fontSize: '14px'
+                            }}>{channel.title}</div>
+                            <div style={{ fontSize: '11px', color: '#9ca3af' }}>
+                              {channel.handle?.startsWith('@') ? channel.handle : '@' + channel.handle}
+                            </div>
                           </div>
                         </div>
-                        <div className="flex items-center justify-between mb-3 text-xs">
-                          <span className={`px-2 py-0.5 rounded font-bold capitalize flex items-center gap-1 ${channel.platform === 'tiktok' ? 'bg-black text-white' :
-                            channel.platform === 'instagram' ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white' :
-                              'bg-red-600 text-white'
-                            }`}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', fontSize: '12px' }}>
+                          <span style={{
+                            padding: '2px 8px',
+                            borderRadius: '4px',
+                            fontWeight: '700',
+                            textTransform: 'capitalize',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            background: channel.platform === 'tiktok' ? '#000000' :
+                              channel.platform === 'instagram' ? 'linear-gradient(to right, #a855f7, #ec4899)' :
+                                '#dc2626',
+                            color: 'white'
+                          }}>
                             <i className={`fa-brands fa-${channel.platform}`}></i>
                             {channel.platform}
                           </span>
-                          <span className="text-gray-500 font-medium">
-                            <i className="fa-solid fa-users mr-1"></i>
+                          <span style={{ color: '#6b7280', fontWeight: '500' }}>
+                            <i className="fa-solid fa-users" style={{ marginRight: '4px' }}></i>
                             {channel.followers >= 1000000
                               ? (channel.followers / 1000000).toFixed(1) + 'M'
                               : channel.followers >= 1000
@@ -297,11 +612,35 @@ export default function AddChannelView({ onAddChannel, onBack }) {
                                 : channel.followers}
                           </span>
                         </div>
-                        <p className="text-xs text-gray-600 line-clamp-2 mb-4 h-8 leading-relaxed">{channel.description || 'No description available.'}</p>
+                        <p style={{
+                          fontSize: '12px',
+                          color: '#4b5563',
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                          marginBottom: '16px',
+                          height: '32px',
+                          lineHeight: '1.5'
+                        }}>{channel.description || 'No description available.'}</p>
                         <button
                           onClick={() => handleDiscoverAdd(channel)}
-                          className={`w-full py-2 rounded-lg text-sm font-bold transition-all ${addedChannels[channel.id] ? 'bg-green-100 text-green-700' : 'bg-blue-600 text-white hover:bg-blue-700 shadow-sm'}`}
+                          onMouseEnter={() => setAddButtonHovers(prev => ({ ...prev, [channel.id]: true }))}
+                          onMouseLeave={() => setAddButtonHovers(prev => ({ ...prev, [channel.id]: false }))}
                           disabled={addedChannels[channel.id]}
+                          style={{
+                            width: '100%',
+                            padding: '8px',
+                            borderRadius: '8px',
+                            fontSize: '14px',
+                            fontWeight: '700',
+                            transition: 'all 0.2s',
+                            background: addedChannels[channel.id] ? '#d1fae5' : (addButtonHovers[channel.id] ? '#1d4ed8' : '#2563eb'),
+                            color: addedChannels[channel.id] ? '#065f46' : 'white',
+                            boxShadow: addedChannels[channel.id] ? 'none' : '0 1px 2px rgba(0,0,0,0.05)',
+                            border: 'none',
+                            cursor: addedChannels[channel.id] ? 'default' : 'pointer'
+                          }}
                         >
                           {addedChannels[channel.id] ? <><i className="fa-solid fa-check"></i> Added To Watchlist</> : <><i className="fa-solid fa-plus"></i> Add To Funnel</>}
                         </button>
@@ -313,114 +652,6 @@ export default function AddChannelView({ onAddChannel, onBack }) {
           </div>
         )}
       </div>
-
-      <style jsx>{`
-        .add-channel-container {
-          padding: 24px;
-          max-width: 800px;
-          margin: 0 auto;
-        }
-        .add-channel-header {
-          display: flex;
-          align-items: center;
-          gap: 20px;
-          margin-bottom: 40px;
-        }
-        .btn-back {
-          background: none;
-          border: none;
-          font-size: 16px;
-          color: #6b7280;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-        .btn-back:hover {
-          color: #111827;
-        }
-        .add-channel-header h1 {
-          font-size: 24px;
-          font-weight: 600;
-          color: #111827;
-          margin: 0;
-        }
-        .add-channel-content {
-          background: white;
-          border-radius: 12px;
-          padding: 40px;
-          box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-        }
-        .form-section {
-          margin-bottom: 32px;
-        }
-        .form-section label {
-          display: block;
-          font-size: 16px;
-          font-weight: 500;
-          color: #374151;
-          margin-bottom: 12px;
-        }
-        .platform-select-grid {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 16px;
-        }
-        .platform-option {
-          border: 2px solid #e5e7eb;
-          border-radius: 12px;
-          padding: 24px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          cursor: pointer;
-          transition: all 0.2s;
-        }
-        .platform-option:hover {
-          border-color: #d1d5db;
-          background: #f9fafb;
-        }
-        .platform-option.selected {
-          border-color: #2563eb;
-          background: #eff6ff;
-        }
-        .input-with-icon {
-          position: relative;
-        }
-        .input-with-icon i {
-          position: absolute;
-          left: 16px;
-          top: 50%;
-          transform: translateY(-50%);
-          color: #9ca3af;
-        }
-        .input-with-icon input {
-          width: 100%;
-          padding: 12px 16px 12px 44px;
-          border: 1px solid #d1d5db;
-          border-radius: 8px;
-          font-size: 16px;
-          outline: none;
-        }
-        .input-with-icon input:focus {
-          border-color: #2563eb;
-          box-shadow: 0 0 0 2px rgba(37,99,235,0.1);
-        }
-        .helper-text {
-          font-size: 14px;
-          color: #6b7280;
-          margin-top: 8px;
-        }
-        .btn-large {
-          width: 100%;
-          padding: 14px;
-          font-size: 16px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-        }
-      `}</style>
     </div>
   );
 }
