@@ -64,6 +64,10 @@ export default function DiscoverChannelsPage() {
             // Use Unified Search with Smart Discovery Mode (OSINT)
             const data = await YouTube.unifiedSearch(query, 'smart');
 
+            console.log(data,
+                "data"
+            );
+
             if (data && data.results) {
                 // Enhance with topics if missing
                 const enhancedResults = data.results.map(ch => ({

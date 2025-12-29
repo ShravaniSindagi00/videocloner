@@ -139,7 +139,7 @@ async function searchYoutube(query) {
     try {
         if (!YOUTUBE_API_KEY) throw new Error('No YouTube API Key');
 
-        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(query)}&key=${YOUTUBE_API_KEY}&maxResults=3`;
+        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(query)}&key=${YOUTUBE_API_KEY}&maxResults=100`;
         const res = await fetch(url);
 
         if (!res.ok) throw new Error(`YouTube API Error: ${res.status}`);
@@ -161,6 +161,7 @@ async function searchYoutube(query) {
             });
         }
 
+        console.log(data, "data2")
         return data.items.map(item => {
             const stats = statsMap[item.id.channelId] || {};
             return {
