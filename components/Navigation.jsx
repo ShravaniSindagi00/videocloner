@@ -1,77 +1,70 @@
-'use client';
-import { usePathname, useRouter } from 'next/navigation';
+"use client";
+import { Suspense } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-const DASHBOARD_VIEWS = ['dashboard', 'trend-radar', 'videos'];
+const DASHBOARD_VIEWS = ["dashboard", "trend-radar", "videos", "outliers"];
 
-export default function Navigation({
+function NavigationContent({
   currentView,
   onNavigate,
   onOpenSettings,
   isCollapsed,
-  onToggle
+  onToggle,
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const activeView = searchParams?.get("view") || null;
 
   const handleNavigation = (view) => {
     // -------- ROUTE BASED --------
-    if (view === 'channels') {
-      router.push('/channels/discover');
+    if (view === "channels") {
+      router.push("/channels/discover");
       return;
     }
 
-    if (view === 'videos') {
-      router.push('/?view=videos');
+    if (view === "scripts") {
+      router.push("/screens");
       return;
     }
 
-    if (view === 'scripts') {
-      router.push('/screens');
+    if (view === "watchlist") {
+      router.push("/watchlist");
       return;
     }
 
-    if (view === 'watchlist') {
-      router.push('/watchlist');
+    if (view === "my-social") {
+      router.push("/my-social");
       return;
     }
 
-    if (view === 'my-social') {
-      router.push('/my-social');
+    if (view === "my-style") {
+      router.push("/my-style");
       return;
     }
 
-    if (view === 'my-style') {
-      router.push('/my-style');
+    if (view === "calendar") {
+      router.push("/calendar");
       return;
     }
 
-    if (view === 'calendar') {
-      router.push('/calendar');
+    if (view === "predict") {
+      router.push("/predict");
       return;
     }
 
-    if (view === 'predict') {
-      router.push('/predict');
+    if (view === "drafts") {
+      router.push("/drafts");
       return;
     }
 
-    if (view === 'drafts') {
-      router.push('/drafts');
+    if (view === "feeds") {
+      router.push("/feeds");
       return;
     }
 
-    if (view === 'feeds') {
-      router.push('/feeds');
-      return;
-    }
-
-    if (view === 'brand-kit') {
-      router.push('/brand-kit');
-      return;
-    }
-
-    if (view === 'outliers') {
-      router.push('/?view=outliers');
+    if (view === "brand-kit") {
+      router.push("/brand-kit");
       return;
     }
 
@@ -81,41 +74,41 @@ export default function Navigation({
       onNavigate?.(view);
       return;
     }
-
+    // Otherwise, standard onNavigate behavior if it exists
+    if (onNavigate) {
+      onNavigate(view);
+    }
   };
 
   const isActive = (view) => {
-    // Route based
-    if (view === 'channels') return pathname.startsWith('/channels');
-    if (view === 'scripts') return pathname === '/screens';
-    if (view === 'watchlist') return pathname === '/watchlist';
-    if (view === 'my-social') return pathname === '/my-social';
-    if (view === 'my-style') return pathname === '/my-style';
-    if (view === 'calendar') return pathname === '/calendar';
-    if (view === 'predict') return pathname === '/predict';
-    if (view === 'drafts') return pathname === '/drafts';
-    if (view === 'feeds') return pathname === '/feeds';
-    if (view === 'brand-kit') return pathname === '/brand-kit';
-    if (view === 'outliers') return pathname === '/outliers';
-    if (view === 'trend-radar') return pathname === '/' && currentView === 'trend-radar';
-
     // Dashboard views
-    if (pathname === '/' && DASHBOARD_VIEWS.includes(view)) {
-      return currentView === view;
+    if (pathname === "/" && DASHBOARD_VIEWS.includes(view)) {
+      return activeView === view; // won't match until searchParams is ready
     }
+
+    // Route based
+    if (view === "channels") return pathname.startsWith("/channels");
+    if (view === "scripts") return pathname === "/screens";
+    if (view === "watchlist") return pathname === "/watchlist";
+    if (view === "my-social") return pathname === "/my-social";
+    if (view === "my-style") return pathname === "/my-style";
+    if (view === "calendar") return pathname === "/calendar";
+    if (view === "predict") return pathname === "/predict";
+    if (view === "drafts") return pathname === "/drafts";
+    if (view === "feeds") return pathname === "/feeds";
+    if (view === "brand-kit") return pathname === "/brand-kit";
 
     return false;
   };
 
   return (
-    <nav className={`sidebar-nav ${isCollapsed ? 'collapsed' : ''}`}>
+    <nav className={`sidebar-nav ${isCollapsed ? "collapsed" : ""}`}>
       <div className="nav-header">
         <h1 className="nav-logo">Channels Analytics</h1>
         <button
           className="nav-toggle-btn"
           onClick={onToggle}
-          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           <i className="fa-solid fa-chevron-left"></i>
         </button>
@@ -123,116 +116,153 @@ export default function Navigation({
 
       <div className="nav-items">
         <button
-          className={`nav-item ${isActive('dashboard') ? 'active' : ''}`}
-          onClick={() => handleNavigation('dashboard')}
+          className={`nav-item ${isActive("dashboard") ? "active" : ""}`}
+          onClick={() => handleNavigation("dashboard")}
         >
           <i className="fa-solid fa-house"></i>
           <span>Home</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('channels') ? 'active' : ''}`}
-          onClick={() => handleNavigation('channels')}
+          className={`nav-item ${isActive("channels") ? "active" : ""}`}
+          onClick={() => handleNavigation("channels")}
         >
           <i className="fa-solid fa-user-group"></i>
           <span>Channels</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('watchlist') ? 'active' : ''}`}
-          onClick={() => handleNavigation('watchlist')}
+          className={`nav-item ${isActive("watchlist") ? "active" : ""}`}
+          onClick={() => handleNavigation("watchlist")}
         >
           <i className="fa-solid fa-binoculars"></i>
           <span>Watchlist</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('my-social') ? 'active' : ''}`}
-          onClick={() => handleNavigation('my-social')}
+          className={`nav-item ${isActive("my-social") ? "active" : ""}`}
+          onClick={() => handleNavigation("my-social")}
         >
           <i className="fa-solid fa-link"></i>
           <span>My Social</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('my-style') ? 'active' : ''}`}
-          onClick={() => handleNavigation('my-style')}
+          className={`nav-item ${isActive("my-style") ? "active" : ""}`}
+          onClick={() => handleNavigation("my-style")}
         >
           <i className="fa-solid fa-pen-nib"></i>
           <span>My Style</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('calendar') ? 'active' : ''}`}
-          onClick={() => handleNavigation('calendar')}
+          className={`nav-item ${isActive("calendar") ? "active" : ""}`}
+          onClick={() => handleNavigation("calendar")}
         >
           <i className="fa-solid fa-calendar-days"></i>
           <span>Calendar</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('trend-radar') ? 'active' : ''}`}
-          onClick={() => handleNavigation('trend-radar')}
+          className={`nav-item ${isActive("trend-radar") ? "active" : ""}`}
+          onClick={() => handleNavigation("trend-radar")}
         >
           <i className="fa-solid fa-arrow-trend-up"></i>
           <span>Trend Radar</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('predict') ? 'active' : ''}`}
-          onClick={() => handleNavigation('predict')}
+          className={`nav-item ${isActive("predict") ? "active" : ""}`}
+          onClick={() => handleNavigation("predict")}
         >
           <i className="fa-solid fa-wand-magic-sparkles"></i>
           <span>Predict</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('drafts') ? 'active' : ''}`}
-          onClick={() => handleNavigation('drafts')}
+          className={`nav-item ${isActive("drafts") ? "active" : ""}`}
+          onClick={() => handleNavigation("drafts")}
         >
           <i className="fa-solid fa-inbox"></i>
           <span>Drafts</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('feeds') ? 'active' : ''}`}
-          onClick={() => handleNavigation('feeds')}
+          className={`nav-item ${isActive("feeds") ? "active" : ""}`}
+          onClick={() => handleNavigation("feeds")}
         >
           <i className="fa-solid fa-rss"></i>
           <span>RSS Feeds</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('scripts') ? 'active' : ''}`}
-          onClick={() => handleNavigation('scripts')}
+          className={`nav-item ${isActive("scripts") ? "active" : ""}`}
+          onClick={() => handleNavigation("scripts")}
         >
           <i className="fa-solid fa-file-lines"></i>
           <span>Scripts</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('videos') ? 'active' : ''}`}
-          onClick={() => handleNavigation('videos')}
+          className={`nav-item ${isActive("videos") ? "active" : ""}`}
+          onClick={() => handleNavigation("videos")}
         >
           <i className="fa-solid fa-video"></i>
           <span>Videos</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('outliers') ? 'active' : ''}`}
-          onClick={() => handleNavigation('outliers')}
+          className={`nav-item ${isActive("outliers") ? "active" : ""}`}
+          onClick={() => handleNavigation("outliers")}
         >
           <i className="fa-solid fa-chart-line"></i>
           <span>Outliers</span>
         </button>
 
         <button
-          className={`nav-item ${isActive('brand-kit') ? 'active' : ''}`}
-          onClick={() => handleNavigation('brand-kit')}
+          className={`nav-item ${isActive("brand-kit") ? "active" : ""}`}
+          onClick={() => handleNavigation("brand-kit")}
         >
           <i className="fa-solid fa-palette"></i>
           <span>Brand Kit</span>
         </button>
+      </div>
+
+      <div className="nav-footer">
+        <button className="nav-item" onClick={onOpenSettings}>
+          <i className="fa-solid fa-gear"></i>
+          <span>Settings</span>
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+export default function Navigation(props) {
+  return (
+    <Suspense fallback={<NavigationSkeleton {...props} />}>
+      <NavigationContent {...props} />
+    </Suspense>
+  );
+}
+
+// Skeleton component to show while loading
+function NavigationSkeleton({ isCollapsed, onToggle, onOpenSettings }) {
+  return (
+    <nav className={`sidebar-nav ${isCollapsed ? "collapsed" : ""}`}>
+      <div className="nav-header">
+        <h1 className="nav-logo">Channels Analytics</h1>
+        <button
+          className="nav-toggle-btn"
+          onClick={onToggle}
+          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          <i className="fa-solid fa-chevron-left"></i>
+        </button>
+      </div>
+
+      <div className="nav-items">
+        {/* Skeleton nav items */}
       </div>
 
       <div className="nav-footer">
