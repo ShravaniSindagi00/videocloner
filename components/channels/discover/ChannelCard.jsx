@@ -261,7 +261,7 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
                         <div style={styles.statsRow}>
                             <span style={styles.statValue}>{formatNumber(channel.followers || channel.subscriberCount)}</span> {platform === 'youtube' ? 'subscribers' : 'followers'}
                             <span style={styles.dotSeparator}>•</span>
-                            <span style={styles.statValue}>{formatNumber(channel.views || 0)}</span> views
+                            <span style={styles.statValue}>{formatNumber(channel.viewCount || 0)}</span> views
                         </div>
                     </div>
                 </div>

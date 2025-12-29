@@ -140,6 +140,7 @@ async function searchYoutube(query) {
         if (!YOUTUBE_API_KEY) throw new Error('No YouTube API Key');
 
         const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(query)}&key=${YOUTUBE_API_KEY}&maxResults=99`;
+        console.log(url, "url");
         const res = await fetch(url);
 
         if (!res.ok) throw new Error(`YouTube API Error: ${res.status}`);
@@ -152,6 +153,7 @@ async function searchYoutube(query) {
         const channelIds = data.items.map(item => item.id.channelId).join(',');
         const statsUrl = `https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${channelIds}&key=${YOUTUBE_API_KEY}`;
         const statsRes = await fetch(statsUrl);
+        console.log(statsUrl, "statsUrl");
         const statsData = await statsRes.json();
 
         const statsMap = {};
@@ -172,6 +174,7 @@ async function searchYoutube(query) {
                 avatar: item.snippet.thumbnails.high?.url || item.snippet.thumbnails.default?.url,
                 platform: 'youtube',
                 followers: parseInt(stats.subscriberCount || 0),
+                viewCount: parseInt(stats.viewCount || 0),
                 provenance: 'real',
                 videos: [] // To be populated later
             };
