@@ -260,12 +260,19 @@ function NavigationContent({
       </div>
 
       <div className="nav-footer">
-        <button 
-          className="nav-item" 
-          onClick={() => router.push('/sign-in')}
+        <button
+          className="nav-item"
+          onClick={async () => {
+            try {
+              await fetch('/api/auth/logout', { method: 'POST' });
+              router.push('/sign-in');
+            } catch (err) {
+              console.error('Logout failed', err);
+            }
+          }}
         >
-          <i className="fa-solid fa-right-to-bracket"></i>
-          <span>Sign In</span>
+          <i className="fa-solid fa-right-from-bracket"></i>
+          <span>Log Out</span>
         </button>
         <button className="nav-item" onClick={onOpenSettings}>
           <i className="fa-solid fa-gear"></i>

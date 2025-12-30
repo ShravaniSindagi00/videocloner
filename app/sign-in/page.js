@@ -1,15 +1,42 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function SignInPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const router = useRouter();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log("Sign in attempt with:", { email, password });
+    setLoading(true);
+    setError("");
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ username: email, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Login failed");
+      }
+
+      router.push("/");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -28,6 +55,11 @@ export default function SignInPage() {
 
       <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-[480px]">
         <div className="px-6 py-12 sm:rounded-lg sm:px-12 border border-gray-100">
+          {error && (
+            <div className="mb-4 rounded-md bg-red-50 p-4 text-center text-sm text-red-700">
+              {error}
+            </div>
+          )}
           <form className="flex flex-col gap-6" onSubmit={handleSubmit}>
             <div>
               <label
@@ -86,10 +118,11 @@ export default function SignInPage() {
             <div>
               <button
                 type="submit"
-                style={{ height: "50px", display: "flex", alignItems: "center" }}
+                disabled={loading}
+                style={{ height: "50px", display: "flex", alignItems: "center", opacity: loading ? 0.7 : 1, cursor: loading ? "not-allowed" : "pointer" }}
                 className="flex w-full justify-center align-center rounded-md bg-blue-600 px-3 py-5 text-sm font-semibold leading-6 text-white shadow-sm hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 transition-all duration-200 transform hover:translate-y-[-1px]"
               >
-                Sign in
+                {loading ? "Signing in..." : "Sign in"}
               </button>
             </div>
           </form>
@@ -109,7 +142,7 @@ export default function SignInPage() {
               </div>
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-4">
+            {/* <div className="mt-6 grid grid-cols-2 gap-4">
               <a
                 href="#"
                 className="flex w-full items-center justify-center gap-3 rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 focus-visible:ring-transparent transition-colors"
@@ -126,7 +159,7 @@ export default function SignInPage() {
                 <i className="fa-brands fa-github"></i>
                 <span className="text-sm font-semibold leading-6">GitHub</span>
               </a>
-            </div>
+            </div> */}
           </div>
         </div>
 
