@@ -1,12 +1,32 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import TrendingWidget from './TrendingWidget';
 
 export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTemplateLibrary }) {
+  const [userName, setUserName] = useState('Creator');
+
+  useEffect(() => {
+    async function fetchUser() {
+      try {
+        const res = await fetch('/api/auth/me');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.user && data.user.fullname) {
+            setUserName(data.user.fullname);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch user', error);
+      }
+    }
+    fetchUser();
+  }, []);
+
   return (
     <div className="welcome-container" style={{ paddingBottom: '100px' }}>
       <div className="welcome-header">
-        <div style={{ fontSize: '16px', color: '#666', marginBottom: '8px' }}>👋 Hello, Joshua</div>
+        <div style={{ fontSize: '16px', color: '#666', marginBottom: '8px' }}>👋 Hello, {userName}</div>
         <h2>What do you want to do today?</h2>
       </div>
 
