@@ -184,8 +184,8 @@ export default function KeywordResearchView() {
                         style={{
                             width: '100%',
                             padding: '18px 24px',
-                            background: '#111827',
-                            color: 'white',
+                            background: '#ffffffff',
+                            color: '#111827',
                             borderRadius: '16px',
                             border: 'none',
                             fontSize: '16px',
