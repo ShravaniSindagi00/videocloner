@@ -260,6 +260,13 @@ function NavigationContent({
       </div>
 
       <div className="nav-footer">
+        <button 
+          className="nav-item" 
+          onClick={() => router.push('/sign-in')}
+        >
+          <i className="fa-solid fa-right-to-bracket"></i>
+          <span>Sign In</span>
+        </button>
         <button className="nav-item" onClick={onOpenSettings}>
           <i className="fa-solid fa-gear"></i>
           <span>Settings</span>
