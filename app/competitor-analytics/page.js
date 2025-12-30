@@ -61,7 +61,7 @@ function CompetitorAnalyticsContent() {
                     !(String(v.creatorId) === String(compData.id) && v.platform === platformName)
                 );
 
-                const analyzedNew = Analytics.analyze(newVideos, 3.0, 2000);
+                const analyzedNew = Analytics.analyze(newVideos, 3.0, 2000, [compData]);
                 const updatedAllVideos = [...otherVideos, ...analyzedNew];
 
                 Storage.set('sa_videos', updatedAllVideos);

@@ -762,7 +762,7 @@ export default function WatchlistPage() {
                                         if (newVideos.length > 0) {
                                             const currentVideos = Storage.get('sa_videos', []);
                                             const allVideos = [...currentVideos, ...newVideos];
-                                            const analyzed = Analytics.analyze(allVideos, 3.0, 2000);
+                                            const analyzed = Analytics.analyze(allVideos, 3.0, 2000, updatedCreators);
                                             Storage.set('sa_videos', analyzed);
                                         }
 

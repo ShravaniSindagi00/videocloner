@@ -116,7 +116,7 @@ export default function CrossPlatformStats({ video }) {
             // Quick metrics fix
             if (newVideo) {
                 if (!newVideo.metrics) {
-                    const analyzed = Analytics.analyze([newVideo]);
+                    const analyzed = Analytics.analyze([newVideo], 3.0, 2000);
                     if (analyzed.length > 0) newVideo = analyzed[0];
                     else newVideo.metrics = { engagement: 0, multiplier: 1 };
                 }

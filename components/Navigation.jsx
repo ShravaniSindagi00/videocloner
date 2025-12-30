@@ -69,11 +69,16 @@ function NavigationContent({
     }
 
     // -------- DASHBOARD VIEWS (?view=) --------
-    if (DASHBOARD_VIEWS.includes(view)) {
-      router.push(`/?view=${view}`);
-      onNavigate?.(view);
+    const ALL_DASHBOARD_VIEWS = [...DASHBOARD_VIEWS, 'daily-ideas', 'keywords', 'audit', 'optimize'];
+    if (ALL_DASHBOARD_VIEWS.includes(view)) {
+      if (pathname !== '/') {
+        router.push(`/?view=${view}`);
+      } else {
+        onNavigate?.(view);
+      }
       return;
     }
+
     // Otherwise, standard onNavigate behavior if it exists
     if (onNavigate) {
       onNavigate(view);
@@ -82,8 +87,8 @@ function NavigationContent({
 
   const isActive = (view) => {
     // Dashboard views
-    if (pathname === "/" && DASHBOARD_VIEWS.includes(view)) {
-      return activeView === view; // won't match until searchParams is ready
+    if (pathname === "/") {
+      return activeView === view || currentView === view;
     }
 
     // Route based
@@ -212,8 +217,41 @@ function NavigationContent({
         </button>
 
         <button
-          className={`nav-item ${isActive("outliers") ? "active" : ""}`}
-          onClick={() => handleNavigation("outliers")}
+          className={`nav-item ${isActive('daily-ideas') ? 'active' : ''}`}
+          onClick={() => handleNavigation('daily-ideas')}
+          title={isCollapsed ? "Daily Ideas" : ""}
+        >
+          <i className="fa-solid fa-lightbulb" style={{ color: isActive('daily-ideas') ? 'inherit' : '#eab308' }}></i>
+          <span>Daily Ideas</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('keywords') ? 'active' : ''}`}
+          onClick={() => handleNavigation('keywords')}
+          title={isCollapsed ? "Keywords" : ""}
+        >
+          <i className="fa-solid fa-key" style={{ color: isActive('keywords') ? 'inherit' : '#6366f1' }}></i>
+          <span>Keywords</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('audit') ? 'active' : ''}`}
+          onClick={() => handleNavigation('audit')}
+          title={isCollapsed ? "Channel Audit" : ""}
+        >
+          <i className="fa-solid fa-clipboard-check" style={{ color: isActive('audit') ? 'inherit' : '#3b82f6' }}></i>
+          <span>Channel Audit</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('optimize') ? 'active' : ''}`}
+          onClick={() => handleNavigation('optimize')}
+          title={isCollapsed ? "Optimize" : ""}
+        >
+          <i className="fa-solid fa-wand-magic-sparkles" style={{ color: isActive('optimize') ? 'inherit' : '#db2777' }}></i>
+          <span>Optimize</span>
+        </button>
+        <button
+          className={`nav-item ${isActive('outliers') ? 'active' : ''}`}
+          onClick={() => handleNavigation('outliers')}
+          title={isCollapsed ? "Outliers" : ""}
         >
           <i className="fa-solid fa-chart-line"></i>
           <span>Outliers</span>

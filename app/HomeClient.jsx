@@ -13,6 +13,11 @@ import ContentStudioModal from '@/components/ContentStudioModal';
 import TemplateLibraryModal from '@/components/TemplateLibraryModal';
 import ContentIdeaWidget from '@/components/ContentIdeaWidget';
 import TrendRadar from '@/components/TrendRadar';
+import DailyIdeasView from '@/components/DailyIdeasView';
+import KeywordResearchView from '@/components/keywords/KeywordResearchView';
+import ChannelAuditView from '@/components/audit/ChannelAuditView';
+import SmartFeedView from '@/components/feed/SmartFeedView';
+import OptimizeView from '@/components/optimize/OptimizeView';
 
 import { Storage } from '@/lib/storage';
 import { YouTube } from '@/lib/youtube';
@@ -96,7 +101,8 @@ export default function HomeClient() {
             const analyzed = Analytics.analyze(
                 allVideos,
                 settingsData.viralThreshold,
-                settingsData.viralMinViews
+                settingsData.viralMinViews,
+                creatorsList
             );
             setVideos(analyzed);
             Storage.set('sa_videos', analyzed);
@@ -162,7 +168,8 @@ export default function HomeClient() {
                 const analyzed = Analytics.analyze(
                     [...originalVideos, ...newVideos],
                     settings.viralThreshold,
-                    settings.viralMinViews
+                    settings.viralMinViews,
+                    updatedCreators
                 );
 
                 setVideos(analyzed);
@@ -310,6 +317,18 @@ export default function HomeClient() {
             case 'trend-radar':
                 return <TrendRadar />;
 
+            case 'daily-ideas':
+                return <DailyIdeasView videos={videos} creators={creators} />;
+
+            case 'keywords':
+                return <KeywordResearchView />;
+
+            case 'audit':
+                return <SmartFeedView />;
+
+            case 'optimize':
+                return <OptimizeView />;
+
             default:
                 return (
                     <Dashboard
@@ -335,7 +354,8 @@ export default function HomeClient() {
         const analyzed = Analytics.analyze(
             original,
             merged.viralThreshold,
-            merged.viralMinViews
+            merged.viralMinViews,
+            creators
         );
 
         setVideos(analyzed);
@@ -360,7 +380,8 @@ export default function HomeClient() {
                 const analyzed = Analytics.analyze(
                     original,
                     saved.viralThreshold,
-                    saved.viralMinViews
+                    saved.viralMinViews,
+                    creators
                 );
 
                 setVideos(analyzed);
