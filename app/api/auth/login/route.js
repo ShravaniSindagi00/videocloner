@@ -6,6 +6,10 @@ import { cookies } from 'next/headers';
 
 export async function POST(req) {
     try {
+        if (!supabase) {
+            return NextResponse.json({ error: 'Database not configured. Please check environment variables.' }, { status: 503 });
+        }
+
         const { username, password } = await req.json();
 
         if (!username || !password) {

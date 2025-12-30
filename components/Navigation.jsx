@@ -2,7 +2,7 @@
 import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-const DASHBOARD_VIEWS = ["dashboard", "trend-radar", "videos", "outliers", "channels", 'daily-ideas', 'keywords', 'audit', 'optimize'];
+const DASHBOARD_VIEWS = ["dashboard", "trend-radar", "videos", "outliers", "channels", 'daily-ideas', 'keywords', 'audit', 'optimize', 'revenue', 'my-social'];
 
 function NavigationContent({
   currentView,
@@ -257,6 +257,17 @@ function NavigationContent({
           <i className="fa-solid fa-palette"></i>
           <span>Brand Kit</span>
         </button>
+
+        <button
+          className={`nav-item ${isActive('revenue') ? 'active' : ''}`}
+          onClick={() => handleNavigation('revenue')}
+          title={isCollapsed ? "Revenue" : ""}
+        >
+          <i className="fa-solid fa-vault" style={{ color: isActive('revenue') ? 'inherit' : '#10b981' }}></i>
+          <span>The Vault</span>
+        </button>
+
+
       </div>
 
       <div className="nav-footer">

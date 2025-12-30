@@ -7,12 +7,27 @@ const SCOPES = [
 
 const CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
-const REDIRECT_URI = 'https://videocloner.vercel.app/api/auth/google/callback';
+
+// Use environment variable or fall back to production URL
+const getRedirectUri = (request) => {
+    // Check for explicit env var first
+    if (process.env.GOOGLE_REDIRECT_URI) {
+        return process.env.GOOGLE_REDIRECT_URI;
+    }
+    // Otherwise, derive from request origin
+    const origin = request.headers.get('origin') || request.headers.get('host');
+    if (origin?.includes('localhost')) {
+        return 'http://localhost:3000/api/auth/google/callback';
+    }
+    return 'https://videocloner.vercel.app/api/auth/google/callback';
+};
 
 export async function GET(request) {
     if (!CLIENT_ID || !CLIENT_SECRET) {
         return NextResponse.json({ error: 'Missing Google Auth Credentials' }, { status: 500 });
     }
+
+    const REDIRECT_URI = getRedirectUri(request);
 
     // Generate OAuth URL
     const params = new URLSearchParams({

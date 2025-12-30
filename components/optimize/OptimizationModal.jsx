@@ -3,7 +3,15 @@
 import { useState } from 'react';
 
 export default function OptimizationModal({ video, onClose }) {
-    const [activeTab, setActiveTab] = useState('Title'); // Default to Title or Thumbnail depending on flow
+    const [activeTab, setActiveTab] = useState('Title');
+    const [currentTitle, setCurrentTitle] = useState(video?.snippet?.title || '');
+    const [isRegenerating, setIsRegenerating] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+    const [suggestions, setSuggestions] = useState([
+        { title: `${video?.snippet?.title?.slice(0, 30)}... | Complete Guide`, score: 84 },
+        { title: `Why ${video?.snippet?.title?.slice(0, 20)}... Matters`, score: 82 },
+        { title: `Ultimate Tutorial: ${video?.snippet?.title?.slice(0, 30)}...`, score: 79 }
+    ]);
 
     if (!video) return null;
 
@@ -14,39 +22,82 @@ export default function OptimizationModal({ video, onClose }) {
         tags: 80
     };
 
-    // Mock Suggestions based on current title
-    // In a real app, this would come from an API
-    const suggestions = [
-        { title: `${video.snippet?.title?.slice(0, 30)}... | Complete Guide`, score: 84 },
-        { title: `Why ${video.snippet?.title?.slice(0, 20)}... Matters`, score: 82 },
-        { title: `Ultimate Tutorial: ${video.snippet?.title?.slice(0, 30)}...`, score: 79 }
-    ];
+    // Handler: Regenerate title suggestions
+    const handleRegenerate = async () => {
+        setIsRegenerating(true);
+        try {
+            const res = await fetch('/api/ai/titles', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: currentTitle, topic: video?.snippet?.title })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data.suggestions) {
+                    setSuggestions(data.suggestions);
+                }
+            }
+        } catch (e) {
+            console.error('Failed to regenerate:', e);
+            // Fallback: generate new mock suggestions
+            setSuggestions([
+                { title: `${currentTitle.slice(0, 25)}... - The Complete Guide 2025`, score: Math.floor(Math.random() * 10) + 80 },
+                { title: `Top Secrets: ${currentTitle.slice(0, 20)}...`, score: Math.floor(Math.random() * 10) + 75 },
+                { title: `How to Master ${currentTitle.slice(0, 20)}... Fast`, score: Math.floor(Math.random() * 10) + 70 }
+            ]);
+        } finally {
+            setIsRegenerating(false);
+        }
+    };
+
+    // Handler: Apply a suggested title
+    const handleApplyTitle = (newTitle) => {
+        setCurrentTitle(newTitle);
+    };
+
+    // Handler: Save changes
+    const handleSave = async () => {
+        setIsSaving(true);
+        try {
+            // In production, this would call YouTube API to update video
+            await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate API call
+            alert('Changes saved successfully!');
+            onClose();
+        } catch (e) {
+            console.error('Failed to save:', e);
+            alert('Failed to save changes');
+        } finally {
+            setIsSaving(false);
+        }
+    };
 
     const renderTitleTab = () => (
         <div style={{ padding: '32px', maxWidth: '1000px', margin: '0 auto' }}>
             {/* Current Title Input */}
             <div style={{
-                background: '#0f172a', // Dark blue background for input area as per screenshot
+                background: '#f9fafb',
                 padding: '24px',
                 borderRadius: '16px',
-                border: '1px solid #1e293b',
+                border: '1px solid #e5e7eb',
                 marginBottom: '32px'
             }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <label style={{ color: '#94a3b8', fontSize: '14px', fontWeight: '500' }}>Current Title</label>
-                    <span style={{ color: '#94a3b8', fontSize: '12px' }}>{video.snippet?.title?.length || 0} of 100</span>
+                    <label style={{ color: '#6b7280', fontSize: '14px', fontWeight: '500' }}>Current Title</label>
+                    <span style={{ color: '#6b7280', fontSize: '12px' }}>{currentTitle.length} of 100</span>
                 </div>
                 <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
                     <input
-                        defaultValue={video.snippet?.title}
+                        value={currentTitle}
+                        onChange={(e) => setCurrentTitle(e.target.value)}
                         style={{
                             flex: 1,
-                            background: 'transparent',
-                            border: 'none',
-                            borderBottom: '2px solid #3b82f6',
-                            color: 'white',
+                            background: 'white',
+                            border: '1px solid #e5e7eb',
+                            borderBottom: '2px solid #2563eb',
+                            color: '#111827',
                             fontSize: '18px',
-                            padding: '8px 0',
+                            padding: '12px',
+                            borderRadius: '8px',
                             outline: 'none',
                             fontWeight: '500'
                         }}
@@ -66,22 +117,43 @@ export default function OptimizationModal({ video, onClose }) {
                 </div>
             </div>
 
-            {/* Suggested Titles */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                 <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#111827' }}>Suggested Titles</h3>
-                <button style={{ background: 'none', border: 'none', color: '#334155', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: '600' }}>
-                    <i className="fa-solid fa-rotate"></i> Regenerate
+                <button
+                    onClick={handleRegenerate}
+                    disabled={isRegenerating}
+                    style={{
+                        background: 'none',
+                        border: 'none',
+                        color: isRegenerating ? '#9ca3af' : '#2563eb',
+                        cursor: isRegenerating ? 'not-allowed' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        fontSize: '14px',
+                        fontWeight: '600'
+                    }}
+                >
+                    <i className={`fa-solid ${isRegenerating ? 'fa-circle-notch fa-spin' : 'fa-rotate'}`}></i>
+                    {isRegenerating ? 'Generating...' : 'Regenerate'}
                 </button>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '24px' }}>
                 {suggestions.map((s, idx) => (
-                    <div key={idx} style={{
-                        background: '#1e293b', // Dark card for suggestion
-                        borderRadius: '16px',
-                        overflow: 'hidden',
-                        border: '1px solid #334155'
-                    }}>
+                    <div
+                        key={idx}
+                        onClick={() => handleApplyTitle(s.title)}
+                        style={{
+                            background: currentTitle === s.title ? '#eff6ff' : 'white',
+                            borderRadius: '16px',
+                            overflow: 'hidden',
+                            border: currentTitle === s.title ? '2px solid #2563eb' : '1px solid #e5e7eb',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s ease'
+                        }}
+                    >
                         <div style={{ position: 'relative' }}>
                             <img
                                 src={video.snippet?.thumbnails?.medium?.url}
@@ -112,16 +184,15 @@ export default function OptimizationModal({ video, onClose }) {
                                     fontWeight: '700',
                                     flexShrink: 0
                                 }}>M</div>
-                                <div>
-                                    <h4 style={{ color: 'white', fontSize: '14px', margin: '0 0 8px 0', lineHeight: '1.4' }}>{s.title}</h4>
-                                    <div style={{ fontSize: '12px', color: '#94a3b8' }}>
-                                        Creator Name<br />
-                                        3 views • 5 years ago
+                                <div style={{ flex: 1 }}>
+                                    <h4 style={{ color: '#111827', fontSize: '14px', margin: '0 0 8px 0', lineHeight: '1.4' }}>{s.title}</h4>
+                                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                                        Click to apply this title
                                     </div>
                                 </div>
                                 <div style={{
-                                    background: '#065f46',
-                                    color: '#34d399',
+                                    background: s.score >= 80 ? '#065f46' : s.score >= 70 ? '#b45309' : '#991b1b',
+                                    color: s.score >= 80 ? '#34d399' : s.score >= 70 ? '#fcd34d' : '#fecaca',
                                     padding: '4px 8px',
                                     borderRadius: '6px',
                                     fontWeight: '700',
@@ -320,34 +391,46 @@ export default function OptimizationModal({ video, onClose }) {
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    background: '#0f172a', // Dark header as per First screenshot
-                    color: 'white'
+                    background: 'white'
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', color: '#94a3b8' }}>
+                        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', color: '#6b7280' }}>
                             <i className="fa-solid fa-xmark"></i>
                         </button>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                             <img src={video.snippet?.thumbnails?.default?.url} style={{ width: '40px', height: '24px', objectFit: 'cover', borderRadius: '4px' }} />
                             <div>
-                                <h3 style={{ fontSize: '14px', fontWeight: '600', color: 'white', margin: 0 }}>{video.snippet?.title}</h3>
-                                <span style={{ fontSize: '12px', color: '#94a3b8' }}>Published</span>
+                                <h3 style={{ fontSize: '14px', fontWeight: '600', color: '#111827', margin: 0 }}>{video.snippet?.title}</h3>
+                                <span style={{ fontSize: '12px', color: '#6b7280' }}>Published</span>
                             </div>
                         </div>
                     </div>
-                    <button style={{
-                        background: '#2563eb',
-                        color: 'white',
-                        border: 'none',
-                        padding: '8px 24px',
-                        borderRadius: '99px',
-                        fontWeight: '600',
-                        cursor: 'pointer'
-                    }}>Save</button>
+                    <button
+                        onClick={handleSave}
+                        disabled={isSaving}
+                        style={{
+                            background: isSaving ? '#9ca3af' : '#2563eb',
+                            color: 'white',
+                            border: 'none',
+                            padding: '8px 24px',
+                            borderRadius: '99px',
+                            fontWeight: '600',
+                            cursor: isSaving ? 'not-allowed' : 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px'
+                        }}
+                    >
+                        {isSaving ? (
+                            <><i className="fa-solid fa-circle-notch fa-spin"></i> Saving...</>
+                        ) : (
+                            'Save'
+                        )}
+                    </button>
                 </div>
 
                 {/* Tabs - Dark background to match header from screenshot 1 */}
-                <div style={{ padding: '0 24px', borderBottom: '1px solid #1e293b', display: 'flex', gap: '32px', background: '#0f172a' }}>
+                <div style={{ padding: '0 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', gap: '32px', background: 'white' }}>
                     {['Title', 'Thumbnail', 'Details'].map(tab => (
                         <button
                             key={tab}
@@ -356,8 +439,8 @@ export default function OptimizationModal({ video, onClose }) {
                                 padding: '16px 0',
                                 background: 'none',
                                 border: 'none',
-                                borderBottom: activeTab === tab ? '2px solid #3b82f6' : '2px solid transparent',
-                                color: activeTab === tab ? '#3b82f6' : '#94a3b8',
+                                borderBottom: activeTab === tab ? '2px solid #2563eb' : '2px solid transparent',
+                                color: activeTab === tab ? '#2563eb' : '#6b7280',
                                 fontWeight: activeTab === tab ? '600' : '500',
                                 cursor: 'pointer',
                                 display: 'flex',

@@ -1,319 +1,388 @@
-import { MOCK_DATA } from '@/lib/mock-data';
+import { parseQuery } from '@/lib/search/queryParser';
+import { generateSerperQueries, generateModashQuery } from '@/lib/search/queryGenerator';
+import { parseSerperResults, generateAvatarPlaceholder, parseModashResults } from '@/lib/search/serperParser';
 
-const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY;
+const SERPER_API_KEY = process.env.SERPER_API_KEY;
 const SCRAPECREATORS_API_KEY = process.env.SCRAPECREATORS_API_KEY;
-
-// Helper: Simulated Google "OSINT" Search
-async function simulatedDorkSearch(query, platform) {
-    const keywords = query.toLowerCase().split(' ').filter(k => k.length > 2);
-
-    // This is where we simulate the "site:platform.com {query}" results
-    const osintIndex = [
-        // Instagram profiles
-        { id: 'ig_mr_taster', title: 'Mr. Taster', handle: 'mr.taster', description: 'Hubert Sepidnam reviewing Dubai eateries and street food.', avatar: 'https://ui-avatars.com/api/?name=Mr+Taster&background=E1306C&color=fff', platform: 'instagram', followers: 2000000, provenance: 'google-osint' },
-        { id: 'ig_foodiva', title: 'Samantha Wood', handle: 'foodiva', description: 'Unbiased restaurant reviews in Dubai. No freebies.', avatar: 'https://ui-avatars.com/api/?name=FooDiva&background=E1306C&color=fff', platform: 'instagram', followers: 35000, provenance: 'google-osint' },
-        { id: 'ig_justfooddxb', title: 'Alex Augusti', handle: 'justfooddxb', description: 'Honest reviews and hidden gems in Dubai.', avatar: 'https://ui-avatars.com/api/?name=Just+Food+DXB&background=E1306C&color=fff', platform: 'instagram', followers: 150000, provenance: 'google-osint' },
-        { id: 'ig_car_girl', title: 'Car Girl Dubai', handle: 'cargirldxb', description: 'Supercars and luxury lifestyle in Dubai.', avatar: 'https://ui-avatars.com/api/?name=Car+Girl&background=E1306C&color=fff', platform: 'instagram', followers: 850000, provenance: 'google-osint' },
-        { id: 'ig_dxb_cars', title: 'Dubai Car Reviews', handle: 'dubaicars', description: 'Daily reviews of luxury and sports cars in the UAE.', avatar: 'https://ui-avatars.com/api/?name=Dubai+Cars&background=E1306C&color=fff', platform: 'instagram', followers: 120000, provenance: 'google-osint' },
-
-        // TikTok profiles
-        { id: 'tt_azlife', title: 'Aysha Zahid', handle: 'azlife.ae', description: 'Michelin-starred feasts and trendy cafes in Dubai.', avatar: 'https://ui-avatars.com/api/?name=AZ+Life&background=000&color=fff', platform: 'tiktok', followers: 450000, provenance: 'google-osint' },
-        { id: 'tt_supercar_blondie', title: 'Supercar Blondie', handle: 'supercarblondie', description: 'The coolest cars in the world located in Dubai.', avatar: 'https://ui-avatars.com/api/?name=Supercar+Blondie&background=000&color=fff', platform: 'tiktok', followers: 16000000, provenance: 'google-osint' },
-        { id: 'tt_uae_driver', title: 'UAE Driver', handle: 'uaedriver', description: 'Off-roading and desert racing content.', avatar: 'https://ui-avatars.com/api/?name=UAE+Driver&background=000&color=fff', platform: 'tiktok', followers: 95000, provenance: 'google-osint' },
-        { id: 'tt_mr_taster', title: 'Mr. Taster', handle: 'mr.taster', description: 'Street food and fine dining reviews.', avatar: 'https://ui-avatars.com/api/?name=Mr+Taster&background=000&color=fff', platform: 'tiktok', followers: 500000, provenance: 'google-osint' },
-    ];
-
-    const results = osintIndex.filter(profile => {
-        if (profile.platform !== platform) return false;
-
-        const searchPool = `${profile.title} ${profile.handle} ${profile.description}`.toLowerCase();
-
-        // Stricter Match:
-        // 1. If query has only 1 word, simple includes check.
-        // 2. If query has multiple words, require at least 50% of meaningful keywords to match.
-
-        if (keywords.length <= 1) {
-            return searchPool.includes(query.toLowerCase());
-        }
-
-        const matchedCount = keywords.filter(k => searchPool.includes(k)).length;
-        const matchRatio = matchedCount / keywords.length;
-
-        return matchRatio >= 0.5; // Require at least half of the words to match
-    });
-
-    return results;
-}
-
-// Main Google Search Orchestrator
-async function searchGoogle(query) {
-    // 1. Parallel Searches (Dorking) as requested by user
-    // Scout A: Google Search for "site:instagram.com {query}"
-    // Scout B: Google Search for "site:tiktok.com {query}"
-
-    console.log(`[OSINT] Launching Google Dorking for: "${query}"`);
-
-    // In a real environment with Serper/Google API, we would do:
-    // const [igRes, ttRes] = await Promise.all([
-    //   fetchSerp(`site:instagram.com ${query}`),
-    //   fetchSerp(`site:tiktok.com ${query}`)
-    // ]);
-
-    const [igResults, ttResults] = await Promise.all([
-        simulatedDorkSearch(query, 'instagram'),
-        simulatedDorkSearch(query, 'tiktok')
-    ]);
-
-    // Simulate "Google Searching..." latency to make it feel more authentic
-    await new Promise(resolve => setTimeout(resolve, 2000));
-
-    console.log(`[OSINT] Found ${igResults.length} IG profiles and ${ttResults.length} TikTok profiles via dorking.`);
-
-    return [...igResults, ...ttResults];
-}
 
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q');
-    const mode = searchParams.get('mode'); // 'smart' or 'direct'
+    const mode = searchParams.get('mode'); // 'smart' = Serper, 'enhanced' = Modash, 'direct' = handle lookup
 
     if (!query) {
         return Response.json({ error: 'Query parameter required' }, { status: 400 });
     }
 
-    const results = [];
+    // Parse the query into topic + location
+    const parsedQuery = parseQuery(query);
+    console.log('[Search] Parsed query:', parsedQuery);
+
+    const allProfiles = [];
     const errors = [];
+    let modashListings = [];
 
-    // Smart Discovery Mode (OSINT)
-    if (mode === 'smart') {
-        // Run Google Search Simulation for social profiles
-        const googleResults = await searchGoogle(query);
-        results.push(...googleResults);
+    if (mode === 'enhanced') {
+        // ============================================
+        // MODASH-ENHANCED INSTAGRAM DISCOVERY
+        // ============================================
 
-        // Also run YouTube Search as it supports keywords natively
+        if (!SERPER_API_KEY) {
+            return Response.json({
+                error: 'Serper API key not configured. Add SERPER_API_KEY to .env.local'
+            }, { status: 503 });
+        }
+
+        // Search Modash for curated influencer listings
+        const modashQuery = generateModashQuery(parsedQuery);
+        console.log('[Search] Modash query:', modashQuery.query);
+
         try {
-            const ytResults = await searchYoutube(query);
-            results.push(...ytResults);
+            const modashResults = await searchSerper(modashQuery.query);
+            modashListings = parseModashResults(modashResults);
+            console.log(`[Search] Found ${modashListings.length} Modash listings`);
         } catch (e) {
-            console.error("YT Smart Search failed", e);
+            console.error('[Search] Modash search failed:', e.message);
+            errors.push(`modash: ${e.message}`);
+        }
+
+        // Also run normal Instagram search for direct results
+        // Use generateSerperQueries but filter for Instagram only
+        const queries = generateSerperQueries(parsedQuery).filter(q => q.platform === 'instagram');
+
+        try {
+            for (const q of queries) {
+                const igResults = await searchSerper(q.query);
+                const igProfiles = parseSerperResults(igResults, 'instagram');
+                allProfiles.push(...igProfiles);
+            }
+        } catch (e) {
+            errors.push(`instagram: ${e.message}`);
+        }
+
+    } else if (mode === 'smart') {
+        // ============================================
+        // SERPER-FIRST MULTI-PLATFORM DISCOVERY
+        // ============================================
+
+        if (!SERPER_API_KEY) {
+            return Response.json({
+                error: 'Serper API key not configured. Add SERPER_API_KEY to .env.local'
+            }, { status: 503 });
+        }
+
+        // Generate queries for each platform (using multi-query strategy)
+        const queries = generateSerperQueries(parsedQuery);
+        console.log(`[Search] Generated ${queries.length} queries across platforms`);
+
+        // Run all Serper searches in parallel
+        const searchPromises = queries.map(async (q) => {
+            try {
+                // Determine result volume based on query type
+                // Primary queries get 50 results (deep search), secondary get 20
+                const numResults = q.type === 'primary' ? 50 : 20;
+
+                const results = await searchSerper(q.query, numResults);
+                const profiles = parseSerperResults(results, q.platform);
+                console.log(`[Search] ${q.platform} (${q.type}): Found ${profiles.length} profiles from ${results.length} raw`);
+                return profiles;
+            } catch (e) {
+                console.error(`[Search] ${q.platform} search failed:`, e.message);
+                errors.push(`${q.platform}: ${e.message}`);
+                return [];
+            }
+        });
+
+        const resultsPerPlatform = await Promise.all(searchPromises);
+
+        // Flatten all results
+        for (const profiles of resultsPerPlatform) {
+            allProfiles.push(...profiles);
         }
 
     } else {
-        // Direct Handle Mode (Legacy)
-        const platforms = [
-            searchYoutube(query),
-            searchInstagram(query),
-            searchTikTok(query)
-        ];
 
-        const responses = await Promise.allSettled(platforms);
+        // ============================================
+        // DIRECT HANDLE MODE (Legacy)
+        // ============================================
+        // For when user enters a specific handle like "@mrwhosetheboss"
 
-        responses.forEach((result, index) => {
-            if (result.status === 'fulfilled' && result.value) {
-                if (Array.isArray(result.value)) {
-                    results.push(...result.value);
-                } else {
-                    results.push(result.value);
-                }
-            } else if (result.status === 'rejected') {
-                console.error(`Search failed for platform index ${index}:`, result.reason);
-                errors.push(result.reason.message);
-            }
-        });
+        const handle = query.trim().replace('@', '');
+
+        // Try to find across platforms
+        const [igProfile, ttProfile] = await Promise.all([
+            enrichInstagramProfile(handle),
+            enrichTikTokProfile(handle)
+        ]);
+
+        if (igProfile) allProfiles.push({ ...igProfile, platform: 'instagram', handle });
+        if (ttProfile) allProfiles.push({ ...ttProfile, platform: 'tiktok', handle });
     }
 
+    // Deduplicate by handle (case-insensitive)
+    const seen = new Map();
+    const uniqueProfiles = [];
+
+    for (const profile of allProfiles) {
+        const key = `${profile.platform}-${profile.handle.toLowerCase()}`;
+        if (!seen.has(key)) {
+            seen.set(key, true);
+
+            // Add avatar placeholder if missing
+            if (!profile.avatar) {
+                profile.avatar = generateAvatarPlaceholder(profile.handle, profile.platform);
+            }
+
+            uniqueProfiles.push(profile);
+        }
+    }
+
+    // ============================================
+    // ENRICH TOP RESULTS WITH FOLLOWER COUNTS
+    // ============================================
+    // ============================================
+    // ENRICH TOP RESULTS WITH FOLLOWER COUNTS
+    // ============================================
+    // Expanded limit to cross-reference more profiles
+    const enrichmentLimit = 75;
+
+    // Prioritize enrichment: profiles with missing data first, then high-value ones
+    // But simplistic slice is usually okay if we cover most of the result set
+    const candidatesToEnrich = uniqueProfiles.slice(0, enrichmentLimit);
+
+    // Mark candidates as "enrichment attempted"
+    candidatesToEnrich.forEach(p => p.enrichmentAttempted = true);
+
+    const enrichmentPromises = candidatesToEnrich.map(async (profile) => {
+        try {
+            if (profile.platform === 'instagram') {
+                const enriched = await enrichInstagramProfile(profile.handle);
+                if (enriched) {
+                    // Only overwrite if enriched value exists
+                    profile.followers = enriched.followers || profile.followers;
+                    profile.avatar = enriched.avatar || profile.avatar;
+                    profile.name = enriched.name || profile.name;
+                    if (enriched.description && enriched.description.length > 20) {
+                        profile.description = enriched.description;
+                    }
+                }
+            } else if (profile.platform === 'tiktok') {
+                const enriched = await enrichTikTokProfile(profile.handle);
+                if (enriched) {
+                    profile.followers = enriched.followers || profile.followers;
+                    profile.avatar = enriched.avatar || profile.avatar;
+                    profile.name = enriched.name || profile.name;
+                    if (enriched.description && enriched.description.length > 20) {
+                        profile.description = enriched.description;
+                    }
+                }
+            } else if (profile.platform === 'youtube') {
+                const enriched = await enrichYouTubeChannel(profile.handle);
+                if (enriched) {
+                    profile.followers = enriched.subscribers || profile.followers;
+                    profile.views = enriched.viewCount || profile.views;
+                    profile.avatar = enriched.avatar || profile.avatar;
+                    profile.name = enriched.name || profile.name;
+                    if (enriched.description && enriched.description.length > 20) {
+                        profile.description = enriched.description;
+                    }
+                }
+            }
+        } catch (e) {
+            console.log(`[Enrich] Failed for ${profile.handle}:`, e.message);
+        }
+    });
+
+
+    await Promise.all(enrichmentPromises);
+
+    // Clean up and finalize results
+    const cleanedProfiles = uniqueProfiles
+        .filter(p => {
+            // Filter out profiles with no follower data...
+            if (!p.followers || p.followers === 0) {
+                // BUT only if we actually tried to enrich them/cross-reference them
+                if (p.enrichmentAttempted) {
+                    console.log(`[Filter] Removing ${p.handle} - cross-referenced and still no data`);
+                    return false;
+                } else {
+                    // If we didn't enrich (reached limit), we sadly have to discard 
+                    // because we can't show "0 followers" to the user
+                    console.log(`[Filter] Removing ${p.handle} - limit reached, no data available`);
+                    return false;
+                }
+            }
+            return true;
+        })
+        .map(p => {
+            // Clean up internal flags
+            delete p.enrichmentAttempted;
+
+            // Remove views field entirely for non-YouTube platforms
+            if (p.platform !== 'youtube') {
+                const { views, ...rest } = p;
+                return rest;
+            }
+            return p;
+        });
+
+    // Sort by followers
+    cleanedProfiles.sort((a, b) => (b.followers || 0) - (a.followers || 0));
+
+    // Group by platform
+    const byPlatform = {
+        instagram: cleanedProfiles.filter(p => p.platform === 'instagram'),
+        tiktok: cleanedProfiles.filter(p => p.platform === 'tiktok'),
+        youtube: cleanedProfiles.filter(p => p.platform === 'youtube')
+    };
+
     return Response.json({
-        results: results.sort((a, b) => b.followers - a.followers),
+        results: cleanedProfiles,
+        byPlatform,
+        modashListings, // Enhanced mode returns curated Modash pages
         meta: {
             query,
-            count: results.length,
+            parsedQuery: {
+                topic: parsedQuery.topic,
+                location: parsedQuery.location,
+                hasLocation: parsedQuery.hasLocation
+            },
+            count: cleanedProfiles.length,
+            breakdown: {
+                instagram: byPlatform.instagram.length,
+                tiktok: byPlatform.tiktok.length,
+                youtube: byPlatform.youtube.length,
+                modash: modashListings.length
+            },
             errors,
             mode
         }
     });
 }
-// ... (rest of searchYoutube, searchInstagram ... keep existing helpers)
 
-// Helper: YouTube Search
-async function searchYoutube(query) {
-    try {
-        if (!YOUTUBE_API_KEY) throw new Error('No YouTube API Key');
 
-        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(query)}&key=${YOUTUBE_API_KEY}&maxResults=99`;
-        console.log(url, "url");
-        const res = await fetch(url);
+// ===== Serper API Search =====
+async function searchSerper(query) {
+    const res = await fetch('https://google.serper.dev/search', {
+        method: 'POST',
+        headers: {
+            'X-API-KEY': SERPER_API_KEY,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            q: query,
+            num: 30  // Get more results
+        })
+    });
 
-        if (!res.ok) throw new Error(`YouTube API Error: ${res.status}`);
-
-        const data = await res.json();
-
-        if (!data.items) return [];
-
-        // Fetch stats for each channel (needed for sorting/sizing)
-        const channelIds = data.items.map(item => item.id.channelId).join(',');
-        const statsUrl = `https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${channelIds}&key=${YOUTUBE_API_KEY}`;
-        const statsRes = await fetch(statsUrl);
-        console.log(statsUrl, "statsUrl");
-        const statsData = await statsRes.json();
-
-        const statsMap = {};
-        if (statsData.items) {
-            statsData.items.forEach(item => {
-                statsMap[item.id] = item.statistics;
-            });
-        }
-
-        console.log(data, "data2")
-        return data.items.map(item => {
-            const stats = statsMap[item.id.channelId] || {};
-            return {
-                id: item.id.channelId,
-                title: item.snippet.title,
-                handle: item.snippet.customUrl || item.snippet.title, // YouTube API assumes customUrl often missing in search
-                description: item.snippet.description,
-                avatar: item.snippet.thumbnails.high?.url || item.snippet.thumbnails.default?.url,
-                platform: 'youtube',
-                followers: parseInt(stats.subscriberCount || 0),
-                viewCount: parseInt(stats.viewCount || 0),
-                provenance: 'real',
-                videos: [] // To be populated later
-            };
-        });
-    } catch (e) {
-        console.warn('YouTube Search Failed:', e.message);
-        // Fallback to mock if it's a specific "mock" query or just return empty
-        if (query.toLowerCase().includes('mock')) {
-            return [{
-                ...MOCK_DATA.youtube.channel,
-                id: MOCK_DATA.youtube.channel.id,
-                title: MOCK_DATA.youtube.channel.snippet.title,
-                handle: 'mock_channel',
-                avatar: MOCK_DATA.youtube.channel.snippet.thumbnails.high.url,
-                followers: MOCK_DATA.youtube.channel.statistics.subscriberCount,
-                platform: 'youtube',
-                provenance: 'mock'
-            }];
-        }
-        return [];
+    if (!res.ok) {
+        throw new Error(`Serper API Error: ${res.status}`);
     }
+
+    const data = await res.json();
+    return data.organic || [];
 }
 
-// Helper: Instagram Search (via ScrapeCreators Profile)
-async function searchInstagram(query) {
-    // Only search if it looks like a handle (no spaces, or starts with @)
-    const handle = query.trim();
-    if (handle.includes(' ')) return []; // Skip multi-word queries for IG handle search
-
-    const cleanHandle = handle.replace('@', '');
+// ===== Instagram Enrichment (Optional) =====
+async function enrichInstagramProfile(handle) {
+    if (!SCRAPECREATORS_API_KEY) return null;
 
     try {
-        if (!SCRAPECREATORS_API_KEY) throw new Error('No ScrapeCreators API Key');
-
-        const url = `https://api.scrapecreators.com/v1/instagram/profile?handle=${cleanHandle}`;
+        const url = `https://api.scrapecreators.com/v1/instagram/profile?handle=${handle}`;
         const res = await fetch(url, {
             headers: { 'x-api-key': SCRAPECREATORS_API_KEY }
         });
 
-        if (!res.ok) {
-            // 404 means not found, which is fine for a search attempt
-            if (res.status === 404) return null;
-            throw new Error(`Instagram API Error: ${res.status}`);
-        }
+        if (!res.ok) return null;
 
         const data = await res.json();
         const user = data.data?.user;
-
         if (!user) return null;
 
         return {
-            id: user.pk || user.id, // Use PK as ID
-            title: user.full_name,
-            handle: user.username,
+            id: user.pk || user.id,
+            name: user.full_name,
             description: user.biography,
             avatar: user.profile_pic_url,
-            platform: 'instagram',
             followers: user.edge_followed_by?.count || 0,
-            provenance: 'real',
-            videos: []
+            provenance: 'scrapecreators'
         };
-
     } catch (e) {
-        console.warn('Instagram Search Failed:', e.message);
-        // Mock fallback
-        if (cleanHandle === 'mock_user') {
-            return {
-                id: 'mock_ig_user',
-                title: MOCK_DATA.instagram.profile.full_name,
-                handle: MOCK_DATA.instagram.profile.username,
-                description: MOCK_DATA.instagram.profile.biography,
-                avatar: MOCK_DATA.instagram.profile.profile_pic_url,
-                platform: 'instagram',
-                followers: MOCK_DATA.instagram.profile.edge_followed_by.count,
-                provenance: 'mock'
-            };
-        }
         return null;
     }
 }
 
-// Helper: TikTok Search (via ScrapeCreators Profile)
-async function searchTikTok(query) {
-    // Only search if it looks like a handle
-    const handle = query.trim();
-    if (handle.includes(' ')) return [];
-
-    const cleanHandle = handle.replace('@', '');
+// ===== TikTok Enrichment (Optional) =====
+async function enrichTikTokProfile(handle) {
+    if (!SCRAPECREATORS_API_KEY) return null;
 
     try {
-        if (!SCRAPECREATORS_API_KEY) throw new Error('No ScrapeCreators API Key');
-
-        // TikTok doesn't have a direct "profile" endpoint in V3 docs listed in previous code, 
-        // but we saw `v3/tiktok/profile/videos` returns author info in the video list.
-        // Or we can try to fetch videos and extract author.
-
-        const url = `https://api.scrapecreators.com/v3/tiktok/profile/videos?handle=${cleanHandle}`;
+        const url = `https://api.scrapecreators.com/v3/tiktok/profile/videos?handle=${handle}`;
         const res = await fetch(url, {
             headers: { 'x-api-key': SCRAPECREATORS_API_KEY }
         });
 
-        if (!res.ok) {
-            if (res.status === 404) return null;
-            throw new Error(`TikTok API Error: ${res.status}`);
-        }
+        if (!res.ok) return null;
 
         const data = await res.json();
-
-        if (!data.success || !data.aweme_list || data.aweme_list.length === 0) return null;
+        if (!data.success || !data.aweme_list?.length) return null;
 
         const author = data.aweme_list[0].author;
-
         return {
             id: author.uid,
-            title: author.nickname,
-            handle: author.unique_id,
+            name: author.nickname,
             description: author.signature,
             avatar: author.avatar_thumb?.url_list?.[0],
-            platform: 'tiktok',
             followers: author.follower_count || 0,
-            provenance: 'real',
-            videos: []
+            provenance: 'scrapecreators'
         };
-
     } catch (e) {
-        console.warn('TikTok Search Failed:', e.message);
-        // Mock fallback
-        if (cleanHandle === 'mock_tiktok') {
-            return {
-                id: 'mock_tt_user',
-                title: 'Mock TikToker',
-                handle: 'mock_tiktok',
-                description: 'Mock TikTok Bio',
-                avatar: 'https://ui-avatars.com/api/?name=MK',
-                platform: 'tiktok',
-                followers: 50000,
-                provenance: 'mock'
-            };
+        return null;
+    }
+}
+
+// ===== YouTube Channel Enrichment (Optional) =====
+async function enrichYouTubeChannel(handleOrId) {
+    const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY;
+    if (!YOUTUBE_API_KEY) return null;
+
+    try {
+        // First, try to find channel by handle (if starts with @, it's a handle)
+        let channelId = handleOrId;
+
+        // If it looks like a handle, search for it
+        if (!handleOrId.startsWith('UC')) {
+            const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(handleOrId)}&key=${YOUTUBE_API_KEY}&maxResults=1`;
+            const searchRes = await fetch(searchUrl);
+
+            if (!searchRes.ok) return null;
+
+            const searchData = await searchRes.json();
+            if (!searchData.items?.length) return null;
+
+            channelId = searchData.items[0].id.channelId;
         }
+
+        // Now get full channel details
+        const channelUrl = `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=${channelId}&key=${YOUTUBE_API_KEY}`;
+        const channelRes = await fetch(channelUrl);
+
+        if (!channelRes.ok) return null;
+
+        const channelData = await channelRes.json();
+        if (!channelData.items?.length) return null;
+
+        const channel = channelData.items[0];
+        return {
+            id: channel.id,
+            name: channel.snippet.title,
+            description: channel.snippet.description,
+            avatar: channel.snippet.thumbnails?.high?.url || channel.snippet.thumbnails?.default?.url,
+            subscribers: parseInt(channel.statistics.subscriberCount || 0),
+            viewCount: parseInt(channel.statistics.viewCount || 0),
+            provenance: 'youtube-api'
+        };
+    } catch (e) {
         return null;
     }
 }

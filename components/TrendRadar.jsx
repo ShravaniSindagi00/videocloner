@@ -10,6 +10,9 @@ const COMMON_NICHES = [
 
 const LOCATIONS = [
     { name: 'United States', code: 'US' },
+    { name: 'United Arab Emirates', code: 'AE' },
+    { name: 'Dubai, UAE', code: 'AE-DU' },
+    { name: 'Saudi Arabia', code: 'SA' },
     { name: 'New York, US', code: 'US-NY' },
     { name: 'Los Angeles, US', code: 'US-CA' },
     { name: 'United Kingdom', code: 'GB' },
@@ -18,6 +21,7 @@ const LOCATIONS = [
     { name: 'Australia', code: 'AU' },
     { name: 'India', code: 'IN' }
 ];
+
 
 export default function TrendRadar() {
     const [trends, setTrends] = useState([]);

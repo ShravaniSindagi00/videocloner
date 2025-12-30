@@ -2,7 +2,18 @@ import { NextResponse } from 'next/server';
 
 const CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
-const REDIRECT_URI = 'https://videocloner.vercel.app/api/auth/google/callback';
+
+// Use environment variable or fall back to production URL
+const getRedirectUri = (request) => {
+    if (process.env.GOOGLE_REDIRECT_URI) {
+        return process.env.GOOGLE_REDIRECT_URI;
+    }
+    const url = new URL(request.url);
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+        return `http://localhost:${url.port || 3000}/api/auth/google/callback`;
+    }
+    return 'https://videocloner.vercel.app/api/auth/google/callback';
+};
 
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
@@ -16,6 +27,8 @@ export async function GET(request) {
     if (!code) {
         return NextResponse.json({ error: 'No code provided' }, { status: 400 });
     }
+
+    const REDIRECT_URI = getRedirectUri(request);
 
     try {
         // Exchange code for tokens

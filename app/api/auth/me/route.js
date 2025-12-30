@@ -5,6 +5,10 @@ import { supabase } from '@/lib/supabase';
 
 export async function GET() {
     try {
+        if (!supabase) {
+            return NextResponse.json({ error: 'Database not configured' }, { status: 503 });
+        }
+
         const cookieStore = await cookies();
         const token = cookieStore.get('session')?.value;
 
@@ -28,7 +32,17 @@ export async function GET() {
             return NextResponse.json({ error: 'User not found' }, { status: 404 });
         }
 
-        return NextResponse.json({ user }, { status: 200 });
+        // Use fullname if available, otherwise extract first name from username/email
+        const displayName = user.fullname ||
+            (user.username?.includes('@') ? user.username.split('@')[0] : user.username) ||
+            'Creator';
+
+        return NextResponse.json({
+            user: {
+                ...user,
+                fullname: displayName
+            }
+        }, { status: 200 });
 
     } catch (error) {
         console.error('Auth check error:', error);

@@ -12,12 +12,15 @@ import AddChannelView from '@/components/AddChannelView';
 import ContentStudioModal from '@/components/ContentStudioModal';
 import TemplateLibraryModal from '@/components/TemplateLibraryModal';
 import ContentIdeaWidget from '@/components/ContentIdeaWidget';
+import MySocialView from '@/components/social/MySocialView';
 import TrendRadar from '@/components/TrendRadar';
 import DailyIdeasView from '@/components/DailyIdeasView';
 import KeywordResearchView from '@/components/keywords/KeywordResearchView';
 import ChannelAuditView from '@/components/audit/ChannelAuditView';
 import SmartFeedView from '@/components/feed/SmartFeedView';
 import OptimizeView from '@/components/optimize/OptimizeView';
+import RevenueView from '@/components/revenue/RevenueView';
+import ViralLabView from '@/components/create/ViralLabView';
 
 import { Storage } from '@/lib/storage';
 import { YouTube } from '@/lib/youtube';
@@ -302,6 +305,9 @@ export default function HomeClient() {
                     />
                 );
 
+            case 'my-social':
+                return <MySocialView />;
+
             case 'outliers':
                 return (
                     <Outliers
@@ -328,6 +334,12 @@ export default function HomeClient() {
 
             case 'optimize':
                 return <OptimizeView />;
+
+            case 'revenue':
+                return <RevenueView />;
+
+            case 'create':
+                return <ViralLabView />;
 
             default:
                 return (

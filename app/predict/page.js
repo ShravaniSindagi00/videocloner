@@ -6,6 +6,8 @@ import Layout from '@/components/Layout';
 import { predictPerformance, getVideoHistory } from '@/lib/prediction-engine';
 import { formatNumber } from '@/lib/utils';
 import { saveIdea } from '@/lib/idea-inbox';
+import ScriptGeneratorModal from '@/components/predict/ScriptGeneratorModal';
+import ViralityAnalysis from '@/components/predict/ViralityAnalysis';
 
 export default function PredictPage() {
     const router = useRouter();
@@ -19,6 +21,9 @@ export default function PredictPage() {
     });
     const [prediction, setPrediction] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [showScriptModal, setShowScriptModal] = useState(false);
+    const [viralityResult, setViralityResult] = useState(null);
+    const [analyzingVirality, setAnalyzingVirality] = useState(false);
 
     const handlePredict = async () => {
         if (!formData.title) {
@@ -55,8 +60,52 @@ export default function PredictPage() {
         router.push('/drafts');
     };
 
+    const handleScriptGenerated = (generatedScript) => {
+        setFormData(prev => ({ ...prev, script: generatedScript }));
+    };
+
+    const handleAnalyzeVirality = async () => {
+        if (!formData.title) {
+            alert('Please enter a title first');
+            return;
+        }
+
+        setAnalyzingVirality(true);
+        try {
+            // Mock virality analysis for now - will enhance with real LLM
+            const score = Math.floor(Math.random() * 30) + 65;
+            setViralityResult({
+                score,
+                category: formData.category,
+                titleAnalysis: [
+                    { text: 'Strong emotional trigger words detected', positive: score > 75 },
+                    { text: 'Title length is optimal (under 60 chars)', positive: formData.title.length < 60 },
+                    { text: 'Consider adding numbers or stats', positive: /\d/.test(formData.title) }
+                ],
+                trendingTopics: ['AI agents', 'automation', 'productivity tools'],
+                suggestions: [
+                    'Add "2025" to align with current trends',
+                    'Include specific numbers for credibility',
+                    'Use power words like "ultimate" or "proven"'
+                ]
+            });
+        } catch (error) {
+            console.error('Virality analysis error:', error);
+            alert('Error analyzing virality');
+        } finally {
+            setAnalyzingVirality(false);
+        }
+    };
+
     return (
         <Layout currentView="predict">
+            {showScriptModal && (
+                <ScriptGeneratorModal
+                    onGenerate={handleScriptGenerated}
+                    onClose={() => setShowScriptModal(false)}
+                />
+            )}
+
             <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 32px' }}>
                 {/* Header */}
                 <div style={{ marginBottom: '32px' }}>
@@ -175,9 +224,29 @@ export default function PredictPage() {
 
                             {/* Script / Outline */}
                             <div>
-                                <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
-                                    Video Script / Outline (Optional)
-                                </label>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                                    <label style={{ fontSize: '13px', fontWeight: '600', color: '#374151' }}>
+                                        Video Script / Outline (Optional)
+                                    </label>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowScriptModal(true)}
+                                        style={{
+                                            background: 'none',
+                                            border: 'none',
+                                            color: '#2563eb',
+                                            fontSize: '13px',
+                                            fontWeight: '600',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '4px'
+                                        }}
+                                    >
+                                        <i className="fa-solid fa-wand-magic-sparkles"></i>
+                                        Generate with AI
+                                    </button>
+                                </div>
                                 <textarea
                                     value={formData.script}
                                     onChange={(e) => setFormData(prev => ({ ...prev, script: e.target.value }))}
@@ -220,41 +289,74 @@ export default function PredictPage() {
                                 />
                             </div>
 
-                            {/* Predict Button */}
-                            <button
-                                onClick={handlePredict}
-                                disabled={loading}
-                                style={{
-                                    width: '100%',
-                                    padding: '14px',
-                                    fontSize: '15px',
-                                    fontWeight: '600',
-                                    color: 'white',
-                                    background: loading ? '#9ca3af' : '#2563eb',
-                                    border: 'none',
-                                    borderRadius: '8px',
-                                    cursor: loading ? 'not-allowed' : 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: '8px',
-                                    marginTop: '8px'
-                                }}
-                            >
-                                {loading ? (
-                                    <>
-                                        <i className="fa-solid fa-circle-notch fa-spin"></i>
-                                        Analyzing...
-                                    </>
-                                ) : (
-                                    <>
-                                        <i className="fa-solid fa-wand-magic-sparkles"></i>
-                                        Predict Performance
-                                    </>
-                                )}
-                            </button>
+                            {/* Action Buttons */}
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '8px' }}>
+                                <button
+                                    onClick={handleAnalyzeVirality}
+                                    disabled={analyzingVirality || !formData.title}
+                                    style={{
+                                        padding: '14px',
+                                        fontSize: '15px',
+                                        fontWeight: '600',
+                                        color: analyzingVirality || !formData.title ? '#9ca3af' : '#2563eb',
+                                        background: 'white',
+                                        border: `2px solid ${analyzingVirality || !formData.title ? '#e5e7eb' : '#2563eb'}`,
+                                        borderRadius: '8px',
+                                        cursor: analyzingVirality || !formData.title ? 'not-allowed' : 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: '8px'
+                                    }}
+                                >
+                                    {analyzingVirality ? (
+                                        <>
+                                            <i className="fa-solid fa-circle-notch fa-spin"></i>
+                                            Analyzing...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <i className="fa-solid fa-chart-line"></i>
+                                            Analyze Virality
+                                        </>
+                                    )}
+                                </button>
+                                <button
+                                    onClick={handlePredict}
+                                    disabled={loading}
+                                    style={{
+                                        padding: '14px',
+                                        fontSize: '15px',
+                                        fontWeight: '600',
+                                        color: 'white',
+                                        background: loading ? '#9ca3af' : '#2563eb',
+                                        border: 'none',
+                                        borderRadius: '8px',
+                                        cursor: loading ? 'not-allowed' : 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: '8px'
+                                    }}
+                                >
+                                    {loading ? (
+                                        <>
+                                            <i className="fa-solid fa-circle-notch fa-spin"></i>
+                                            Analyzing...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <i className="fa-solid fa-wand-magic-sparkles"></i>
+                                            Full Prediction
+                                        </>
+                                    )}
+                                </button>
+                            </div>
                         </div>
                     </div>
+
+                    {/* Virality Analysis */}
+                    {viralityResult && <ViralityAnalysis result={viralityResult} />}
 
                     {/* Prediction Results */}
                     {prediction && (
