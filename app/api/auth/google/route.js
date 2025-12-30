@@ -7,7 +7,7 @@ const SCOPES = [
 
 const CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
-const REDIRECT_URI = 'http://localhost:3000/api/auth/google/callback';
+const REDIRECT_URI = 'https://videocloner.vercel.app/api/auth/google/callback';
 
 export async function GET(request) {
     if (!CLIENT_ID || !CLIENT_SECRET) {
