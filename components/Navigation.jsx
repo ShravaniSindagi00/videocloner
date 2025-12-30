@@ -2,7 +2,7 @@
 import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-const DASHBOARD_VIEWS = ["dashboard", "trend-radar", "videos", "outliers"];
+const DASHBOARD_VIEWS = ["dashboard", "trend-radar", "videos", "outliers", "channels", 'daily-ideas', 'keywords', 'audit', 'optimize'];
 
 function NavigationContent({
   currentView,
@@ -17,9 +17,13 @@ function NavigationContent({
   const activeView = searchParams?.get("view") || null;
 
   const handleNavigation = (view) => {
-    // -------- ROUTE BASED --------
-    if (view === "channels") {
-      router.push("/channels/discover");
+    // -------- DASHBOARD VIEWS (?view=) --------
+    if (DASHBOARD_VIEWS.includes(view)) {
+      if (pathname !== '/') {
+        router.push(`/?view=${view}`);
+      } else {
+        onNavigate?.(view);
+      }
       return;
     }
 
@@ -68,17 +72,6 @@ function NavigationContent({
       return;
     }
 
-    // -------- DASHBOARD VIEWS (?view=) --------
-    const ALL_DASHBOARD_VIEWS = [...DASHBOARD_VIEWS, 'daily-ideas', 'keywords', 'audit', 'optimize'];
-    if (ALL_DASHBOARD_VIEWS.includes(view)) {
-      if (pathname !== '/') {
-        router.push(`/?view=${view}`);
-      } else {
-        onNavigate?.(view);
-      }
-      return;
-    }
-
     // Otherwise, standard onNavigate behavior if it exists
     if (onNavigate) {
       onNavigate(view);
@@ -91,7 +84,7 @@ function NavigationContent({
       return activeView === view || currentView === view;
     }
 
-    // Route based
+    // Route based / Fallbacks
     if (view === "channels") return pathname.startsWith("/channels");
     if (view === "scripts") return pathname === "/screens";
     if (view === "watchlist") return pathname === "/watchlist";
