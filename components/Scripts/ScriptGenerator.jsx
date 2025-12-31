@@ -55,8 +55,9 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
             });
 
             const result = await response.json();
-            if (result.success) {
-                onGenerated(result.data);
+            console.log(result);
+            if (result) {
+                onGenerated(result.script);
             } else {
                 alert(result.error || 'Failed to generate script');
             }
