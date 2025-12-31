@@ -2,10 +2,18 @@
 
 import { useState } from 'react';
 import { saveIdea } from '@/lib/idea-inbox';
+import KeywordPanel from '@/components/scripts/KeywordPanel';
 
 export default function ScriptViewer({ content, onReset, onSave }) {
     const [editableContent, setEditableContent] = useState(content);
     const [isEditing, setIsEditing] = useState(false);
+    const [selectedKeywords, setSelectedKeywords] = useState([]);
+
+    const handleKeywordsSelected = (keywords) => {
+        setSelectedKeywords(keywords);
+        // Could also store in context/global state for use in Optimize flow
+        console.log('Keywords selected for SEO:', keywords);
+    };
 
     // Split content by ### sections for a "Structured" view
     const sections = editableContent.split('###').filter(s => s.trim()).map(s => {
@@ -75,6 +83,43 @@ export default function ScriptViewer({ content, onReset, onSave }) {
                             {editableContent}
                         </div>
                     )}
+                </div>
+            )}
+
+            {/* Keyword Suggestions Panel */}
+            <KeywordPanel
+                scriptText={editableContent}
+                title=""
+                onKeywordsSelected={handleKeywordsSelected}
+            />
+
+            {/* Show selected keywords if any */}
+            {selectedKeywords.length > 0 && (
+                <div style={{
+                    marginTop: '24px',
+                    padding: '16px 20px',
+                    backgroundColor: '#ecfdf5',
+                    borderRadius: '12px',
+                    border: '1px solid #a7f3d0'
+                }}>
+                    <div style={{ fontSize: '13px', fontWeight: '600', color: '#047857', marginBottom: '8px' }}>
+                        <i className="fa-solid fa-check-circle" style={{ marginRight: '6px' }}></i>
+                        Keywords Added to SEO
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                        {selectedKeywords.map((kw, i) => (
+                            <span key={i} style={{
+                                padding: '4px 10px',
+                                backgroundColor: 'white',
+                                borderRadius: '6px',
+                                fontSize: '12px',
+                                color: '#065f46',
+                                fontWeight: '500'
+                            }}>
+                                {kw}
+                            </span>
+                        ))}
+                    </div>
                 </div>
             )}
         </div>

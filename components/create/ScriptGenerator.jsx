@@ -9,6 +9,21 @@ export default function ScriptGenerator({ onGenerate }) {
     const [loading, setLoading] = useState(false);
     const [generatedScript, setGeneratedScript] = useState('');
 
+    // My Styles Integration
+    const [userStyles, setUserStyles] = useState([]);
+    const [selectedStyle, setSelectedStyle] = useState('');
+
+    useEffect(() => {
+        fetch('/api/mystyle')
+            .then(res => res.json())
+            .then(data => {
+                if (Array.isArray(data)) {
+                    setUserStyles(data);
+                }
+            })
+            .catch(err => console.error('Failed to fetch styles:', err));
+    }, []);
+
     const handleGenerate = async () => {
         if (!topic) return;
         setLoading(true);
@@ -16,7 +31,13 @@ export default function ScriptGenerator({ onGenerate }) {
             const res = await fetch('/api/ai/script', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topic, type, length, tone })
+                body: JSON.stringify({
+                    topic,
+                    type,
+                    length,
+                    tone,
+                    userStyle: selectedStyle // Pass the style prompt
+                })
             });
 
             if (!res.ok) throw new Error('Generation failed');
@@ -95,6 +116,28 @@ export default function ScriptGenerator({ onGenerate }) {
                     </div>
                 </div>
 
+                {/* My Styles Dropdown */}
+                {userStyles.length > 0 && (
+                    <div>
+                        <label className="block text-gray-700 text-sm font-medium mb-2">
+                            <i className="fa-solid fa-fingerprint text-purple-600 mr-2"></i>
+                            My Style (Optional)
+                        </label>
+                        <select
+                            value={selectedStyle}
+                            onChange={(e) => setSelectedStyle(e.target.value)}
+                            className="w-full bg-purple-50 border border-purple-200 text-gray-900 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        >
+                            <option value="">-- No Specific Style --</option>
+                            {userStyles.map(style => (
+                                <option key={style.id} value={style.prompt}>
+                                    {style.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                )}
+
                 {generatedScript && (
                     <div className="bg-gray-50 border border-gray-300 rounded-lg p-6 max-h-96 overflow-y-auto">
                         <div className="flex justify-between items-center mb-4">
@@ -122,8 +165,8 @@ export default function ScriptGenerator({ onGenerate }) {
                 onClick={handleGenerate}
                 disabled={loading || !topic}
                 className={`mt-6 w-full py-4 rounded-lg font-semibold transition-all ${loading || !topic
-                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                        : 'bg-purple-600 hover:bg-purple-700 text-white shadow-sm'
+                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    : 'bg-purple-600 hover:bg-purple-700 text-white shadow-sm'
                     }`}
             >
                 {loading ? (

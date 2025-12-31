@@ -268,6 +268,36 @@ export default function PredictPage() {
                                 </div>
                             </div>
 
+                            {/* [NEW] My Style Selection */}
+                            <div>
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                                    Content Style (Optional)
+                                </label>
+                                <select
+                                    value={formData.style || ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, style: e.target.value }))}
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px',
+                                        fontSize: '14px',
+                                        border: '1px solid #d1d5db',
+                                        borderRadius: '8px',
+                                        outline: 'none',
+                                        background: 'white'
+                                    }}
+                                >
+                                    <option value="">No specific style (Default)</option>
+                                    {/* Ideally populated from API, hardcoding for MVP speed if API fetch not added to page yet */}
+                                    <option value="Professional & Authoritative">Professional & Authoritative</option>
+                                    <option value="Casual & Friendly">Casual & Friendly</option>
+                                    <option value="Energetic & Fast-Paced">Energetic & Fast-Paced</option>
+                                    <option value="Storytelling & Emotional">Storytelling & Emotional</option>
+                                </select>
+                                <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
+                                    Applies this tone to AI predictions and script generation.
+                                </div>
+                            </div>
+
                             {/* Thumbnail URL (optional) */}
                             <div>
                                 <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>

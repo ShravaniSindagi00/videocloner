@@ -1,8 +1,45 @@
-"use client";
-import { Suspense } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+'use client';
 
-const DASHBOARD_VIEWS = ["dashboard", "trend-radar", "videos", "outliers", "channels", 'daily-ideas', 'keywords', 'audit', 'optimize', 'revenue', 'my-social'];
+import { Suspense, useState, useEffect } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Storage } from '@/lib/storage';
+
+const DASHBOARD_VIEWS = ['dashboard', 'trend-radar', 'videos', 'outliers', 'channels', 'daily-ideas', 'keywords', 'audit', 'optimize', 'my-social'];
+
+// Navigation item configuration - ALL items now have colors for consistency
+const CORE_NAV_ITEMS = [
+  { id: 'dashboard', icon: 'fa-house', label: 'Home', color: '#6366f1' },
+  { id: 'channels', icon: 'fa-user-group', label: 'Channels', color: '#3b82f6' },
+  { id: 'videos', icon: 'fa-video', label: 'Videos', color: '#22c55e' },
+  { id: 'watchlist', icon: 'fa-binoculars', label: 'Watchlist', color: '#f59e0b' },
+  { id: 'keywords', icon: 'fa-key', label: 'Keywords', color: '#8b5cf6' },
+];
+
+// Channel Audit with nested Optimize
+const AUDIT_SECTION = {
+  parent: { id: 'audit', icon: 'fa-clipboard-check', label: 'Channel Audit', color: '#3b82f6' },
+  children: [
+    { id: 'optimize', icon: 'fa-wand-magic-sparkles', label: 'Optimize', color: '#db2777' },
+  ]
+};
+
+const MORE_TOOLS_ITEMS = [
+  { id: 'outliers', icon: 'fa-chart-line', label: 'Outliers', color: '#ef4444' },
+  { id: 'trend-radar', icon: 'fa-tower-broadcast', label: 'Trend Radar', color: '#06b6d4' },
+  { id: 'daily-ideas', icon: 'fa-lightbulb', label: 'Daily Ideas', color: '#eab308' },
+  { id: 'predict', icon: 'fa-wand-sparkles', label: 'Predict', color: '#8b5cf6' },
+  { id: 'drafts', icon: 'fa-inbox', label: 'Drafts', color: '#f97316' },
+  { id: 'calendar', icon: 'fa-calendar-days', label: 'Calendar', color: '#14b8a6' },
+  { id: 'feeds', icon: 'fa-rss', label: 'RSS Feeds', color: '#f59e0b' },
+  { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
+  { id: 'brand-kit', icon: 'fa-palette', label: 'Brand Kit', color: '#ec4899' },
+];
+
+const PROFILE_ITEMS = [
+  { id: 'my-social', icon: 'fa-link', label: 'My Social', color: '#3b82f6' },
+  { id: 'my-style', icon: 'fa-pen-nib', label: 'My Style', color: '#8b5cf6' },
+];
 
 function NavigationContent({
   currentView,
@@ -14,10 +51,16 @@ function NavigationContent({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const activeView = searchParams?.get("view") || null;
+  const activeView = searchParams?.get('view') || null;
+
+  // Persist accordion states
+  const [moreToolsOpen, setMoreToolsOpen] = useState(() => Storage.get('nav_more_tools_open', false));
+  const [auditOpen, setAuditOpen] = useState(() => Storage.get('nav_audit_open', false));
+
+  useEffect(() => { Storage.set('nav_more_tools_open', moreToolsOpen); }, [moreToolsOpen]);
+  useEffect(() => { Storage.set('nav_audit_open', auditOpen); }, [auditOpen]);
 
   const handleNavigation = (view) => {
-    // -------- DASHBOARD VIEWS (?view=) --------
     if (DASHBOARD_VIEWS.includes(view)) {
       if (pathname !== '/') {
         router.push(`/?view=${view}`);
@@ -27,251 +70,176 @@ function NavigationContent({
       return;
     }
 
-    if (view === "scripts") {
-      router.push("/screens");
+    const routes = {
+      scripts: '/scripts',
+      watchlist: '/watchlist',
+      'my-social': '/my-social',
+      'my-style': '/my-style',
+      calendar: '/calendar',
+      predict: '/predict',
+      drafts: '/drafts',
+      feeds: '/feeds',
+      'brand-kit': '/brand-kit',
+    };
+
+    if (routes[view]) {
+      router.push(routes[view]);
       return;
     }
 
-    if (view === "watchlist") {
-      router.push("/watchlist");
-      return;
-    }
-
-    if (view === "my-social") {
-      router.push("/my-social");
-      return;
-    }
-
-    if (view === "my-style") {
-      router.push("/my-style");
-      return;
-    }
-
-    if (view === "calendar") {
-      router.push("/calendar");
-      return;
-    }
-
-    if (view === "predict") {
-      router.push("/predict");
-      return;
-    }
-
-    if (view === "drafts") {
-      router.push("/drafts");
-      return;
-    }
-
-    if (view === "feeds") {
-      router.push("/feeds");
-      return;
-    }
-
-    if (view === "brand-kit") {
-      router.push("/brand-kit");
-      return;
-    }
-
-    // Otherwise, standard onNavigate behavior if it exists
-    if (onNavigate) {
-      onNavigate(view);
-    }
+    onNavigate?.(view);
   };
 
   const isActive = (view) => {
-    // Dashboard views
-    if (pathname === "/") {
+    if (pathname === '/') {
       return activeView === view || currentView === view;
     }
 
-    // Route based / Fallbacks
-    if (view === "channels") return pathname.startsWith("/channels");
-    if (view === "scripts") return pathname === "/screens";
-    if (view === "watchlist") return pathname === "/watchlist";
-    if (view === "my-social") return pathname === "/my-social";
-    if (view === "my-style") return pathname === "/my-style";
-    if (view === "calendar") return pathname === "/calendar";
-    if (view === "predict") return pathname === "/predict";
-    if (view === "drafts") return pathname === "/drafts";
-    if (view === "feeds") return pathname === "/feeds";
-    if (view === "brand-kit") return pathname === "/brand-kit";
+    const routeMap = {
+      channels: '/channels',
+      scripts: '/scripts',
+      watchlist: '/watchlist',
+      'my-social': '/my-social',
+      'my-style': '/my-style',
+      calendar: '/calendar',
+      predict: '/predict',
+      drafts: '/drafts',
+      feeds: '/feeds',
+      'brand-kit': '/brand-kit',
+    };
 
-    return false;
+    return pathname === routeMap[view] || pathname.startsWith(routeMap[view] + '/');
   };
 
+  // NavItem with micro-animation on hover
+  const NavItem = ({ item, nested = false }) => (
+    <motion.button
+      className={`nav-item ${isActive(item.id) ? 'active' : ''} ${nested ? 'nav-item-nested' : ''}`}
+      onClick={() => handleNavigation(item.id)}
+      title={isCollapsed ? item.label : ''}
+      whileHover={{ x: 4 }}
+      whileTap={{ scale: 0.98 }}
+      transition={{ duration: 0.15 }}
+    >
+      <motion.i
+        className={`fa-solid ${item.icon}`}
+        style={{ color: isActive(item.id) ? 'inherit' : item.color }}
+        whileHover={{ scale: 1.15, rotate: 5 }}
+        transition={{ duration: 0.2 }}
+      />
+      <span>{item.label}</span>
+    </motion.button>
+  );
+
+  // Accordion trigger with arrow
+  const AccordionTrigger = ({ label, icon, color, isOpen, onClick }) => (
+    <motion.button
+      className={`nav-item nav-accordion-trigger ${isOpen ? 'open' : ''}`}
+      onClick={onClick}
+      whileHover={{ x: 4 }}
+      whileTap={{ scale: 0.98 }}
+      transition={{ duration: 0.15 }}
+    >
+      <motion.i
+        className={`fa-solid ${icon}`}
+        style={{ color: color }}
+        whileHover={{ scale: 1.15 }}
+        transition={{ duration: 0.2 }}
+      />
+      <span>{label}</span>
+      <motion.i
+        className="fa-solid fa-chevron-down nav-accordion-icon"
+        animate={{ rotate: isOpen ? 180 : 0 }}
+        transition={{ duration: 0.2 }}
+      />
+    </motion.button>
+  );
+
   return (
-    <nav className={`sidebar-nav ${isCollapsed ? "collapsed" : ""}`}>
+    <nav className={`sidebar-nav ${isCollapsed ? 'collapsed' : ''}`}>
+      {/* Header */}
       <div className="nav-header">
         <h1 className="nav-logo">Channels Analytics</h1>
-        <button
-          className="nav-toggle-btn"
-          onClick={onToggle}
-          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          <i className="fa-solid fa-chevron-left"></i>
+        <button className="nav-toggle-btn" onClick={onToggle} aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+          <i className="fa-solid fa-chevron-left" />
         </button>
       </div>
 
+      {/* Navigation Items */}
       <div className="nav-items">
-        <button
-          className={`nav-item ${isActive("dashboard") ? "active" : ""}`}
-          onClick={() => handleNavigation("dashboard")}
-        >
-          <i className="fa-solid fa-house"></i>
-          <span>Home</span>
-        </button>
+        {/* Core Items */}
+        {CORE_NAV_ITEMS.map(item => (
+          <NavItem key={item.id} item={item} />
+        ))}
 
-        <button
-          className={`nav-item ${isActive("channels") ? "active" : ""}`}
-          onClick={() => handleNavigation("channels")}
-        >
-          <i className="fa-solid fa-user-group"></i>
-          <span>Channels</span>
-        </button>
+        {/* Channel Audit with nested Optimize */}
+        <AccordionTrigger
+          label={AUDIT_SECTION.parent.label}
+          icon={AUDIT_SECTION.parent.icon}
+          color={AUDIT_SECTION.parent.color}
+          isOpen={auditOpen}
+          onClick={() => {
+            if (!auditOpen) {
+              handleNavigation('audit'); // Navigate to audit when opening
+            }
+            setAuditOpen(!auditOpen);
+          }}
+        />
+        <AnimatePresence>
+          {auditOpen && (
+            <motion.div
+              className="nav-accordion-content"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: 'easeInOut' }}
+            >
+              {AUDIT_SECTION.children.map(item => (
+                <NavItem key={item.id} item={item} nested />
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        <button
-          className={`nav-item ${isActive("watchlist") ? "active" : ""}`}
-          onClick={() => handleNavigation("watchlist")}
-        >
-          <i className="fa-solid fa-binoculars"></i>
-          <span>Watchlist</span>
-        </button>
+        {/* Divider */}
+        <div className="nav-divider" />
 
-        <button
-          className={`nav-item ${isActive("my-social") ? "active" : ""}`}
-          onClick={() => handleNavigation("my-social")}
-        >
-          <i className="fa-solid fa-link"></i>
-          <span>My Social</span>
-        </button>
+        {/* More Tools Accordion */}
+        <AccordionTrigger
+          label="More Tools"
+          icon="fa-toolbox"
+          color="#6b7280"
+          isOpen={moreToolsOpen}
+          onClick={() => setMoreToolsOpen(!moreToolsOpen)}
+        />
+        <AnimatePresence>
+          {moreToolsOpen && (
+            <motion.div
+              className="nav-accordion-content"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: 'easeInOut' }}
+            >
+              {MORE_TOOLS_ITEMS.map(item => (
+                <NavItem key={item.id} item={item} nested />
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        <button
-          className={`nav-item ${isActive("my-style") ? "active" : ""}`}
-          onClick={() => handleNavigation("my-style")}
-        >
-          <i className="fa-solid fa-pen-nib"></i>
-          <span>My Style</span>
-        </button>
+        {/* Divider */}
+        <div className="nav-divider" />
 
-        <button
-          className={`nav-item ${isActive("calendar") ? "active" : ""}`}
-          onClick={() => handleNavigation("calendar")}
-        >
-          <i className="fa-solid fa-calendar-days"></i>
-          <span>Calendar</span>
-        </button>
-
-        <button
-          className={`nav-item ${isActive("trend-radar") ? "active" : ""}`}
-          onClick={() => handleNavigation("trend-radar")}
-        >
-          <i className="fa-solid fa-arrow-trend-up"></i>
-          <span>Trend Radar</span>
-        </button>
-
-        <button
-          className={`nav-item ${isActive("predict") ? "active" : ""}`}
-          onClick={() => handleNavigation("predict")}
-        >
-          <i className="fa-solid fa-wand-magic-sparkles"></i>
-          <span>Predict</span>
-        </button>
-
-        <button
-          className={`nav-item ${isActive("drafts") ? "active" : ""}`}
-          onClick={() => handleNavigation("drafts")}
-        >
-          <i className="fa-solid fa-inbox"></i>
-          <span>Drafts</span>
-        </button>
-
-        <button
-          className={`nav-item ${isActive("feeds") ? "active" : ""}`}
-          onClick={() => handleNavigation("feeds")}
-        >
-          <i className="fa-solid fa-rss"></i>
-          <span>RSS Feeds</span>
-        </button>
-
-        <button
-          className={`nav-item ${isActive("scripts") ? "active" : ""}`}
-          onClick={() => handleNavigation("scripts")}
-        >
-          <i className="fa-solid fa-file-lines"></i>
-          <span>Scripts</span>
-        </button>
-
-        <button
-          className={`nav-item ${isActive("videos") ? "active" : ""}`}
-          onClick={() => handleNavigation("videos")}
-        >
-          <i className="fa-solid fa-video"></i>
-          <span>Videos</span>
-        </button>
-
-        <button
-          className={`nav-item ${isActive('daily-ideas') ? 'active' : ''}`}
-          onClick={() => handleNavigation('daily-ideas')}
-          title={isCollapsed ? "Daily Ideas" : ""}
-        >
-          <i className="fa-solid fa-lightbulb" style={{ color: isActive('daily-ideas') ? 'inherit' : '#eab308' }}></i>
-          <span>Daily Ideas</span>
-        </button>
-        <button
-          className={`nav-item ${isActive('keywords') ? 'active' : ''}`}
-          onClick={() => handleNavigation('keywords')}
-          title={isCollapsed ? "Keywords" : ""}
-        >
-          <i className="fa-solid fa-key" style={{ color: isActive('keywords') ? 'inherit' : '#6366f1' }}></i>
-          <span>Keywords</span>
-        </button>
-        <button
-          className={`nav-item ${isActive('audit') ? 'active' : ''}`}
-          onClick={() => handleNavigation('audit')}
-          title={isCollapsed ? "Channel Audit" : ""}
-        >
-          <i className="fa-solid fa-clipboard-check" style={{ color: isActive('audit') ? 'inherit' : '#3b82f6' }}></i>
-          <span>Channel Audit</span>
-        </button>
-        <button
-          className={`nav-item ${isActive('optimize') ? 'active' : ''}`}
-          onClick={() => handleNavigation('optimize')}
-          title={isCollapsed ? "Optimize" : ""}
-        >
-          <i className="fa-solid fa-wand-magic-sparkles" style={{ color: isActive('optimize') ? 'inherit' : '#db2777' }}></i>
-          <span>Optimize</span>
-        </button>
-        <button
-          className={`nav-item ${isActive('outliers') ? 'active' : ''}`}
-          onClick={() => handleNavigation('outliers')}
-          title={isCollapsed ? "Outliers" : ""}
-        >
-          <i className="fa-solid fa-chart-line"></i>
-          <span>Outliers</span>
-        </button>
-
-        <button
-          className={`nav-item ${isActive("brand-kit") ? "active" : ""}`}
-          onClick={() => handleNavigation("brand-kit")}
-        >
-          <i className="fa-solid fa-palette"></i>
-          <span>Brand Kit</span>
-        </button>
-
-        <button
-          className={`nav-item ${isActive('revenue') ? 'active' : ''}`}
-          onClick={() => handleNavigation('revenue')}
-          title={isCollapsed ? "Revenue" : ""}
-        >
-          <i className="fa-solid fa-vault" style={{ color: isActive('revenue') ? 'inherit' : '#10b981' }}></i>
-          <span>The Vault</span>
-        </button>
-
-
+        {/* Profile Items */}
+        {PROFILE_ITEMS.map(item => (
+          <NavItem key={item.id} item={item} />
+        ))}
       </div>
 
+      {/* Footer */}
       <div className="nav-footer">
-        <button
+        <motion.button
           className="nav-item"
           onClick={async () => {
             try {
@@ -281,14 +249,21 @@ function NavigationContent({
               console.error('Logout failed', err);
             }
           }}
+          whileHover={{ x: 4 }}
+          whileTap={{ scale: 0.98 }}
         >
-          <i className="fa-solid fa-right-from-bracket"></i>
+          <i className="fa-solid fa-right-from-bracket" style={{ color: '#ef4444' }} />
           <span>Log Out</span>
-        </button>
-        <button className="nav-item" onClick={onOpenSettings}>
-          <i className="fa-solid fa-gear"></i>
+        </motion.button>
+        <motion.button
+          className="nav-item"
+          onClick={onOpenSettings}
+          whileHover={{ x: 4 }}
+          whileTap={{ scale: 0.98 }}
+        >
+          <i className="fa-solid fa-gear" style={{ color: '#6b7280' }} />
           <span>Settings</span>
-        </button>
+        </motion.button>
       </div>
     </nav>
   );
@@ -302,28 +277,23 @@ export default function Navigation(props) {
   );
 }
 
-// Skeleton component to show while loading
 function NavigationSkeleton({ isCollapsed, onToggle, onOpenSettings }) {
   return (
-    <nav className={`sidebar-nav ${isCollapsed ? "collapsed" : ""}`}>
+    <nav className={`sidebar-nav ${isCollapsed ? 'collapsed' : ''}`}>
       <div className="nav-header">
         <h1 className="nav-logo">Channels Analytics</h1>
-        <button
-          className="nav-toggle-btn"
-          onClick={onToggle}
-          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          <i className="fa-solid fa-chevron-left"></i>
+        <button className="nav-toggle-btn" onClick={onToggle}>
+          <i className="fa-solid fa-chevron-left" />
         </button>
       </div>
-
       <div className="nav-items">
-        {/* Skeleton nav items */}
+        {[1, 2, 3, 4, 5].map(i => (
+          <div key={i} className="nav-item-skeleton" />
+        ))}
       </div>
-
       <div className="nav-footer">
         <button className="nav-item" onClick={onOpenSettings}>
-          <i className="fa-solid fa-gear"></i>
+          <i className="fa-solid fa-gear" />
           <span>Settings</span>
         </button>
       </div>

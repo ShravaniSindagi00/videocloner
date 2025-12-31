@@ -5,8 +5,10 @@ import Navigation from './Navigation';
 import SettingsModal from './SettingsModal';
 import IdeaInbox from './IdeaInbox';
 import ContentIdeaWidget from './ContentIdeaWidget';
+import { OnboardingWizard, useOnboarding } from './onboarding';
 
 export default function Layout({ children, currentView, onNavigate }) {
+  const { shouldShow: showOnboarding, resetOnboarding } = useOnboarding();
   // Use lazy initializer to read from localStorage
   const [settings, setSettings] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -48,6 +50,14 @@ export default function Layout({ children, currentView, onNavigate }) {
 
       <IdeaInbox isOpen={showIdeaInbox} onToggle={() => setShowIdeaInbox(!showIdeaInbox)} />
       <ContentIdeaWidget niche="social media" />
+
+      {/* Onboarding for first-time users */}
+      {showOnboarding && (
+        <OnboardingWizard
+          onComplete={() => console.log('Onboarding complete!')}
+          onSkip={() => console.log('Onboarding skipped')}
+        />
+      )}
 
       <SettingsModal
         isOpen={showSettings}

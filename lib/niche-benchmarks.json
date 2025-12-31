@@ -1,0 +1,99 @@
+{
+    "benchmarks": {
+        "tech": {
+            "avg_views": 50000,
+            "avg_ctr": 0.05,
+            "avg_retention": 0.45,
+            "viral_threshold": 200000,
+            "common_hooks": [
+                "problem-solution",
+                "review",
+                "tutorial"
+            ],
+            "audience_level": "intermediate"
+        },
+        "lifestyle": {
+            "avg_views": 30000,
+            "avg_ctr": 0.045,
+            "avg_retention": 0.40,
+            "viral_threshold": 150000,
+            "common_hooks": [
+                "storytelling",
+                "vlog-intro",
+                "transformation"
+            ],
+            "audience_level": "broad"
+        },
+        "gaming": {
+            "avg_views": 80000,
+            "avg_ctr": 0.06,
+            "avg_retention": 0.50,
+            "viral_threshold": 500000,
+            "common_hooks": [
+                "challenge",
+                "highlight",
+                "funny-moment"
+            ],
+            "audience_level": "young-adult"
+        },
+        "education": {
+            "avg_views": 25000,
+            "avg_ctr": 0.04,
+            "avg_retention": 0.55,
+            "viral_threshold": 100000,
+            "common_hooks": [
+                "question",
+                "myth-busting",
+                "animated-explainer"
+            ],
+            "audience_level": "curious-beginner"
+        },
+        "business": {
+            "avg_views": 20000,
+            "avg_ctr": 0.035,
+            "avg_retention": 0.45,
+            "viral_threshold": 100000,
+            "common_hooks": [
+                "case-study",
+                "money-breakdown",
+                "contrarian-take"
+            ],
+            "audience_level": "professional"
+        },
+        "entertainment": {
+            "avg_views": 100000,
+            "avg_ctr": 0.07,
+            "avg_retention": 0.40,
+            "viral_threshold": 1000000,
+            "common_hooks": [
+                "skit",
+                "reaction",
+                "challenge"
+            ],
+            "audience_level": "broad"
+        },
+        "diy": {
+            "avg_views": 40000,
+            "avg_ctr": 0.05,
+            "avg_retention": 0.50,
+            "viral_threshold": 250000,
+            "common_hooks": [
+                "reveal",
+                "process-lapse",
+                "before-after"
+            ],
+            "audience_level": "hobbyist"
+        },
+        "general": {
+            "avg_views": 10000,
+            "avg_ctr": 0.03,
+            "avg_retention": 0.35,
+            "viral_threshold": 50000,
+            "common_hooks": [
+                "generic-intro",
+                "question"
+            ],
+            "audience_level": "broad"
+        }
+    }
+}

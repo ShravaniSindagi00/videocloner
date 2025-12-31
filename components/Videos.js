@@ -39,6 +39,30 @@ export default function Videos({ videos, creators, onVideoClick, filters, onFilt
     { label: '> 5x outlier', value: 5.0 },
   ];
 
+  const SAVED_FILTERS = [
+    { id: 'viral', label: 'Viral Candidates' },
+    { id: 'underrated', label: 'Underrated Gems' },
+    { id: 'recent-hits', label: 'Recent Hits (7d)' }
+  ];
+
+  const WATCHLISTS = [
+    { id: 'favorites', label: 'Favorites' },
+    { id: 'competitors', label: 'Direct Competitors' },
+    { id: 'inspiration', label: 'Inspiration' }
+  ];
+
+  const handleSort = (sortKey) => {
+    const currentSort = filters.sort;
+    const currentDir = filters.sortDirection || 'desc';
+
+    let newDir = 'desc';
+    if (currentSort === sortKey && currentDir === 'desc') {
+      newDir = 'asc';
+    }
+
+    onFilterChange({ ...filters, sort: sortKey, sortDirection: newDir });
+  };
+
   return (
     <div onClick={() => setActiveDropdown(null)}> {/* Close dropdowns on background click */}
       <div className="controls-header" onClick={e => e.stopPropagation()}>
@@ -56,18 +80,42 @@ export default function Videos({ videos, creators, onVideoClick, filters, onFilt
         </div>
 
         <div className="filters-scroll-row">
-          {/* Saved Filters (Mock) */}
+          {/* Saved Filters */}
           <div className="relative">
-            <button className="filter-chip">
-              Saved filters <i className="fa-solid fa-chevron-down" style={{ fontSize: '10px' }}></i>
+            <button
+              className={`filter-chip ${filters.savedFilter ? 'active' : ''}`}
+              onClick={() => setActiveDropdown(activeDropdown === 'saved' ? null : 'saved')}
+            >
+              {filters.savedFilter ? SAVED_FILTERS.find(f => f.id === filters.savedFilter)?.label : 'Saved filters'}
+              <i className="fa-solid fa-chevron-down" style={{ fontSize: '10px', marginLeft: '6px' }}></i>
             </button>
+            {activeDropdown === 'saved' && (
+              <div className="dropdown-menu" style={{ position: 'absolute', top: '100%', left: 0, zIndex: 50, background: 'white', border: '1px solid #e5e7eb', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', minWidth: '160px', padding: '4px 0', marginTop: '4px' }}>
+                <div className="dropdown-item" onClick={() => updateFilter('savedFilter', null)}>None</div>
+                {SAVED_FILTERS.map(f => (
+                  <div key={f.id} className="dropdown-item" onClick={() => updateFilter('savedFilter', f.id)}>{f.label}</div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Watchlist Filter (Mock/Future) */}
+          {/* Watchlist Filter */}
           <div className="relative">
-            <button className="filter-chip">
-              Watchlist <i className="fa-solid fa-chevron-down" style={{ fontSize: '10px' }}></i>
+            <button
+              className={`filter-chip ${filters.watchlist ? 'active' : ''}`}
+              onClick={() => setActiveDropdown(activeDropdown === 'watchlist' ? null : 'watchlist')}
+            >
+              {filters.watchlist ? WATCHLISTS.find(w => w.id === filters.watchlist)?.label : 'Watchlist'}
+              <i className="fa-solid fa-chevron-down" style={{ fontSize: '10px', marginLeft: '6px' }}></i>
             </button>
+            {activeDropdown === 'watchlist' && (
+              <div className="dropdown-menu" style={{ position: 'absolute', top: '100%', left: 0, zIndex: 50, background: 'white', border: '1px solid #e5e7eb', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', minWidth: '160px', padding: '4px 0', marginTop: '4px' }}>
+                <div className="dropdown-item" onClick={() => updateFilter('watchlist', null)}>All</div>
+                {WATCHLISTS.map(w => (
+                  <div key={w.id} className="dropdown-item" onClick={() => updateFilter('watchlist', w.id)}>{w.label}</div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Channel Filter */}
@@ -210,18 +258,24 @@ export default function Videos({ videos, creators, onVideoClick, filters, onFilt
           <div className="relative">
             <button
               className={`filter-chip ${filters.sort === 'views' ? 'active' : ''}`}
-              onClick={() => updateFilter('sort', 'views')}
+              onClick={() => handleSort('views')}
             >
               Views
+              {filters.sort === 'views' && (
+                <i className={`fa-solid fa-arrow-${filters.sortDirection === 'asc' ? 'up' : 'down'}`} style={{ fontSize: '10px', marginLeft: '6px' }}></i>
+              )}
             </button>
           </div>
 
           <div className="relative">
             <button
               className={`filter-chip ${filters.sort === 'engagement' ? 'active' : ''}`}
-              onClick={() => updateFilter('sort', 'engagement')}
+              onClick={() => handleSort('engagement')}
             >
               Engagement rate
+              {filters.sort === 'engagement' && (
+                <i className={`fa-solid fa-arrow-${filters.sortDirection === 'asc' ? 'up' : 'down'}`} style={{ fontSize: '10px', marginLeft: '6px' }}></i>
+              )}
             </button>
           </div>
         </div>

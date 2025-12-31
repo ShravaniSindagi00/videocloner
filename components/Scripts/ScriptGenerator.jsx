@@ -13,6 +13,23 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
     const [selectedLength, setSelectedLength] = useState('Medium');
     const [selectedTone, setSelectedTone] = useState('Conversational');
 
+    // My Styles
+    const [userStyles, setUserStyles] = useState([]);
+    const [selectedStyle, setSelectedStyle] = useState('');
+
+    useEffect(() => {
+        const fetchStyles = async () => {
+            try {
+                const res = await fetch('/api/mystyle');
+                const data = await res.json();
+                if (Array.isArray(data)) setUserStyles(data);
+            } catch (e) {
+                console.error("Failed to load styles", e);
+            }
+        };
+        fetchStyles();
+    }, []);
+
     const contentTypes = ['Script', 'Hook', 'Outline'];
     const lengths = ['Short', 'Medium', 'Long'];
     const tones = ['Conversational', 'Professional', 'Educational', 'Hype'];
@@ -46,6 +63,7 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
                     type: selectedType,
                     length: selectedLength,
                     tone: selectedTone,
+                    userStyle: selectedStyle,
                     context: {
                         trends,
                         outliers: outliers.map(o => ({ title: o.title })),
@@ -110,7 +128,7 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
             </div>
 
             {showModifiers && (
-                <div style={{ background: '#f9fafb', border: '1px solid #f1f5f9', borderRadius: '20px', padding: '24px', marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '24px', animation: 'fadeIn 0.3s ease-out' }}>
+                <div style={{ background: '#f9fafb', border: '1px solid #f1f5f9', borderRadius: '20px', padding: '24px', marginTop: '16px', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '24px', animation: 'fadeIn 0.3s ease-out' }}>
                     <div>
                         <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '12px' }}>Content Type</label>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -135,6 +153,33 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
                             ))}
                         </div>
                     </div>
+                    {/* My Styles */}
+                    {userStyles.length > 0 && (
+                        <div>
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#7c3aed', textTransform: 'uppercase', marginBottom: '12px' }}>My Style</label>
+                            <select
+                                value={selectedStyle}
+                                onChange={(e) => setSelectedStyle(e.target.value)}
+                                style={{
+                                    width: '100%',
+                                    padding: '8px 12px',
+                                    borderRadius: '10px',
+                                    fontSize: '13px',
+                                    fontWeight: '600',
+                                    border: '1px solid #d8b4fe',
+                                    background: '#faf5ff',
+                                    color: '#6b21a8',
+                                    outline: 'none',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                <option value="">Default Style</option>
+                                {userStyles.map(s => (
+                                    <option key={s.id} value={s.prompt}>{s.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
                 </div>
             )}
 

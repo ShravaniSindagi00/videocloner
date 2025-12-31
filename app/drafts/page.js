@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
 import Layout from '@/components/Layout';
 import AIToolbar from '@/components/AIToolbar';
 import BestTimesWidget from '@/components/scheduling/BestTimesWidget';
@@ -215,12 +216,20 @@ export default function DraftsPage() {
                                 onDragOver={handleDragOver}
                                 onDrop={(e) => handleDrop(e, status.id)}
                                 style={{
-                                    background: '#f9fafb',
-                                    borderRadius: '12px',
-                                    border: '2px dashed #e5e7eb',
+                                    background: 'white',
+                                    borderRadius: '16px',
+                                    border: '1px solid #e5e7eb',
+                                    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
                                     display: 'flex',
                                     flexDirection: 'column',
-                                    overflow: 'hidden'
+                                    overflow: 'hidden',
+                                    transition: 'box-shadow 0.2s',
+                                }}
+                                onDragEnter={(e) => {
+                                    e.currentTarget.style.boxShadow = '0 0 0 2px #3b82f6, 0 4px 12px rgba(59, 130, 246, 0.15)';
+                                }}
+                                onDragLeave={(e) => {
+                                    e.currentTarget.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.04)';
                                 }}
                             >
                                 {/* Column Header */}
@@ -266,154 +275,163 @@ export default function DraftsPage() {
                                     {statusIdeas.length === 0 ? (
                                         <div style={{
                                             textAlign: 'center',
-                                            padding: '40px 20px',
+                                            padding: '48px 20px',
                                             color: '#9ca3af',
                                             fontSize: '13px'
                                         }}>
-                                            <i className={`fa-solid ${status.icon}`} style={{ fontSize: '24px', marginBottom: '8px', display: 'block', opacity: 0.3 }}></i>
-                                            Drop ideas here
+                                            <div style={{
+                                                width: '56px',
+                                                height: '56px',
+                                                background: '#f3f4f6',
+                                                borderRadius: '12px',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                margin: '0 auto 12px'
+                                            }}>
+                                                <i className={`fa-solid ${status.icon}`} style={{ fontSize: '24px', color: '#d1d5db' }}></i>
+                                            </div>
+                                            <div style={{ fontWeight: '500', color: '#6b7280', marginBottom: '4px' }}>No items yet</div>
+                                            <div style={{ fontSize: '12px' }}>Drag ideas here to move them</div>
                                         </div>
                                     ) : (
-                                        statusIdeas.map(idea => (
-                                            <div
-                                                key={idea.id}
-                                                draggable
-                                                onDragStart={(e) => handleDragStart(e, idea)}
-                                                onClick={() => handleEdit(idea)}
-                                                style={{
-                                                    background: 'white',
-                                                    padding: '14px',
-                                                    borderRadius: '8px',
-                                                    border: '1px solid #e5e7eb',
-                                                    cursor: 'grab',
-                                                    transition: 'all 0.15s',
-                                                    boxShadow: draggedItem?.id === idea.id ? '0 4px 12px rgba(0,0,0,0.15)' : 'none'
-                                                }}
-                                                onMouseEnter={(e) => {
-                                                    if (draggedItem?.id !== idea.id) {
-                                                        e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.1)';
-                                                        e.currentTarget.style.transform = 'translateY(-2px)';
-                                                    }
-                                                }}
-                                                onMouseLeave={(e) => {
-                                                    if (draggedItem?.id !== idea.id) {
-                                                        e.currentTarget.style.boxShadow = 'none';
-                                                        e.currentTarget.style.transform = 'translateY(0)';
-                                                    }
-                                                }}
-                                            >
-                                                {/* Platform Icon */}
-                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
-                                                    <i
-                                                        className={`fa-brands ${platformIcons[idea.platform]}`}
-                                                        style={{ color: platformColors[idea.platform], fontSize: '16px' }}
-                                                    ></i>
-                                                    <button
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            handleDelete(idea.id);
-                                                        }}
-                                                        style={{
-                                                            background: 'none',
-                                                            border: 'none',
-                                                            color: '#9ca3af',
-                                                            cursor: 'pointer',
-                                                            fontSize: '12px',
-                                                            padding: '2px'
-                                                        }}
-                                                    >
-                                                        <i className="fa-solid fa-trash"></i>
-                                                    </button>
-                                                </div>
-
-                                                {/* Content */}
-                                                <div style={{
-                                                    fontSize: '14px',
-                                                    color: '#374151',
-                                                    marginBottom: '10px',
-                                                    lineHeight: '1.5',
-                                                    maxHeight: '100px',
-                                                    overflow: 'hidden'
-                                                }}>
-                                                    {idea.content}
-                                                </div>
-
-                                                {/* Category Tag */}
-                                                {idea.category && (
-                                                    <div style={{
-                                                        display: 'inline-block',
-                                                        padding: '4px 10px',
-                                                        background: '#f3f4f6',
-                                                        borderRadius: '6px',
-                                                        fontSize: '11px',
-                                                        color: '#6b7280',
-                                                        fontWeight: '500',
-                                                        marginBottom: '8px'
-                                                    }}>
-                                                        {idea.category}
+                                        <AnimatePresence>
+                                            {statusIdeas.map((idea, index) => (
+                                                <motion.div
+                                                    key={idea.id}
+                                                    layout
+                                                    initial={{ opacity: 0, y: 10 }}
+                                                    animate={{ opacity: 1, y: 0 }}
+                                                    exit={{ opacity: 0, scale: 0.95 }}
+                                                    transition={{ duration: 0.2, delay: index * 0.03 }}
+                                                    draggable
+                                                    onDragStart={(e) => handleDragStart(e, idea)}
+                                                    onClick={() => handleEdit(idea)}
+                                                    style={{
+                                                        background: 'white',
+                                                        padding: '16px',
+                                                        borderRadius: '10px',
+                                                        border: '1px solid #e5e7eb',
+                                                        borderLeft: `3px solid ${platformColors[idea.platform] || '#6b7280'}`,
+                                                        cursor: 'grab',
+                                                        boxShadow: draggedItem?.id === idea.id ? '0 8px 20px rgba(0,0,0,0.15)' : '0 1px 2px rgba(0,0,0,0.04)'
+                                                    }}
+                                                    whileHover={{ y: -2, boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}
+                                                    whileTap={{ scale: 0.98 }}
+                                                >
+                                                    {/* Platform Icon */}
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+                                                        <i
+                                                            className={`fa-brands ${platformIcons[idea.platform]}`}
+                                                            style={{ color: platformColors[idea.platform], fontSize: '16px' }}
+                                                        ></i>
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleDelete(idea.id);
+                                                            }}
+                                                            style={{
+                                                                background: 'none',
+                                                                border: 'none',
+                                                                color: '#9ca3af',
+                                                                cursor: 'pointer',
+                                                                fontSize: '12px',
+                                                                padding: '2px'
+                                                            }}
+                                                        >
+                                                            <i className="fa-solid fa-trash"></i>
+                                                        </button>
                                                     </div>
-                                                )}
 
-                                                {/* Actions */}
-                                                <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                                                    {status.id === 'ready' && (
-                                                        <button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                const draftData = {
-                                                                    title: idea.content.split('\n')[0].substring(0, 50),
-                                                                    content: idea.content,
-                                                                    platform: idea.platform,
-                                                                    category: idea.category
-                                                                };
-                                                                router.push(`/calendar?draft=${encodeURIComponent(JSON.stringify(draftData))}`);
-                                                            }}
-                                                            style={{
-                                                                flex: 1,
-                                                                padding: '6px 12px',
-                                                                fontSize: '12px',
-                                                                fontWeight: '600',
-                                                                color: '#2563eb',
-                                                                background: '#eff6ff',
-                                                                border: '1px solid #2563eb',
-                                                                borderRadius: '6px',
-                                                                cursor: 'pointer'
-                                                            }}
-                                                        >
-                                                            <i className="fa-solid fa-calendar-plus" style={{ marginRight: '4px' }}></i>
-                                                            Add to Calendar
-                                                        </button>
-                                                    )}
-                                                    {status.id === 'scheduled' && (
-                                                        <button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                router.push('/calendar');
-                                                            }}
-                                                            style={{
-                                                                flex: 1,
-                                                                padding: '6px 12px',
-                                                                fontSize: '12px',
-                                                                fontWeight: '600',
-                                                                color: '#6b7280',
-                                                                background: 'white',
-                                                                border: '1px solid #d1d5db',
-                                                                borderRadius: '6px',
-                                                                cursor: 'pointer'
-                                                            }}
-                                                        >
-                                                            <i className="fa-solid fa-eye" style={{ marginRight: '4px' }}></i>
-                                                            View in Calendar
-                                                        </button>
-                                                    )}
-                                                </div>
+                                                    {/* Content */}
+                                                    <div style={{
+                                                        fontSize: '14px',
+                                                        color: '#374151',
+                                                        marginBottom: '10px',
+                                                        lineHeight: '1.5',
+                                                        maxHeight: '100px',
+                                                        overflow: 'hidden'
+                                                    }}>
+                                                        {idea.content}
+                                                    </div>
 
-                                                {/* Timestamp */}
-                                                <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '8px' }}>
-                                                    {new Date(idea.createdAt).toLocaleDateString()}
-                                                </div>
-                                            </div>
-                                        ))
+                                                    {/* Category Tag */}
+                                                    {idea.category && (
+                                                        <div style={{
+                                                            display: 'inline-block',
+                                                            padding: '4px 10px',
+                                                            background: '#f3f4f6',
+                                                            borderRadius: '6px',
+                                                            fontSize: '11px',
+                                                            color: '#6b7280',
+                                                            fontWeight: '500',
+                                                            marginBottom: '8px'
+                                                        }}>
+                                                            {idea.category}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Actions */}
+                                                    <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                                                        {status.id === 'ready' && (
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    const draftData = {
+                                                                        title: idea.content.split('\n')[0].substring(0, 50),
+                                                                        content: idea.content,
+                                                                        platform: idea.platform,
+                                                                        category: idea.category
+                                                                    };
+                                                                    router.push(`/calendar?draft=${encodeURIComponent(JSON.stringify(draftData))}`);
+                                                                }}
+                                                                style={{
+                                                                    flex: 1,
+                                                                    padding: '6px 12px',
+                                                                    fontSize: '12px',
+                                                                    fontWeight: '600',
+                                                                    color: '#2563eb',
+                                                                    background: '#eff6ff',
+                                                                    border: '1px solid #2563eb',
+                                                                    borderRadius: '6px',
+                                                                    cursor: 'pointer'
+                                                                }}
+                                                            >
+                                                                <i className="fa-solid fa-calendar-plus" style={{ marginRight: '4px' }}></i>
+                                                                Add to Calendar
+                                                            </button>
+                                                        )}
+                                                        {status.id === 'scheduled' && (
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    router.push('/calendar');
+                                                                }}
+                                                                style={{
+                                                                    flex: 1,
+                                                                    padding: '6px 12px',
+                                                                    fontSize: '12px',
+                                                                    fontWeight: '600',
+                                                                    color: '#6b7280',
+                                                                    background: 'white',
+                                                                    border: '1px solid #d1d5db',
+                                                                    borderRadius: '6px',
+                                                                    cursor: 'pointer'
+                                                                }}
+                                                            >
+                                                                <i className="fa-solid fa-eye" style={{ marginRight: '4px' }}></i>
+                                                                View in Calendar
+                                                            </button>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Timestamp */}
+                                                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '8px' }}>
+                                                        {new Date(idea.createdAt).toLocaleDateString()}
+                                                    </div>
+                                                </motion.div>
+                                            ))}
+                                        </AnimatePresence>
                                     )}
                                 </div>
                             </div>
@@ -422,193 +440,195 @@ export default function DraftsPage() {
                 </div>
 
                 {/* Edit Modal */}
-                {editingIdea && (
-                    <div style={{
-                        position: 'fixed',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        background: 'rgba(0, 0, 0, 0.5)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 1000,
-                        padding: '20px'
-                    }}>
+                {
+                    editingIdea && (
                         <div style={{
-                            background: 'white',
-                            borderRadius: '12px',
-                            maxWidth: '700px',
-                            width: '100%',
-                            maxHeight: '90vh',
-                            overflow: 'auto'
+                            position: 'fixed',
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            background: 'rgba(0, 0, 0, 0.5)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            zIndex: 1000,
+                            padding: '20px'
                         }}>
-                            {/* Header */}
                             <div style={{
-                                padding: '24px',
-                                borderBottom: '1px solid #e5e7eb',
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center'
+                                background: 'white',
+                                borderRadius: '12px',
+                                maxWidth: '700px',
+                                width: '100%',
+                                maxHeight: '90vh',
+                                overflow: 'auto'
                             }}>
-                                <div>
-                                    <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#111827', marginBottom: '4px' }}>
-                                        Edit Draft
-                                    </h3>
-                                    <div style={{ fontSize: '13px', color: '#6b7280' }}>
-                                        Use AI tools below to improve your content
-                                    </div>
-                                </div>
-                                <button
-                                    onClick={handleCancelEdit}
-                                    style={{
-                                        width: '32px',
-                                        height: '32px',
-                                        borderRadius: '8px',
-                                        border: 'none',
-                                        background: 'transparent',
-                                        color: '#9ca3af',
-                                        cursor: 'pointer',
-                                        fontSize: '18px'
-                                    }}
-                                >
-                                    <i className="fa-solid fa-xmark"></i>
-                                </button>
-                            </div>
-
-                            {/* Content Editor */}
-                            <div style={{ padding: '24px' }}>
-                                <textarea
-                                    value={editContent}
-                                    onChange={(e) => setEditContent(e.target.value)}
-                                    rows={10}
-                                    style={{
-                                        width: '100%',
-                                        padding: '16px',
-                                        fontSize: '14px',
-                                        border: '1px solid #d1d5db',
-                                        borderRadius: '8px',
-                                        outline: 'none',
-                                        resize: 'vertical',
-                                        fontFamily: 'inherit',
-                                        lineHeight: '1.6'
-                                    }}
-                                    placeholder="Write your content here..."
-                                />
-
-                                {/* AI Toolbar */}
-                                <AIToolbar
-                                    content={editContent}
-                                    onContentChange={setEditContent}
-                                    platform={editingIdea.platform}
-                                />
-
-                                {/* Prediction Section */}
-                                <div style={{ marginTop: '20px', padding: '16px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: prediction ? '16px' : '0' }}>
-                                        <div>
-                                            <h4 style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b', margin: 0 }}>
-                                                <i className="fa-solid fa-crystal-ball" style={{ color: '#8b5cf6', marginRight: '8px' }}></i>
-                                                AI Performance Prediction
-                                            </h4>
-                                            {!prediction && <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0 0 0' }}>Analyze script & title potential</p>}
-                                        </div>
-                                        <button
-                                            onClick={handlePredict}
-                                            disabled={predicting}
-                                            style={{
-                                                padding: '8px 16px',
-                                                fontSize: '12px',
-                                                fontWeight: '600',
-                                                color: 'white',
-                                                background: prediction ? '#64748b' : '#8b5cf6',
-                                                border: 'none',
-                                                borderRadius: '6px',
-                                                cursor: predicting ? 'wait' : 'pointer',
-                                                opacity: predicting ? 0.7 : 1
-                                            }}
-                                        >
-                                            {predicting ? 'Analyzing...' : (prediction ? 'Refresh Prediction' : 'Predict Success')}
-                                        </button>
-                                    </div>
-
-                                    {prediction && (
-                                        <div style={{ animation: 'fadeIn 0.3s ease-in-out' }}>
-                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-                                                <div style={{ background: 'white', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0', textAlign: 'center' }}>
-                                                    <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 'bold' }}>Predicted Views</div>
-                                                    <div style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginTop: '4px' }}>
-                                                        {formatNumber(prediction.predicted)}
-                                                    </div>
-                                                </div>
-                                                <div style={{ background: 'white', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0', textAlign: 'center' }}>
-                                                    <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 'bold' }}>Confidence</div>
-                                                    <div style={{ fontSize: '14px', fontWeight: '600', color: prediction.confidence === 'HIGH' ? '#10b981' : '#f59e0b', marginTop: '8px' }}>
-                                                        {prediction.confidence}
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            {prediction.llmInsights && (
-                                                <div style={{ background: 'white', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                                                    <div style={{ fontSize: '12px', fontWeight: '600', color: '#334155', marginBottom: '8px' }}>🚀 AI Improvements:</div>
-                                                    <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '12px', color: '#475569' }}>
-                                                        {prediction.llmInsights.improvements?.slice(0, 2).map((imp, i) => (
-                                                            <li key={i} style={{ marginBottom: '4px' }}>{imp}</li>
-                                                        ))}
-                                                    </ul>
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                                {/* Save/Cancel Buttons */}
+                                {/* Header */}
                                 <div style={{
+                                    padding: '24px',
+                                    borderBottom: '1px solid #e5e7eb',
                                     display: 'flex',
-                                    gap: '12px',
-                                    marginTop: '24px',
-                                    paddingTop: '20px',
-                                    borderTop: '1px solid #e5e7eb'
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center'
                                 }}>
+                                    <div>
+                                        <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#111827', marginBottom: '4px' }}>
+                                            Edit Draft
+                                        </h3>
+                                        <div style={{ fontSize: '13px', color: '#6b7280' }}>
+                                            Use AI tools below to improve your content
+                                        </div>
+                                    </div>
                                     <button
                                         onClick={handleCancelEdit}
                                         style={{
-                                            flex: 1,
-                                            padding: '12px',
+                                            width: '32px',
+                                            height: '32px',
+                                            borderRadius: '8px',
+                                            border: 'none',
+                                            background: 'transparent',
+                                            color: '#9ca3af',
+                                            cursor: 'pointer',
+                                            fontSize: '18px'
+                                        }}
+                                    >
+                                        <i className="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+
+                                {/* Content Editor */}
+                                <div style={{ padding: '24px' }}>
+                                    <textarea
+                                        value={editContent}
+                                        onChange={(e) => setEditContent(e.target.value)}
+                                        rows={10}
+                                        style={{
+                                            width: '100%',
+                                            padding: '16px',
                                             fontSize: '14px',
-                                            fontWeight: '600',
-                                            color: '#6b7280',
-                                            background: 'white',
                                             border: '1px solid #d1d5db',
                                             borderRadius: '8px',
-                                            cursor: 'pointer'
+                                            outline: 'none',
+                                            resize: 'vertical',
+                                            fontFamily: 'inherit',
+                                            lineHeight: '1.6'
                                         }}
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        onClick={handleSaveEdit}
-                                        style={{
-                                            flex: 1,
-                                            padding: '12px',
-                                            fontSize: '14px',
-                                            fontWeight: '600',
-                                            color: 'white',
-                                            background: '#2563eb',
-                                            border: 'none',
-                                            borderRadius: '8px',
-                                            cursor: 'pointer'
-                                        }}
-                                    >
-                                        <i className="fa-solid fa-check" style={{ marginRight: '8px' }}></i>
-                                        Save Changes
-                                    </button>
+                                        placeholder="Write your content here..."
+                                    />
+
+                                    {/* AI Toolbar */}
+                                    <AIToolbar
+                                        content={editContent}
+                                        onContentChange={setEditContent}
+                                        platform={editingIdea.platform}
+                                    />
+
+                                    {/* Prediction Section */}
+                                    <div style={{ marginTop: '20px', padding: '16px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: prediction ? '16px' : '0' }}>
+                                            <div>
+                                                <h4 style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b', margin: 0 }}>
+                                                    <i className="fa-solid fa-crystal-ball" style={{ color: '#8b5cf6', marginRight: '8px' }}></i>
+                                                    AI Performance Prediction
+                                                </h4>
+                                                {!prediction && <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0 0 0' }}>Analyze script & title potential</p>}
+                                            </div>
+                                            <button
+                                                onClick={handlePredict}
+                                                disabled={predicting}
+                                                style={{
+                                                    padding: '8px 16px',
+                                                    fontSize: '12px',
+                                                    fontWeight: '600',
+                                                    color: 'white',
+                                                    background: prediction ? '#64748b' : '#8b5cf6',
+                                                    border: 'none',
+                                                    borderRadius: '6px',
+                                                    cursor: predicting ? 'wait' : 'pointer',
+                                                    opacity: predicting ? 0.7 : 1
+                                                }}
+                                            >
+                                                {predicting ? 'Analyzing...' : (prediction ? 'Refresh Prediction' : 'Predict Success')}
+                                            </button>
+                                        </div>
+
+                                        {prediction && (
+                                            <div style={{ animation: 'fadeIn 0.3s ease-in-out' }}>
+                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                                                    <div style={{ background: 'white', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0', textAlign: 'center' }}>
+                                                        <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 'bold' }}>Predicted Views</div>
+                                                        <div style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginTop: '4px' }}>
+                                                            {formatNumber(prediction.predicted)}
+                                                        </div>
+                                                    </div>
+                                                    <div style={{ background: 'white', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0', textAlign: 'center' }}>
+                                                        <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 'bold' }}>Confidence</div>
+                                                        <div style={{ fontSize: '14px', fontWeight: '600', color: prediction.confidence === 'HIGH' ? '#10b981' : '#f59e0b', marginTop: '8px' }}>
+                                                            {prediction.confidence}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {prediction.llmInsights && (
+                                                    <div style={{ background: 'white', padding: '12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                                                        <div style={{ fontSize: '12px', fontWeight: '600', color: '#334155', marginBottom: '8px' }}>🚀 AI Improvements:</div>
+                                                        <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '12px', color: '#475569' }}>
+                                                            {prediction.llmInsights.improvements?.slice(0, 2).map((imp, i) => (
+                                                                <li key={i} style={{ marginBottom: '4px' }}>{imp}</li>
+                                                            ))}
+                                                        </ul>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                    {/* Save/Cancel Buttons */}
+                                    <div style={{
+                                        display: 'flex',
+                                        gap: '12px',
+                                        marginTop: '24px',
+                                        paddingTop: '20px',
+                                        borderTop: '1px solid #e5e7eb'
+                                    }}>
+                                        <button
+                                            onClick={handleCancelEdit}
+                                            style={{
+                                                flex: 1,
+                                                padding: '12px',
+                                                fontSize: '14px',
+                                                fontWeight: '600',
+                                                color: '#6b7280',
+                                                background: 'white',
+                                                border: '1px solid #d1d5db',
+                                                borderRadius: '8px',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            onClick={handleSaveEdit}
+                                            style={{
+                                                flex: 1,
+                                                padding: '12px',
+                                                fontSize: '14px',
+                                                fontWeight: '600',
+                                                color: 'white',
+                                                background: '#2563eb',
+                                                border: 'none',
+                                                borderRadius: '8px',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            <i className="fa-solid fa-check" style={{ marginRight: '8px' }}></i>
+                                            Save Changes
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                )}
+                    )
+                }
             </div>
         </Layout>
     );

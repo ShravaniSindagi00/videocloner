@@ -127,8 +127,8 @@ export default function Channels({ creators, onAddChannel, onRemoveChannel }) {
         </div>
 
         <aside className="channels-sidebar">
-          <div className="watchlist-title">
-            Your watchlists <i className="fa-solid fa-plus" style={{ cursor: 'pointer' }}></i>
+          <div className="watchlist-title" onClick={onAddChannel} style={{ cursor: 'pointer' }}>
+            Your watchlists <i className="fa-solid fa-plus"></i>
           </div>
 
           {Object.entries(byPlatform).map(([name, list]) => (
@@ -145,7 +145,7 @@ export default function Channels({ creators, onAddChannel, onRemoveChannel }) {
             )
           ))}
 
-          <div className="watchlist-item" style={{ borderStyle: 'dashed', justifyContent: 'center', opacity: 0.6 }}>
+          <div className="watchlist-item" style={{ borderStyle: 'dashed', justifyContent: 'center', opacity: 0.6, cursor: 'pointer' }} onClick={onAddChannel}>
             <div className="watchlist-name" style={{ fontSize: '0.8rem' }}>+ Create Smart List</div>
           </div>
         </aside>

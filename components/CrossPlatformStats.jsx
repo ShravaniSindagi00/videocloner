@@ -10,7 +10,7 @@ import { Variants } from '@/lib/variants';
 import { Explainability } from '@/lib/explainability';
 import { extractVideoInfo } from '@/lib/utils';
 import VideoCard from './VideoCard';
-import ThumbnailAnalyzer from '@/components/video/ThumbnailAnalyzer';
+
 
 export default function CrossPlatformStats({ video }) {
     const [linkedVideos, setLinkedVideos] = useState([]);
@@ -360,10 +360,7 @@ export default function CrossPlatformStats({ video }) {
                 </div>
             )}
 
-            {/* Thumbnail Analysis Integration */}
-            <div className="mt-8">
-                <ThumbnailAnalyzer video={video} variants={linkedVideos} />
-            </div>
+
 
         </div>
     );

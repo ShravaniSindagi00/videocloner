@@ -99,9 +99,115 @@ export default function SmartFeedView() {
 
     if (!isAuthenticated) {
         return (
-            <div style={{ textAlign: 'center', padding: '60px' }}>
-                <h2>Smart Feed Locked</h2>
-                <div style={{ margin: '20px 0' }}><GoogleAuthButton /></div>
+            <div style={{
+                maxWidth: '550px',
+                margin: '80px auto',
+                textAlign: 'center',
+                padding: '48px 40px',
+                background: 'white',
+                borderRadius: '20px',
+                border: '1px solid #e5e7eb',
+                boxShadow: '0 4px 24px rgba(0, 0, 0, 0.06)'
+            }}>
+                {/* Icon */}
+                <div style={{
+                    width: '88px',
+                    height: '88px',
+                    background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    margin: '0 auto 28px',
+                    color: '#2563eb',
+                    fontSize: '36px'
+                }}>
+                    <i className="fa-solid fa-wand-magic-sparkles"></i>
+                </div>
+
+                {/* Headline */}
+                <h2 style={{
+                    fontSize: '26px',
+                    fontWeight: '700',
+                    color: '#111827',
+                    marginBottom: '12px',
+                    lineHeight: '1.3'
+                }}>
+                    Unlock Your Smart Feed
+                </h2>
+
+                {/* Description */}
+                <p style={{
+                    color: '#6b7280',
+                    fontSize: '15px',
+                    marginBottom: '28px',
+                    lineHeight: '1.7',
+                    maxWidth: '420px',
+                    margin: '0 auto 28px'
+                }}>
+                    Connect your YouTube channel to get personalized optimization tips,
+                    tag suggestions, and AI-powered insights based on your real video data.
+                </p>
+
+                {/* Benefits List */}
+                <div style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                    marginBottom: '32px',
+                    textAlign: 'left',
+                    padding: '0 20px'
+                }}>
+                    {[
+                        { icon: 'fa-chart-line', text: 'Real-time performance analytics' },
+                        { icon: 'fa-tags', text: 'AI tag optimization suggestions' },
+                        { icon: 'fa-lightbulb', text: 'Personalized title improvement tips' },
+                        { icon: 'fa-trophy', text: 'Competitor niche outlier insights' }
+                    ].map((benefit, i) => (
+                        <div key={i} style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '12px',
+                            color: '#374151',
+                            fontSize: '14px'
+                        }}>
+                            <div style={{
+                                width: '28px',
+                                height: '28px',
+                                background: '#f0fdf4',
+                                borderRadius: '6px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: '#22c55e',
+                                fontSize: '12px',
+                                flexShrink: 0
+                            }}>
+                                <i className={`fa-solid ${benefit.icon}`}></i>
+                            </div>
+                            <span>{benefit.text}</span>
+                        </div>
+                    ))}
+                </div>
+
+                {/* CTA Button */}
+                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                    <GoogleAuthButton />
+                </div>
+
+                {/* Privacy Note */}
+                <p style={{
+                    fontSize: '12px',
+                    color: '#9ca3af',
+                    marginTop: '20px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px'
+                }}>
+                    <i className="fa-solid fa-lock"></i>
+                    Read-only access. We never post on your behalf.
+                </p>
             </div>
         );
     }

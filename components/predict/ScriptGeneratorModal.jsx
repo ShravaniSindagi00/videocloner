@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 export default function ScriptGeneratorModal({ onGenerate, onClose }) {
     const [topic, setTopic] = useState('');
@@ -7,6 +7,19 @@ export default function ScriptGeneratorModal({ onGenerate, onClose }) {
     const [length, setLength] = useState('Medium');
     const [tone, setTone] = useState('Conversational');
     const [loading, setLoading] = useState(false);
+
+    // My Styles Integration
+    const [userStyles, setUserStyles] = useState([]);
+    const [selectedStyle, setSelectedStyle] = useState('');
+
+    useEffect(() => {
+        fetch('/api/mystyle')
+            .then(res => res.json())
+            .then(data => {
+                if (Array.isArray(data)) setUserStyles(data);
+            })
+            .catch(e => console.error(e));
+    }, []);
 
     const handleGenerate = async () => {
         if (!topic) {
@@ -19,7 +32,13 @@ export default function ScriptGeneratorModal({ onGenerate, onClose }) {
             const res = await fetch('/api/ai/script', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topic, type, length, tone })
+                body: JSON.stringify({
+                    topic,
+                    type,
+                    length,
+                    tone,
+                    userStyle: selectedStyle
+                })
             });
 
             if (!res.ok) throw new Error('Generation failed');
@@ -171,6 +190,37 @@ export default function ScriptGeneratorModal({ onGenerate, onClose }) {
                             </select>
                         </div>
                     </div>
+
+                    {/* My Styles Dropdown */}
+                    {userStyles.length > 0 && (
+                        <div>
+                            <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                                <i className="fa-solid fa-fingerprint" style={{ color: '#7c3aed', marginRight: '6px' }}></i>
+                                My Style (Optional)
+                            </label>
+                            <select
+                                value={selectedStyle}
+                                onChange={(e) => setSelectedStyle(e.target.value)}
+                                style={{
+                                    width: '100%',
+                                    padding: '10px',
+                                    fontSize: '14px',
+                                    border: '1px solid #e9d5ff', // Light purple border
+                                    borderRadius: '8px',
+                                    outline: 'none',
+                                    background: '#faf5ff', // Light purple bg
+                                    color: '#111827'
+                                }}
+                            >
+                                <option value="">-- No Specific Style --</option>
+                                {userStyles.map(style => (
+                                    <option key={style.id} value={style.prompt}>
+                                        {style.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
 
                     {/* Action Buttons */}
                     <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>

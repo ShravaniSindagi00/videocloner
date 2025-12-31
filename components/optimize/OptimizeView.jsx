@@ -124,20 +124,6 @@ export default function OptimizeView() {
                         <i className="fa-solid fa-bolt"></i> Shorts
                     </button>
                 </div>
-
-                <div style={{
-                    background: '#2563eb',
-                    color: 'white',
-                    padding: '8px 16px',
-                    borderRadius: '20px',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                }}>
-                    <i className="fa-solid fa-cloud-arrow-up"></i> vidIQ Viral Review
-                </div>
             </div>
 
             {/* Grid */}
