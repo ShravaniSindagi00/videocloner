@@ -9,6 +9,8 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
   const [showConfig, setShowConfig] = useState(false);
   const [activeTab, setActiveTab] = useState('overview'); // overview, topics, patterns
 
+  const [hovered, setHovered] = useState(null);
+
   const handleSaveConfig = (e) => {
     e.preventDefault();
     const formData = new FormData(e.target);
@@ -51,28 +53,59 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
   return (
     <div>
       {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+      <div style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: '24px',
+        gap: '16px'
+      }}>
         <div>
-          <h2 className="text-2xl font-bold m-0">Viral Content Analysis</h2>
-          <p className="text-gray-500 text-sm mt-1">Understand what makes your content go viral</p>
+          <h2 style={{ fontSize: '24px', fontWeight: 'bold', margin: 0, color: '#111827' }}>Viral Content Analysis</h2>
+          <p style={{ color: '#6b7280', fontSize: '14px', marginTop: '4px' }}>Understand what makes your content go viral</p>
         </div>
 
-        <div className="flex gap-2 items-center">
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           {/* Config Button */}
           <button
             onClick={() => setShowConfig(!showConfig)}
-            className={`px-3 py-2 rounded border text-sm flex items-center gap-2 transition-colors ${showConfig ? 'bg-amber-100 border-amber-300 text-amber-800' : 'bg-white border-gray-300 hover:bg-gray-50 text-gray-700'}`}
+            onMouseEnter={() => setHovered('config')}
+            onMouseLeave={() => setHovered(null)}
+            style={{
+              padding: '8px 12px',
+              borderRadius: '6px',
+              border: showConfig ? '1px solid #fcd34d' : '1px solid #d1d5db',
+              fontSize: '14px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              transition: 'all 0.2s',
+              backgroundColor: showConfig ? '#fef3c7' : (hovered === 'config' ? '#f9fafb' : 'white'),
+              color: showConfig ? '#92400e' : '#374151',
+              cursor: 'pointer'
+            }}
           >
-            <i className="fa-solid fa-sliders"></i> <span className="hidden sm:inline">Configure</span>
+            <i className="fa-solid fa-sliders"></i> <span style={{ display: 'inline' }}>Configure</span>
           </button>
 
           {/* Channel Filter */}
           {creators.length > 1 && (
-            <div className="relative">
+            <div style={{ position: 'relative' }}>
               <select
                 value={selectedChannel || ''}
                 onChange={(e) => onChannelChange(e.target.value || null)}
-                className="p-2 pl-3 pr-8 border border-gray-300 rounded bg-white text-sm focus:outline-none focus:border-blue-500"
+                style={{
+                  padding: '8px 12px 8px 12px',
+                  paddingRight: '32px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '6px',
+                  backgroundColor: 'white',
+                  fontSize: '14px',
+                  color: '#374151',
+                  outline: 'none',
+                  cursor: 'pointer'
+                }}
               >
                 <option value="">All Channels</option>
                 {creators.map(c => (
@@ -86,45 +119,117 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
 
       {/* Configuration Panel */}
       {showConfig && settings && (
-        <div className="mb-6 bg-white border border-amber-200 rounded-lg p-5 shadow-sm animate-fade-in relative z-20">
-          <div className="flex justify-between items-start mb-4">
-            <h3 className="font-bold text-gray-800"><i className="fa-solid fa-gear mr-2 text-amber-500"></i>Detection Settings</h3>
-            <button onClick={() => setShowConfig(false)} className="text-gray-400 hover:text-gray-600"><i className="fa-solid fa-xmark"></i></button>
+        <div style={{
+          marginBottom: '24px',
+          backgroundColor: 'white',
+          border: '1px solid #fde68a',
+          borderRadius: '8px',
+          padding: '20px',
+          boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
+          position: 'relative',
+          zIndex: 20
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+            <h3 style={{ fontWeight: 'bold', color: '#1f2937', display: 'flex', alignItems: 'center', margin: 0 }}>
+              <i className="fa-solid fa-gear" style={{ marginRight: '8px', color: '#f59e0b' }}></i>Detection Settings
+            </h3>
+            <button
+              onClick={() => setShowConfig(false)}
+              style={{ color: '#9ca3af', background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px' }}
+              onMouseEnter={(e) => e.currentTarget.style.color = '#4b5563'}
+              onMouseLeave={(e) => e.currentTarget.style.color = '#9ca3af'}
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
           </div>
 
-          <form onSubmit={handleSaveConfig} className="flex flex-wrap gap-6 items-end">
+          <form onSubmit={handleSaveConfig} style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-end' }}>
             <div>
-              <label className="block text-xs font-bold text-gray-500 uppercase mb-2">Viral Multiplier</label>
-              <div className="flex items-center gap-2">
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 'bold', color: '#6b7280', textTransform: 'uppercase', marginBottom: '8px' }}>Viral Multiplier</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <input
                   name="threshold"
                   type="number"
                   step="0.1"
                   min="1.1"
                   defaultValue={settings.viralThreshold}
-                  className="p-2 border rounded w-24 text-sm font-bold text-gray-800 focus:ring-2 focus:ring-amber-500 outline-none"
+                  style={{
+                    padding: '8px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '4px',
+                    width: '96px',
+                    fontSize: '14px',
+                    fontWeight: 'bold',
+                    color: '#1f2937',
+                    outline: 'none'
+                  }}
+                  onFocus={(e) => e.target.style.boxShadow = '0 0 0 2px #fcd34d'}
+                  onBlur={(e) => e.target.style.boxShadow = 'none'}
                 />
-                <span className="text-sm text-gray-500">x median</span>
+                <span style={{ fontSize: '14px', color: '#6b7280' }}>x median</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-500 uppercase mb-2">Minimum Views</label>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 'bold', color: '#6b7280', textTransform: 'uppercase', marginBottom: '8px' }}>Minimum Views</label>
               <input
                 name="minViews"
                 type="number"
                 step="1000"
                 min="0"
                 defaultValue={settings.viralMinViews}
-                className="p-2 border rounded w-32 text-sm font-bold text-gray-800 focus:ring-2 focus:ring-amber-500 outline-none"
+                style={{
+                  padding: '8px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '4px',
+                  width: '128px',
+                  fontSize: '14px',
+                  fontWeight: 'bold',
+                  color: '#1f2937',
+                  outline: 'none'
+                }}
+                onFocus={(e) => e.target.style.boxShadow = '0 0 0 2px #fcd34d'}
+                onBlur={(e) => e.target.style.boxShadow = 'none'}
               />
             </div>
 
-            <div className="flex gap-3 ml-auto">
-              <button type="button" onClick={() => setShowConfig(false)} className="px-4 py-2 text-gray-600 text-sm hover:bg-gray-100 rounded">
+            <div style={{ display: 'flex', gap: '12px', marginLeft: 'auto' }}>
+              <button
+                type="button"
+                onClick={() => setShowConfig(false)}
+                onMouseEnter={() => setHovered('cancel')}
+                onMouseLeave={() => setHovered(null)}
+                style={{
+                  padding: '8px 16px',
+                  color: '#4b5563',
+                  fontSize: '14px',
+                  borderRadius: '4px',
+                  border: 'none',
+                  background: hovered === 'cancel' ? '#f3f4f6' : 'transparent',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s'
+                }}
+              >
                 Cancel
               </button>
-              <button type="submit" className="px-5 py-2 bg-black text-white rounded text-sm hover:bg-gray-800 flex items-center gap-2">
+              <button
+                type="submit"
+                onMouseEnter={() => setHovered('apply')}
+                onMouseLeave={() => setHovered(null)}
+                style={{
+                  padding: '8px 20px',
+                  backgroundColor: hovered === 'apply' ? '#1f2937' : '#000000',
+                  color: 'white',
+                  borderRadius: '4px',
+                  fontSize: '14px',
+                  border: 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s'
+                }}
+              >
                 <i className="fa-solid fa-check"></i> Apply
               </button>
             </div>
@@ -133,7 +238,15 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
       )}
 
       {/* Tab Navigation */}
-      <div className="flex gap-1 mb-6 bg-gray-100 p-1 rounded-lg w-fit">
+      <div style={{
+        display: 'flex',
+        gap: '4px',
+        marginBottom: '24px',
+        backgroundColor: '#f3f4f6',
+        padding: '4px',
+        borderRadius: '8px',
+        width: 'fit-content'
+      }}>
         {[
           { id: 'overview', label: 'Overview', icon: 'fa-chart-pie' },
           { id: 'topics', label: 'Topic Analysis', icon: 'fa-tags' },
@@ -142,10 +255,23 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition-all flex items-center gap-2
-              ${activeTab === tab.id
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'}`}
+            onMouseEnter={() => setHovered(`tab-${tab.id}`)}
+            onMouseLeave={() => setHovered(null)}
+            style={{
+              padding: '8px 16px',
+              borderRadius: '6px',
+              fontSize: '14px',
+              fontWeight: 500,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              border: 'none',
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              backgroundColor: activeTab === tab.id ? 'white' : 'transparent',
+              color: activeTab === tab.id ? '#111827' : (hovered === `tab-${tab.id}` ? '#111827' : '#4b5563'),
+              boxShadow: activeTab === tab.id ? '0 1px 2px 0 rgba(0, 0, 0, 0.05)' : 'none'
+            }}
           >
             <i className={`fa-solid ${tab.icon}`}></i>
             {tab.label}
@@ -157,47 +283,124 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
       {activeTab === 'overview' && (
         <>
           {/* Summary Stats */}
-          <div className="outliers-summary-grid">
-            <div className="outlier-stat-card">
-              <div className="stat-icon" style={{ background: 'linear-gradient(135deg, #10b981, #059669)' }}>
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+            gap: '20px',
+            marginBottom: '32px'
+          }}>
+            <div style={{
+              background: 'white',
+              border: '1px solid #e5e7eb',
+              borderRadius: '12px',
+              padding: '20px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px'
+            }}>
+              <div style={{
+                width: '56px',
+                height: '56px',
+                borderRadius: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'white',
+                fontSize: '24px',
+                background: 'linear-gradient(135deg, #10b981, #059669)'
+              }}>
                 <i className="fa-solid fa-fire"></i>
               </div>
-              <div className="stat-content">
-                <div className="stat-label">Viral Content</div>
-                <div className="stat-value">{insights.summary.totalViral}</div>
-                <div className="stat-meta">{insights.summary.successRate}% success rate</div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Viral Content</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{insights.summary.totalViral}</div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>{insights.summary.successRate}% success rate</div>
               </div>
             </div>
-            <div className="outlier-stat-card">
-              <div className="stat-icon" style={{ background: 'linear-gradient(135deg, #f59e0b, #d97706)' }}>
+            <div style={{
+              background: 'white',
+              border: '1px solid #e5e7eb',
+              borderRadius: '12px',
+              padding: '20px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px'
+            }}>
+              <div style={{
+                width: '56px',
+                height: '56px',
+                borderRadius: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'white',
+                fontSize: '24px',
+                background: 'linear-gradient(135deg, #f59e0b, #d97706)'
+              }}>
                 <i className="fa-solid fa-bolt"></i>
               </div>
-              <div className="stat-content">
-                <div className="stat-label">Avg Multiplier</div>
-                <div className="stat-value">{insights.summary.avgMultiplier}x</div>
-                <div className="stat-meta">vs median performance</div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Avg Multiplier</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{insights.summary.avgMultiplier}x</div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>vs median performance</div>
               </div>
             </div>
-            <div className="outlier-stat-card">
-              <div className="stat-icon" style={{ background: 'linear-gradient(135deg, #3b82f6, #2563eb)' }}>
+            <div style={{
+              background: 'white',
+              border: '1px solid #e5e7eb',
+              borderRadius: '12px',
+              padding: '20px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px'
+            }}>
+              <div style={{
+                width: '56px',
+                height: '56px',
+                borderRadius: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'white',
+                fontSize: '24px',
+                background: 'linear-gradient(135deg, #3b82f6, #2563eb)'
+              }}>
                 <i className="fa-solid fa-rocket"></i>
               </div>
-              <div className="stat-content">
-                <div className="stat-label">Top Grower</div>
-                <div className="stat-value">{formatNumber(insights.summary.topGrower?.velocity || 0)}/day</div>
-                <div className="stat-meta" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Top Grower</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{formatNumber(insights.summary.topGrower?.velocity || 0)}/day</div>
+                <div style={{ fontSize: '12px', color: '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {insights.summary.topGrower?.title?.substring(0, 30) || 'N/A'}...
                 </div>
               </div>
             </div>
-            <div className="outlier-stat-card">
-              <div className="stat-icon" style={{ background: 'linear-gradient(135deg, #8b5cf6, #7c3aed)' }}>
+            <div style={{
+              background: 'white',
+              border: '1px solid #e5e7eb',
+              borderRadius: '12px',
+              padding: '20px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px'
+            }}>
+              <div style={{
+                width: '56px',
+                height: '56px',
+                borderRadius: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'white',
+                fontSize: '24px',
+                background: 'linear-gradient(135deg, #8b5cf6, #7c3aed)'
+              }}>
                 <i className="fa-solid fa-trophy"></i>
               </div>
-              <div className="stat-content">
-                <div className="stat-label">Million Club</div>
-                <div className="stat-value">{insights.millionClub.videos.length}</div>
-                <div className="stat-meta">{insights.millionClub.avgDays ? insights.millionClub.avgDays + ' days avg' : 'N/A'}</div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Million Club</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{insights.millionClub.videos.length}</div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>{insights.millionClub.avgDays ? insights.millionClub.avgDays + ' days avg' : 'N/A'}</div>
               </div>
             </div>
           </div>
@@ -208,7 +411,11 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
               <i className="fa-solid fa-fire" style={{ color: '#f59e0b', marginRight: '8px' }}></i>
               All Viral Content ({viral.length})
             </h3>
-            <div className="grid-videos">
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+              gap: '24px'
+            }}>
               {viral.map((v, index) => (
                 <VideoCard key={`${v.id}-${v.platform || 'unknown'}-${index}`} video={v} onClick={onVideoClick} />
               ))}
@@ -442,10 +649,10 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
           {/* Recommendations */}
           <div style={{
             gridColumn: '1 / -1',
-            background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+            background: 'white',
             borderRadius: '12px',
             padding: '24px',
-            color: 'white'
+            color: 'black'
           }}>
             <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <i className="fa-solid fa-wand-magic-sparkles" style={{ color: '#fbbf24' }}></i>
@@ -467,7 +674,7 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
                     height: '24px',
                     borderRadius: '50%',
                     background: '#fbbf24',
-                    color: '#0f172a',
+                    color: 'black',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -477,7 +684,7 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
                   }}>
                     {i + 1}
                   </div>
-                  <p style={{ fontSize: '14px', color: '#e2e8f0', margin: 0, lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '14px', color: 'black', margin: 0, lineHeight: 1.5 }}>
                     {rec}
                   </p>
                 </div>
