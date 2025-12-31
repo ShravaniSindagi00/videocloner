@@ -72,20 +72,47 @@ export default function HomeClient() {
 
     /* Initial load */
     useEffect(() => {
-        const savedCreators = Storage.get('sa_creators', []);
-        const savedVideos = Storage.get('sa_videos', []);
-        const savedSettings = Storage.get('sa_settings', {
-            viralThreshold: 3.0,
-            viralMinViews: 2000
-        });
+        const fetchCreators = async () => {
+            try {
+                const res = await fetch('/api/creators');
+                if (res.ok) {
+                    const data = await res.json();
+                    // Transform API data to match internal structure if needed
+                    // API: { id, name, platform, subscriber_count, avatar_url, ... }
+                    // Internal: { id, name, platform, subscriberCount, avatar, ... }
+                    const formattedCreators = data.map(c => ({
+                        id: c.id,
+                        name: c.name,
+                        platform: c.platform,
+                        subscriberCount: c.subscriber_count,
+                        avatar: c.avatar_url,
+                        description: c.description // Preserve valid fields
+                    }));
 
-        setCreators(savedCreators);
-        setVideos(savedVideos);
-        setSettings(savedSettings);
+                    setCreators(formattedCreators);
 
-        if (savedCreators.length > 0 && savedVideos.length === 0) {
-            refreshAllData(savedCreators, savedSettings);
-        }
+                    // Check for video refresh need
+                    const savedVideos = Storage.get('sa_videos', []);
+                    const savedSettings = Storage.get('sa_settings', {
+                        viralThreshold: 3.0,
+                        viralMinViews: 2000
+                    });
+
+                    setVideos(savedVideos);
+                    setSettings(savedSettings);
+
+                    if (formattedCreators.length > 0 && savedVideos.length === 0) {
+                        refreshAllData(formattedCreators, savedSettings);
+                    }
+                } else {
+                    console.error('Failed to fetch creators');
+                }
+            } catch (error) {
+                console.error('Error loading creators:', error);
+            }
+        };
+
+        fetchCreators();
     }, []);
 
     const refreshAllData = async (creatorsList = creators, settingsData = settings) => {
@@ -158,9 +185,24 @@ export default function HomeClient() {
                 return;
             }
 
+            // Save to DB
+            const saveRes = await fetch('/api/creators', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    creator_id: creator.id,
+                    platform: creator.platform,
+                    name: creator.name,
+                    subscriber_count: creator.subscriberCount,
+                    avatar_url: creator.avatar
+                })
+            });
+
+            if (!saveRes.ok) throw new Error('Failed to save creator to database');
+
             const updatedCreators = [...creators, creator];
             setCreators(updatedCreators);
-            Storage.set('sa_creators', updatedCreators);
+            // Storage.set('sa_creators', updatedCreators); // Removed LocalStorage
 
             if (newVideos.length > 0) {
                 const originalVideos = videos.map(v => {
@@ -188,17 +230,24 @@ export default function HomeClient() {
         }
     };
 
-    const handleRemoveChannel = (channelId) => {
+    const handleRemoveChannel = async (channelId) => {
         if (!confirm('Are you sure you want to remove this channel?')) return;
 
-        const updatedCreators = creators.filter(c => c.id !== channelId);
-        const updatedVideos = videos.filter(v => v.creatorId !== channelId);
+        try {
+            const res = await fetch(`/api/creators?id=${channelId}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error('Failed to delete creator');
 
-        setCreators(updatedCreators);
-        setVideos(updatedVideos);
+            const updatedCreators = creators.filter(c => c.id !== channelId);
+            const updatedVideos = videos.filter(v => v.creatorId !== channelId);
 
-        Storage.set('sa_creators', updatedCreators);
-        Storage.set('sa_videos', updatedVideos);
+            setCreators(updatedCreators);
+            setVideos(updatedVideos);
+
+            // Storage.set('sa_creators', updatedCreators); // Removed LocalStorage
+            Storage.set('sa_videos', updatedVideos);
+        } catch (e) {
+            alert('Error removing channel: ' + e.message);
+        }
     };
 
     const getFilteredVideos = () => {

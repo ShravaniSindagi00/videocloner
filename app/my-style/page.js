@@ -1,48 +1,137 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
-import { Storage } from '@/lib/storage';
 
 export default function MyStylePage() {
+    const router = useRouter();
+    const [user, setUser] = useState(null);
     const [styles, setStyles] = useState([]);
     const [currentStyle, setCurrentStyle] = useState({ name: '', prompt: '', samples: '' });
     const [isEditing, setIsEditing] = useState(false);
     const [analyzing, setAnalyzing] = useState(false);
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const saved = Storage.get('sa_styles', []);
-        setStyles(saved);
-        if (saved.length === 0) {
-            setIsEditing(true);
-        }
+        const fetchUserAndStyles = async () => {
+            try {
+                // 1. Get current user
+                const authRes = await fetch('/api/auth/me');
+                if (!authRes.ok) {
+                    // Not authenticated? Redirect or handle error
+                    // For now, we assume layout might handle redirect or we just show empty
+                    setLoading(false);
+                    return;
+                }
+                const authData = await authRes.json();
+                const currentUser = authData.user;
+                setUser(currentUser);
+
+                // 2. Fetch styles for this user
+                if (currentUser && currentUser.username) {
+                    const stylesRes = await fetch(`/api/mystyle?username=${encodeURIComponent(currentUser.username)}`);
+                    if (stylesRes.ok) {
+                        const stylesData = await stylesRes.json();
+                        setStyles(stylesData);
+                        if (stylesData.length === 0) {
+                            setIsEditing(true);
+                        }
+                    } else {
+                        console.error('Failed to fetch styles');
+                    }
+                }
+            } catch (error) {
+                console.error('Error initializing page:', error);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchUserAndStyles();
     }, []);
 
-    const handleSave = () => {
+    const handleSave = async () => {
         if (!currentStyle.name || !currentStyle.prompt) return alert("Please fill in a name and style prompt.");
+        if (!user || !user.username) return alert("User not identified. Please sign in.");
 
-        let updatedStyles;
-        if (currentStyle.id) {
-            updatedStyles = styles.map(s => s.id === currentStyle.id ? currentStyle : s);
-        } else {
-            updatedStyles = [...styles, { ...currentStyle, id: Date.now().toString() }];
+        try {
+            const payload = {
+                name: currentStyle.name,
+                prompt: currentStyle.prompt,
+                username: user.username,
+                system_instruction: currentStyle.prompt // Mapping prompt to system_instruction as per API
+            };
+
+            // Note: The current API implementation only has POST (Create) and DELETE.
+            // It doesn't seemingly support PUT (Update) based on provided file content.
+            // So if ID exists, we might need to delete and recreate or if the API supported update.
+            // However, the prompt says "Create GET POST and DELETE endpoints" - usually update is PUT.
+            // The previous local storage logic handled update. 
+            // For now, I will treat it as "Create New" or if ID exists, I might effectively duplicate unless I implement PUT.
+            // But let's stick to what's available. If it's an edit, maybe we delete the old one first?
+            // Actually, let's just use POST. If the user edits an existing style, the provided API doesn't mention an ID in POST body updating it.
+            // I'll stick to POST for creating. If editing, I might need to tell the user that editing creates a new one 
+            // OR I can try to DELETE then POST if it's an "edit" of an existing ID.
+            // Let's look at the API again. POST only inserts. 
+            // To support "Update", I should probably delete the old one if it's an edit.
+
+            if (currentStyle.id) {
+                // It's an edit - Delete old first (naive update)
+                await fetch(`/api/mystyle?id=${currentStyle.id}`, { method: 'DELETE' });
+            }
+
+            const res = await fetch('/api/mystyle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                const savedStyle = await res.json();
+
+                // Refresh list
+                const stylesRes = await fetch(`/api/mystyle?username=${encodeURIComponent(user.username)}`);
+                const stylesData = await stylesRes.json();
+                setStyles(stylesData);
+
+                setIsEditing(false);
+                setCurrentStyle({ name: '', prompt: '', samples: '' });
+            } else {
+                const err = await res.json();
+                alert('Failed to save: ' + (err.error || 'Unknown error'));
+            }
+
+        } catch (e) {
+            console.error('Error saving style:', e);
+            alert('Error saving style.');
         }
-
-        setStyles(updatedStyles);
-        Storage.set('sa_styles', updatedStyles);
-        setIsEditing(false);
-        setCurrentStyle({ name: '', prompt: '', samples: '' });
     };
 
-    const handleDelete = (id) => {
+    const handleDelete = async (id) => {
         if (!confirm('Are you sure?')) return;
-        const updated = styles.filter(s => s.id !== id);
-        setStyles(updated);
-        Storage.set('sa_styles', updated);
+
+        try {
+            const res = await fetch(`/api/mystyle?id=${id}`, { method: 'DELETE' });
+            if (res.ok) {
+                setStyles(prev => prev.filter(s => s.id !== id));
+            } else {
+                alert('Failed to delete style');
+            }
+        } catch (e) {
+            console.error('Error deleting style:', e);
+            alert('Error deleting style');
+        }
     };
 
     const handleEdit = (style) => {
-        setCurrentStyle(style);
+        // We populate the form. Note that "samples" isn't persisted in the DB table based on the description, 
+        // so it will be empty on edit, which is acceptable as it's just for generation.
+        setCurrentStyle({
+            ...style,
+            samples: '', // content not saved in DB 
+            prompt: style.system_instruction || style.prompt // handle mapping back if different
+        });
         setIsEditing(true);
     };
 
@@ -76,6 +165,16 @@ export default function MyStylePage() {
             setAnalyzing(false);
         }
     };
+
+    if (loading) {
+        return (
+            <Layout currentView="my-style">
+                <div style={{ padding: '40px', textAlign: 'center' }}>
+                    <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '24px', color: '#2563eb' }}></i>
+                </div>
+            </Layout>
+        );
+    }
 
     return (
         <Layout currentView="my-style">
@@ -210,7 +309,7 @@ export default function MyStylePage() {
                                         Paste examples of your writing. We'll analyze your tone and generate a style prompt.
                                     </p>
                                     <textarea
-                                        value={currentStyle.samples}
+                                        value={currentStyle.prompt}
                                         onChange={e => setCurrentStyle(prev => ({ ...prev, samples: e.target.value }))}
                                         placeholder="Paste 2-3 sample scripts or posts here..."
                                         style={{
@@ -416,7 +515,7 @@ export default function MyStylePage() {
                                         WebkitLineClamp: 3,
                                         WebkitBoxOrient: 'vertical'
                                     }}>
-                                        {style.prompt}
+                                        {style.system_instruction || style.prompt}
                                     </p>
                                 </div>
                             ))}

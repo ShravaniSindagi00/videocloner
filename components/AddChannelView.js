@@ -1,9 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { YouTube } from '@/lib/youtube';
-import SearchForm from './channels/discover/SearchForm';
-import SearchResults from './channels/discover/SearchResults';
 
 export default function AddChannelView({ onAddChannel, onBack }) {
   const [activeTab, setActiveTab] = useState('direct'); // 'direct' | 'discover'
