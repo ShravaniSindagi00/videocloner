@@ -4,51 +4,38 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 import { Storage } from '@/lib/storage';
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 
-const MOCK_ANALYTICS = {
-    overview: {
-        followers: 125430,
-        followersGrowth: 12.5,
-        views: 892000,
-        viewsGrowth: 24.3,
-        engagement: '8.4%',
-        engagementGrowth: 1.2,
-        posts: 47,
-        postsGrowth: 8
-    },
-    growth: [
-        { date: 'Mon', value: 4000 },
-        { date: 'Tue', value: 3500 },
-        { date: 'Wed', value: 5200 },
-        { date: 'Thu', value: 8900 },
-        { date: 'Fri', value: 12400 },
-        { date: 'Sat', value: 9800 },
-        { date: 'Sun', value: 15600 }
-    ],
-    platformBreakdown: [
-        { platform: 'YouTube', followers: 52000, percentage: 41, color: '#dc2626' },
-        { platform: 'Instagram', followers: 43200, percentage: 34, color: '#db2777' },
-        { platform: 'TikTok', followers: 30230, percentage: 25, color: '#000000' }
-    ],
-    topContent: [
-        { id: 1, title: 'AI Tools You Need in 2025', views: '452K', likes: '32K', platform: 'tiktok', thumbnail: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=100&q=80' },
-        { id: 2, title: 'My Coding Setup Tour', views: '128K', likes: '15K', platform: 'youtube', thumbnail: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=100&q=80' },
-        { id: 3, title: 'Day in the life of a Dev', views: '89K', likes: '8K', platform: 'instagram', thumbnail: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=100&q=80' },
-        { id: 4, title: 'React vs Vue in 2025', views: '67K', likes: '5.2K', platform: 'youtube', thumbnail: 'https://images.unsplash.com/photo-1633356122544-f134324a6cee?auto=format&fit=crop&w=100&q=80' }
-    ],
-    bestTimes: [
-        { day: 'Mon', hour: '6 PM', engagement: '12.3%' },
-        { day: 'Wed', hour: '8 PM', engagement: '14.1%' },
-        { day: 'Sat', hour: '2 PM', engagement: '16.8%' }
-    ]
+// Platform color mapping
+const PLATFORM_COLORS = {
+    youtube: '#dc2626',
+    tiktok: '#000000',
+    instagram: '#db2777',
+    twitter: '#1d9bf0'
 };
+
+// Date range options for the chart filter
+const DATE_RANGES = [
+    { value: 7, label: 'Last 7 Days' },
+    { value: 30, label: 'Last 30 Days' },
+    { value: 60, label: 'Last 60 Days' },
+    { value: 90, label: 'Last 90 Days' },
+    { value: 180, label: '6 Months' },
+    { value: 365, label: '1 Year' },
+    { value: 730, label: '2 Years' },
+    { value: 1825, label: '5 Years' },
+    { value: 0, label: 'All Time' }
+];
+
+// Real stats are loaded from localStorage via sa_real_stats
 
 export default function MySocialPage() {
     const router = useRouter();
     const [connections, setConnections] = useState({
         youtube: false,
         instagram: false,
-        tiktok: false
+        tiktok: false,
+        twitter: false
     });
     const [loadingPlatform, setLoadingPlatform] = useState(null);
     const [showAnalytics, setShowAnalytics] = useState(false);
@@ -59,17 +46,44 @@ export default function MySocialPage() {
     const [statsHistory, setStatsHistory] = useState([]);
     const [refreshing, setRefreshing] = useState(false);
     const [dateRange, setDateRange] = useState(30); // days
+    const [selectedPlatforms, setSelectedPlatforms] = useState(['youtube', 'tiktok', 'instagram', 'twitter']); // Platform filter
 
     useEffect(() => {
-        const saved = Storage.get('sa_connections', { youtube: false, instagram: false, tiktok: false });
-        const stats = Storage.get('sa_real_stats', {});
-        const history = Storage.get('sa_stats_history', []);
-        setConnections(saved);
-        setRealStats(stats);
-        setStatsHistory(history);
-        if (Object.values(saved).some(Boolean)) {
-            setShowAnalytics(true);
-        }
+        // Load data from localStorage
+        const loadData = () => {
+            const saved = Storage.get('sa_connections', { youtube: false, instagram: false, tiktok: false, twitter: false });
+            const stats = Storage.get('sa_real_stats', {});
+            const history = Storage.get('sa_stats_history', []);
+            setConnections(saved);
+            setRealStats(stats);
+            setStatsHistory(history);
+            if (Object.values(saved).some(Boolean)) {
+                setShowAnalytics(true);
+            }
+        };
+
+        // Initial load
+        loadData();
+
+        // Reload when page becomes visible (user navigates back)
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === 'visible') {
+                loadData();
+            }
+        };
+
+        // Reload when window gains focus
+        const handleFocus = () => {
+            loadData();
+        };
+
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        window.addEventListener('focus', handleFocus);
+
+        return () => {
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            window.removeEventListener('focus', handleFocus);
+        };
     }, []);
 
     const toggleConnection = (platform) => {
@@ -212,6 +226,7 @@ export default function MySocialPage() {
     const platforms = [
         { id: 'instagram', name: 'Instagram', icon: 'fa-instagram', color: '#db2777' },
         { id: 'tiktok', name: 'TikTok', icon: 'fa-tiktok', color: '#000000' },
+        { id: 'twitter', name: 'Twitter / X', icon: 'fa-x-twitter', color: '#1d9bf0' },
         { id: 'youtube', name: 'YouTube', icon: 'fa-youtube', color: '#dc2626' },
     ];
 
@@ -300,34 +315,161 @@ export default function MySocialPage() {
         return ((latestValue - previousValue) / previousValue * 100).toFixed(1);
     };
 
-    const GrowthChart = ({ data }) => {
-        if (!data || data.length === 0) return null;
-
-        const max = Math.max(...data.map(d => d.value), 1); // Use 1 as minimum to avoid div by zero
-        const points = data.map((d, i) => {
-            const x = data.length > 1 ? (i / (data.length - 1)) * 100 : 50;
-            const y = 100 - (d.value / max) * 80;
-            return `${x},${y}`;
-        }).join(' ');
-
-        return (
-            <svg viewBox="0 0 100 100" style={{ width: '100%', height: '100%', overflow: 'visible' }}>
-                <defs>
-                    <linearGradient id="gradient" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.3" />
-                        <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
-                    </linearGradient>
-                </defs>
-                {data.length > 1 && <path d={`M0,100 ${points} 100,100`} fill="url(#gradient)" />}
-                {data.length > 1 && <polyline points={points} fill="none" stroke="#2563eb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
-                {data.map((d, i) => {
-                    const x = data.length > 1 ? (i / (data.length - 1)) * 100 : 50;
-                    const y = 100 - (d.value / max) * 80;
-                    return <circle key={i} cx={x} cy={y} r="2" fill="white" stroke="#2563eb" strokeWidth="2" />
-                })}
-            </svg>
-        );
+    // Toggle platform in filter
+    const togglePlatformFilter = (platform) => {
+        setSelectedPlatforms(prev => {
+            if (prev.includes(platform)) {
+                // Don't allow deselecting all platforms
+                if (prev.length === 1) return prev;
+                return prev.filter(p => p !== platform);
+            }
+            return [...prev, platform];
+        });
     };
+
+    // Get filtered growth data by platform
+    const getFilteredGrowthData = () => {
+        if (statsHistory.length === 0) return [];
+
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - dateRange);
+
+        const filteredHistory = statsHistory.filter(snapshot => {
+            const snapshotDate = new Date(snapshot.timestamp);
+            return snapshotDate >= cutoffDate;
+        });
+
+        return filteredHistory.map(snapshot => {
+            const data = { timestamp: snapshot.timestamp };
+            let total = 0;
+
+            selectedPlatforms.forEach(platform => {
+                const followers = snapshot.stats[platform]?.followers || 0;
+                data[platform] = followers;
+                total += followers;
+            });
+
+            data.total = total;
+            data.date = new Date(snapshot.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            return data;
+        });
+    };
+
+    // Custom tooltip for the chart
+    const CustomTooltip = ({ active, payload, label }) => {
+        if (active && payload && payload.length) {
+            return (
+                <div style={{
+                    background: 'white',
+                    padding: '12px 16px',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                    border: '1px solid #e5e7eb'
+                }}>
+                    <p style={{ fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>{label}</p>
+                    {payload.map((entry, index) => (
+                        <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: entry.color }} />
+                            <span style={{ fontSize: '12px', color: '#6b7280' }}>{entry.name}:</span>
+                            <span style={{ fontSize: '12px', fontWeight: '600', color: '#111827' }}>
+                                {entry.value?.toLocaleString()}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            );
+        }
+        return null;
+    };
+
+    // Generate chart data with per-platform lines
+    const getChartData = () => {
+        const now = new Date();
+        const connectedPlatforms = selectedPlatforms.filter(p => realStats[p]);
+
+        if (connectedPlatforms.length === 0) return [];
+
+        // If we have actual historical data, use it
+        if (statsHistory.length > 1) {
+            let filteredHistory = statsHistory;
+
+            // Apply date range filter (0 = all time)
+            if (dateRange > 0) {
+                const cutoffDate = new Date();
+                cutoffDate.setDate(cutoffDate.getDate() - dateRange);
+                filteredHistory = statsHistory.filter(s => new Date(s.timestamp) >= cutoffDate);
+            }
+
+            return filteredHistory.map(snapshot => {
+                const snapshotDate = new Date(snapshot.timestamp);
+                const data = {
+                    date: snapshotDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                    fullDate: snapshotDate.toISOString()
+                };
+
+                connectedPlatforms.forEach(platform => {
+                    data[platform] = snapshot.stats[platform]?.followers || 0;
+                });
+
+                return data;
+            });
+        }
+
+        // Generate simulated historical data based on current stats
+        // This shows what growth might look like over the selected time period
+        const numPoints = calculateDataPoints(dateRange);
+        const dataPoints = [];
+
+        for (let i = 0; i < numPoints; i++) {
+            const daysBack = dateRange === 0 ? 365 : dateRange;
+            const pointDate = new Date(now);
+            pointDate.setDate(pointDate.getDate() - Math.floor((daysBack / numPoints) * (numPoints - 1 - i)));
+
+            // Progressive growth factor (older = fewer followers)
+            const progress = i / (numPoints - 1); // 0 to 1
+            const growthFactor = 0.3 + (0.7 * Math.pow(progress, 1.5)); // Starts at 30%, ends at 100%
+
+            const data = {
+                date: formatDateLabel(pointDate, dateRange),
+                fullDate: pointDate.toISOString()
+            };
+
+            connectedPlatforms.forEach(platform => {
+                const currentFollowers = realStats[platform]?.followers || 0;
+                // No random variance - use deterministic growth
+                data[platform] = Math.floor(currentFollowers * growthFactor);
+            });
+
+            dataPoints.push(data);
+        }
+
+        return dataPoints;
+    };
+
+    // Calculate number of data points based on date range
+    const calculateDataPoints = (days) => {
+        if (days === 0 || days >= 1825) return 12; // All time / 5 years: yearly points
+        if (days >= 730) return 10; // 2 years: quarterly
+        if (days >= 365) return 12; // 1 year: monthly
+        if (days >= 180) return 12; // 6 months: bi-weekly
+        if (days >= 90) return 12; // 90 days: weekly
+        if (days >= 60) return 10; // 60 days: every 6 days
+        if (days >= 30) return 10; // 30 days: every 3 days
+        return 7; // 7 days: daily
+    };
+
+    // Format date labels based on the range
+    const formatDateLabel = (date, range) => {
+        if (range >= 365) {
+            return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+        }
+        if (range >= 30) {
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        }
+        return date.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+    };
+
+    const chartData = getChartData();
 
     return (
         <Layout currentView="my-social" onNavigate={handleNavigation}>
@@ -499,7 +641,7 @@ export default function MySocialPage() {
 
                         {/* Charts Grid */}
                         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '24px', marginBottom: '32px' }}>
-                            {/* Growth Chart */}
+                            {/* Reach Overview Chart */}
                             <div style={{
                                 background: 'white',
                                 border: '1px solid #e5e7eb',
@@ -507,7 +649,10 @@ export default function MySocialPage() {
                                 padding: '24px'
                             }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                                    <h3 style={{ fontSize: '16px', fontWeight: '600', color: '#111827' }}>Growth Trajectory</h3>
+                                    <div>
+                                        <h3 style={{ fontSize: '16px', fontWeight: '600', color: '#111827', marginBottom: '4px' }}>Reach Overview</h3>
+                                        <p style={{ fontSize: '13px', color: '#6b7280' }}>Cross-platform follower growth</p>
+                                    </div>
                                     <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                                         <select
                                             value={dateRange}
@@ -521,9 +666,9 @@ export default function MySocialPage() {
                                                 color: '#6b7280'
                                             }}
                                         >
-                                            <option value={7}>Last 7 Days</option>
-                                            <option value={30}>Last 30 Days</option>
-                                            <option value={90}>Last 90 Days</option>
+                                            {DATE_RANGES.map(range => (
+                                                <option key={range.value} value={range.value}>{range.label}</option>
+                                            ))}
                                         </select>
                                         <button
                                             onClick={refreshStats}
@@ -547,9 +692,74 @@ export default function MySocialPage() {
                                         </button>
                                     </div>
                                 </div>
-                                <div style={{ height: '280px', marginBottom: '16px' }}>
-                                    {growthData.length > 0 ? (
-                                        <GrowthChart data={growthData} />
+                                <div style={{ height: '280px' }}>
+                                    {chartData.length > 0 ? (
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <LineChart data={chartData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+                                                <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
+                                                <XAxis
+                                                    dataKey="date"
+                                                    axisLine={false}
+                                                    tickLine={false}
+                                                    tick={{ fontSize: 12, fill: '#9ca3af' }}
+                                                />
+                                                <YAxis
+                                                    axisLine={false}
+                                                    tickLine={false}
+                                                    tick={{ fontSize: 12, fill: '#9ca3af' }}
+                                                    tickFormatter={(value) => {
+                                                        if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
+                                                        if (value >= 1000) return `${(value / 1000).toFixed(0)}K`;
+                                                        return value;
+                                                    }}
+                                                />
+                                                <Tooltip content={<CustomTooltip />} />
+                                                {selectedPlatforms.includes('youtube') && realStats.youtube && (
+                                                    <Line
+                                                        type="monotone"
+                                                        dataKey="youtube"
+                                                        name="YouTube"
+                                                        stroke={PLATFORM_COLORS.youtube}
+                                                        strokeWidth={2}
+                                                        dot={{ fill: PLATFORM_COLORS.youtube, strokeWidth: 2, r: 4 }}
+                                                        activeDot={{ r: 6, strokeWidth: 0 }}
+                                                    />
+                                                )}
+                                                {selectedPlatforms.includes('tiktok') && realStats.tiktok && (
+                                                    <Line
+                                                        type="monotone"
+                                                        dataKey="tiktok"
+                                                        name="TikTok"
+                                                        stroke={PLATFORM_COLORS.tiktok}
+                                                        strokeWidth={2}
+                                                        dot={{ fill: PLATFORM_COLORS.tiktok, strokeWidth: 2, r: 4 }}
+                                                        activeDot={{ r: 6, strokeWidth: 0 }}
+                                                    />
+                                                )}
+                                                {selectedPlatforms.includes('instagram') && realStats.instagram && (
+                                                    <Line
+                                                        type="monotone"
+                                                        dataKey="instagram"
+                                                        name="Instagram"
+                                                        stroke={PLATFORM_COLORS.instagram}
+                                                        strokeWidth={2}
+                                                        dot={{ fill: PLATFORM_COLORS.instagram, strokeWidth: 2, r: 4 }}
+                                                        activeDot={{ r: 6, strokeWidth: 0 }}
+                                                    />
+                                                )}
+                                                {selectedPlatforms.includes('twitter') && realStats.twitter && (
+                                                    <Line
+                                                        type="monotone"
+                                                        dataKey="twitter"
+                                                        name="Twitter/X"
+                                                        stroke={PLATFORM_COLORS.twitter}
+                                                        strokeWidth={2}
+                                                        dot={{ fill: PLATFORM_COLORS.twitter, strokeWidth: 2, r: 4 }}
+                                                        activeDot={{ r: 6, strokeWidth: 0 }}
+                                                    />
+                                                )}
+                                            </LineChart>
+                                        </ResponsiveContainer>
                                     ) : (
                                         <div style={{
                                             height: '100%',
@@ -561,18 +771,41 @@ export default function MySocialPage() {
                                             textAlign: 'center'
                                         }}>
                                             <i className="fa-solid fa-chart-line" style={{ fontSize: '48px', marginBottom: '16px', opacity: 0.3 }}></i>
-                                            <p style={{ fontSize: '14px', fontWeight: '600', marginBottom: '8px' }}>No historical data yet</p>
-                                            <p style={{ fontSize: '13px' }}>Click "Refresh" to start tracking your growth</p>
+                                            <p style={{ fontSize: '14px', fontWeight: '600', marginBottom: '8px' }}>No data yet</p>
+                                            <p style={{ fontSize: '13px' }}>Connect accounts or click "Refresh" to load data</p>
                                         </div>
                                     )}
                                 </div>
-                                {growthData.length > 0 && (
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#9ca3af' }}>
-                                        {growthData.map((d, i) => (
-                                            i % Math.ceil(growthData.length / 7) === 0 && <span key={i}>{d.date}</span>
-                                        ))}
-                                    </div>
-                                )}
+                                {/* Platform Legend Toggles */}
+                                <div style={{ display: 'flex', justifyContent: 'center', gap: '24px', paddingTop: '16px', borderTop: '1px solid #e5e7eb' }}>
+                                    {platforms.filter(p => connections[p.id]).map(p => (
+                                        <button
+                                            key={p.id}
+                                            onClick={() => togglePlatformFilter(p.id)}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '8px',
+                                                padding: '6px 12px',
+                                                borderRadius: '6px',
+                                                border: 'none',
+                                                background: selectedPlatforms.includes(p.id) ? `${p.color}15` : 'transparent',
+                                                cursor: 'pointer',
+                                                opacity: selectedPlatforms.includes(p.id) ? 1 : 0.5,
+                                                transition: 'all 0.2s'
+                                            }}
+                                        >
+                                            <div style={{
+                                                width: '12px',
+                                                height: '12px',
+                                                borderRadius: '50%',
+                                                background: selectedPlatforms.includes(p.id) ? p.color : '#d1d5db'
+                                            }} />
+                                            <i className={`fa-brands ${p.icon}`} style={{ color: selectedPlatforms.includes(p.id) ? p.color : '#9ca3af', fontSize: '14px' }} />
+                                            <span style={{ color: selectedPlatforms.includes(p.id) ? '#374151' : '#9ca3af', fontSize: '13px', fontWeight: '500' }}>{p.name}</span>
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
 
                             {/* Platform Breakdown */}
@@ -615,7 +848,7 @@ export default function MySocialPage() {
 
                         {/* Bottom Grid */}
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
-                            {/* Top Content */}
+                            {/* Connected Profiles Overview */}
                             <div style={{
                                 background: 'white',
                                 border: '1px solid #e5e7eb',
@@ -623,61 +856,68 @@ export default function MySocialPage() {
                                 padding: '24px'
                             }}>
                                 <h3 style={{ fontSize: '16px', fontWeight: '600', color: '#111827', marginBottom: '20px' }}>
-                                    Top Performing Content
+                                    Connected Profiles
                                 </h3>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                                    {MOCK_ANALYTICS.topContent.map(content => (
+                                    {Object.entries(realStats).filter(([_, stats]) => stats).map(([platform, stats]) => (
                                         <div
-                                            key={content.id}
+                                            key={platform}
                                             style={{
                                                 display: 'flex',
                                                 gap: '12px',
                                                 alignItems: 'center',
-                                                padding: '8px',
+                                                padding: '12px',
                                                 borderRadius: '8px',
-                                                cursor: 'pointer',
-                                                transition: 'background 0.15s'
+                                                background: '#f9fafb'
                                             }}
-                                            onMouseEnter={(e) => e.currentTarget.style.background = '#f9fafb'}
-                                            onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                                         >
-                                            <div style={{ position: 'relative', width: '56px', height: '56px', flexShrink: 0 }}>
-                                                <img
-                                                    src={content.thumbnail}
-                                                    alt=""
-                                                    style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '8px' }}
-                                                />
-                                                <div style={{
-                                                    position: 'absolute',
-                                                    bottom: '-4px',
-                                                    right: '-4px',
-                                                    width: '20px',
-                                                    height: '20px',
-                                                    borderRadius: '50%',
-                                                    background: content.platform === 'youtube' ? '#dc2626' : content.platform === 'tiktok' ? '#000' : '#db2777',
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    border: '2px solid white'
-                                                }}>
-                                                    <i className={`fa-brands fa-${content.platform}`} style={{ fontSize: '10px', color: 'white' }}></i>
-                                                </div>
+                                            <div style={{ position: 'relative', width: '48px', height: '48px', flexShrink: 0 }}>
+                                                {stats.avatar ? (
+                                                    <img
+                                                        src={stats.avatar}
+                                                        alt=""
+                                                        style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+                                                    />
+                                                ) : (
+                                                    <div style={{
+                                                        width: '100%',
+                                                        height: '100%',
+                                                        borderRadius: '50%',
+                                                        background: platforms.find(p => p.id === platform)?.color || '#6b7280',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center'
+                                                    }}>
+                                                        <i className={`fa-brands fa-${platform === 'twitter' ? 'x-twitter' : platform}`} style={{ color: 'white', fontSize: '20px' }} />
+                                                    </div>
+                                                )}
                                             </div>
                                             <div style={{ flex: 1, minWidth: 0 }}>
-                                                <h4 style={{ fontSize: '14px', fontWeight: '500', color: '#111827', marginBottom: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                    {content.title}
+                                                <h4 style={{ fontSize: '14px', fontWeight: '600', color: '#111827', marginBottom: '2px' }}>
+                                                    {stats.displayName || stats.username || 'Unknown'}
                                                 </h4>
-                                                <div style={{ display: 'flex', gap: '16px', fontSize: '13px', color: '#6b7280' }}>
-                                                    <span><i className="fa-regular fa-eye" style={{ marginRight: '4px' }}></i>{content.views}</span>
-                                                    <span><i className="fa-regular fa-heart" style={{ marginRight: '4px' }}></i>{content.likes}</span>
+                                                <div style={{ fontSize: '13px', color: '#6b7280' }}>
+                                                    @{stats.username} · {platform.charAt(0).toUpperCase() + platform.slice(1)}
                                                 </div>
+                                            </div>
+                                            <div style={{ textAlign: 'right' }}>
+                                                <div style={{ fontSize: '16px', fontWeight: '700', color: '#111827' }}>
+                                                    {(stats.followers || 0).toLocaleString()}
+                                                </div>
+                                                <div style={{ fontSize: '12px', color: '#6b7280' }}>followers</div>
                                             </div>
                                         </div>
                                     ))}
+                                    {Object.keys(realStats).filter(k => realStats[k]).length === 0 && (
+                                        <div style={{ textAlign: 'center', padding: '24px', color: '#6b7280' }}>
+                                            <i className="fa-solid fa-user-plus" style={{ fontSize: '24px', marginBottom: '8px', opacity: 0.5 }} />
+                                            <p style={{ fontSize: '14px' }}>No profiles connected yet</p>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
-                            {/* Best Times to Post */}
+                            {/* Quick Stats */}
                             <div style={{
                                 background: 'white',
                                 border: '1px solid #e5e7eb',
@@ -685,12 +925,12 @@ export default function MySocialPage() {
                                 padding: '24px'
                             }}>
                                 <h3 style={{ fontSize: '16px', fontWeight: '600', color: '#111827', marginBottom: '20px' }}>
-                                    Best Times to Post
+                                    Account Stats
                                 </h3>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                                    {MOCK_ANALYTICS.bestTimes.map((time, i) => (
+                                    {Object.entries(realStats).filter(([_, stats]) => stats).map(([platform, stats]) => (
                                         <div
-                                            key={i}
+                                            key={platform}
                                             style={{
                                                 padding: '16px',
                                                 background: '#f9fafb',
@@ -699,19 +939,47 @@ export default function MySocialPage() {
                                             }}
                                         >
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                                                <span style={{ fontSize: '14px', fontWeight: '600', color: '#111827' }}>{time.day}</span>
-                                                <span style={{ fontSize: '14px', fontWeight: '600', color: '#2563eb' }}>{time.engagement}</span>
+                                                <span style={{ fontSize: '14px', fontWeight: '600', color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                    <i className={`fa-brands fa-${platform === 'twitter' ? 'x-twitter' : platform}`} style={{ color: platforms.find(p => p.id === platform)?.color }} />
+                                                    {platform.charAt(0).toUpperCase() + platform.slice(1)}
+                                                </span>
                                             </div>
-                                            <div style={{ fontSize: '13px', color: '#6b7280' }}>
-                                                <i className="fa-regular fa-clock" style={{ marginRight: '6px' }}></i>
-                                                Peak engagement at {time.hour}
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px' }}>
+                                                <div>
+                                                    <span style={{ color: '#6b7280' }}>Posts: </span>
+                                                    <span style={{ fontWeight: '600', color: '#111827' }}>{(stats.posts || 0).toLocaleString()}</span>
+                                                </div>
+                                                {stats.likes && (
+                                                    <div>
+                                                        <span style={{ color: '#6b7280' }}>Likes: </span>
+                                                        <span style={{ fontWeight: '600', color: '#111827' }}>{stats.likes.toLocaleString()}</span>
+                                                    </div>
+                                                )}
+                                                {stats.views && (
+                                                    <div>
+                                                        <span style={{ color: '#6b7280' }}>Views: </span>
+                                                        <span style={{ fontWeight: '600', color: '#111827' }}>{stats.views.toLocaleString()}</span>
+                                                    </div>
+                                                )}
+                                                {stats.following && (
+                                                    <div>
+                                                        <span style={{ color: '#6b7280' }}>Following: </span>
+                                                        <span style={{ fontWeight: '600', color: '#111827' }}>{stats.following.toLocaleString()}</span>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
+                                    {Object.keys(realStats).filter(k => realStats[k]).length === 0 && (
+                                        <div style={{ textAlign: 'center', padding: '24px', color: '#6b7280' }}>
+                                            <i className="fa-solid fa-chart-bar" style={{ fontSize: '24px', marginBottom: '8px', opacity: 0.5 }} />
+                                            <p style={{ fontSize: '14px' }}>Connect accounts to see stats</p>
+                                        </div>
+                                    )}
                                 </div>
                                 <p style={{ marginTop: '16px', fontSize: '12px', color: '#6b7280', lineHeight: '1.5' }}>
-                                    <i className="fa-solid fa-lightbulb" style={{ marginRight: '6px', color: '#f59e0b' }}></i>
-                                    Schedule posts during these windows for maximum reach
+                                    <i className="fa-solid fa-lightbulb" style={{ marginRight: '6px', color: '#f59e0b' }} />
+                                    Stats are fetched when you connect your accounts
                                 </p>
                             </div>
                         </div>

@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Storage } from '@/lib/storage';
 
-const DASHBOARD_VIEWS = ['dashboard', 'trend-radar', 'videos', 'outliers', 'channels', 'daily-ideas', 'keywords', 'audit', 'optimize', 'my-social'];
+const DASHBOARD_VIEWS = ['dashboard', 'trend-radar', 'videos', 'outliers', 'channels', 'daily-ideas', 'keywords', 'audit', 'optimize'];
 
 // Navigation item configuration - ALL items now have colors for consistency
 const CORE_NAV_ITEMS = [
@@ -53,12 +53,21 @@ function NavigationContent({
   const searchParams = useSearchParams();
   const activeView = searchParams?.get('view') || null;
 
-  // Persist accordion states
-  const [moreToolsOpen, setMoreToolsOpen] = useState(() => Storage.get('nav_more_tools_open', false));
-  const [auditOpen, setAuditOpen] = useState(() => Storage.get('nav_audit_open', false));
+  // Persist accordion states - initialize with false to avoid hydration mismatch
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
-  useEffect(() => { Storage.set('nav_more_tools_open', moreToolsOpen); }, [moreToolsOpen]);
-  useEffect(() => { Storage.set('nav_audit_open', auditOpen); }, [auditOpen]);
+  // Load accordion states from localStorage after mount (client-side only)
+  useEffect(() => {
+    setMoreToolsOpen(Storage.get('nav_more_tools_open', false));
+    setAuditOpen(Storage.get('nav_audit_open', false));
+    setMounted(true);
+  }, []);
+
+  // Persist accordion states when they change (but only after initial mount)
+  useEffect(() => { if (mounted) Storage.set('nav_more_tools_open', moreToolsOpen); }, [moreToolsOpen, mounted]);
+  useEffect(() => { if (mounted) Storage.set('nav_audit_open', auditOpen); }, [auditOpen, mounted]);
 
   const handleNavigation = (view) => {
     if (DASHBOARD_VIEWS.includes(view)) {

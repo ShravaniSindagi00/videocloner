@@ -6,6 +6,7 @@ import TagOptimizationCard from './TagOptimizationCard';
 import TitleSuggestionCard from './TitleSuggestionCard';
 import GoogleAuthButton from '../auth/GoogleAuthButton';
 import FloatingAssistant from '../ai/FloatingAssistant';
+import { Storage } from '@/lib/storage';
 
 export default function SmartFeedView() {
     const [data, setData] = useState(null);
@@ -20,6 +21,35 @@ export default function SmartFeedView() {
         fetchData();
     }, []);
 
+    // Sync YouTube channel data to My Social storage
+    const syncToMySocial = (auditData) => {
+        if (!auditData?.channel) return;
+
+        const stats = auditData.channel.stats || {};
+        const youtubeData = {
+            username: auditData.channel.title,
+            displayName: auditData.channel.title,
+            avatar: auditData.channel.thumbnail,
+            followers: parseInt(stats.subscriberCount) || 0,
+            views: parseInt(stats.viewCount) || 0,
+            posts: parseInt(stats.videoCount) || 0,
+            platform: 'youtube',
+            syncedAt: new Date().toISOString()
+        };
+
+        // Update sa_real_stats
+        const existingStats = Storage.get('sa_real_stats', {});
+        existingStats.youtube = youtubeData;
+        Storage.set('sa_real_stats', existingStats);
+
+        // Update sa_connections
+        const connections = Storage.get('sa_connections', { youtube: false, instagram: false, tiktok: false, twitter: false });
+        connections.youtube = true;
+        Storage.set('sa_connections', connections);
+
+        console.log('✅ YouTube data synced to My Social:', youtubeData);
+    };
+
     const fetchData = async () => {
         setLoading(true);
         try {
@@ -32,42 +62,12 @@ export default function SmartFeedView() {
             if (!res.ok) throw new Error('Failed to fetch data');
 
             const json = await res.json();
-
-            // We need the ACTUAL user videos list to navigate
-            // The audit endpoint currently returns 50 videos in 'audit.videos' implicitly if we modify it, 
-            // but let's assume we can fetch them or they are part of the audit response for Niche check.
-            // For now, I'll fetch them separately if needed, or better yet, verify if Audit returns them.
-            // Looking at Audit route: it fetches 50 videos but only returns processed data.
-            // Let's modify Audit route slightly or just re-fetch for this view to be clean?
-            // Actually, let's just fetch recent videos here if we have auth.
-
-            // Quick fetch for videos
-            const vidsRes = await fetch('/api/youtube/channel-videos'); // Existing? or use YouTube lib?
-            // Let's rely on the client-side fetch helper for simplicity if possible, 
-            // OR just add the videos to the Audit response. 
-            // For MVP speed, let's assume we fetch them here or mock if API missing.
-
-            // Re-using the logic from Audit route basically.
-            // Since we can't easily edit the Audit route without context switching, 
-            // lets try to hit the keywords API for "my latest videos" or just use what we have.
-            // WAIT, `audit` endpoint sends `channel` and `niche`.
-            // Let's assume we Authenticate first.
             setData(json);
             setIsAuthenticated(true);
 
-            // Fetch Videos separately to ensure we have the list
-            fetch('/api/youtube/channel-videos-authenticated') // Hypothetical endpoint? 
-            // Let's just use the `youtube/audit` response if I updated it? 
-            // No, I didn't update audit route to return raw videos list.
-            // I will use a direct fetch here if I have the token, but token is HTTP only.
-            // Best approach: Update Audit route to return `recentVideos`.
+            // Sync YouTube data to My Social
+            syncToMySocial(json);
 
-            // **Self-Correction**: I will assume for this MVP step that I can get the videos. 
-            // I will use a fallback mock list derived from the Audit `niche` data if necessary, 
-            // but ideally I should have updated the API. 
-            // Let's use a "fetchVideos" helper if available or just create a quick client-side fetch if we had the ID.
-
-            // Let's use a placeholder for `userVideos` until I patch the API to return them.
             // Use the REAL videos returned from the updated Audit API
             if (json.videos && Array.isArray(json.videos) && json.videos.length > 0) {
                 const processedVideos = json.videos.map(v => ({
@@ -78,7 +78,6 @@ export default function SmartFeedView() {
             } else {
                 setUserVideos([]);
             }
-            // **Real Implementation**: I'll add a quick fetch in a moment or rely on what's available.
 
         } catch (err) {
             console.error(err);

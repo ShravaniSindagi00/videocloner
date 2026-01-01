@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import GoogleAuthButton from '../auth/GoogleAuthButton';
 import ScoreGauge from '../ui/ScoreGauge';
+import { Storage } from '@/lib/storage';
 
 export default function ChannelAuditView() {
     const [data, setData] = useState(null);
@@ -28,12 +29,44 @@ export default function ChannelAuditView() {
             const json = await res.json();
             setData(json);
             setIsAuthenticated(true);
+
+            // Sync YouTube data to My Social
+            syncToMySocial(json);
         } catch (err) {
             console.error(err);
             setError(err.message);
         } finally {
             setLoading(false);
         }
+    };
+
+    // Sync YouTube channel data to My Social storage
+    const syncToMySocial = (auditData) => {
+        if (!auditData?.channel) return;
+
+        const stats = auditData.channel.stats || {};
+        const youtubeData = {
+            username: auditData.channel.title,
+            displayName: auditData.channel.title,
+            avatar: auditData.channel.thumbnail,
+            followers: parseInt(stats.subscriberCount) || 0,
+            views: parseInt(stats.viewCount) || 0,
+            posts: parseInt(stats.videoCount) || 0,
+            platform: 'youtube',
+            syncedAt: new Date().toISOString()
+        };
+
+        // Update sa_real_stats
+        const existingStats = Storage.get('sa_real_stats', {});
+        existingStats.youtube = youtubeData;
+        Storage.set('sa_real_stats', existingStats);
+
+        // Update sa_connections
+        const connections = Storage.get('sa_connections', { youtube: false, instagram: false, tiktok: false, twitter: false });
+        connections.youtube = true;
+        Storage.set('sa_connections', connections);
+
+        console.log('✅ YouTube data synced to My Social:', youtubeData);
     };
 
     if (loading) {
