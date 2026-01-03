@@ -1,7 +1,7 @@
 'use client';
 
 
-import { useState, use } from 'react';
+import { useState, use, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -27,8 +27,45 @@ export default function VideoDetailPage({ params }) {
     const [showBrief, setShowBrief] = useState(false);
     const [showRepurpose, setShowRepurpose] = useState(false);
 
+    // Lazy transcript state
+    const [transcriptText, setTranscriptText] = useState(null);
+    const [transcriptLoading, setTranscriptLoading] = useState(false);
+    const [transcriptFetched, setTranscriptFetched] = useState(false);
+
     // Custom hook encapsulates data fetching logic
     const { video, loading, analysis, analysisLoading } = useVideoDetail(videoId);
+
+    // Lazy load transcript ONLY when user clicks on the Transcript tab
+    useEffect(() => {
+        if (activeSection === 'transcript' && video && !transcriptFetched) {
+            const fetchTranscript = async () => {
+                setTranscriptLoading(true);
+                try {
+                    const platform = video.platform || 'youtube';
+                    const url = video.videoUrl || (platform === 'youtube' ? `https://youtube.com/watch?v=${video.id}` : video.id);
+
+                    const res = await fetch('/api/social/transcript', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ videoId: video.id, url, platform })
+                    });
+                    const data = await res.json();
+                    if (data.success && data.transcript) {
+                        setTranscriptText(data.transcript);
+                    } else {
+                        setTranscriptText("Transcript could not be loaded.");
+                    }
+                } catch (e) {
+                    console.error('Transcript fetch error:', e);
+                    setTranscriptText("Error loading transcript.");
+                } finally {
+                    setTranscriptLoading(false);
+                    setTranscriptFetched(true);
+                }
+            };
+            fetchTranscript();
+        }
+    }, [activeSection, video, transcriptFetched]);
 
     const handleNavigate = (view) => {
         router.push('/');
@@ -53,6 +90,9 @@ export default function VideoDetailPage({ params }) {
     const daysAgo = Math.floor((new Date() - new Date(video.publishedAt)) / (1000 * 60 * 60 * 24));
     const engPercent = (video.metrics.engagement * 100).toFixed(0);
     const useStandardImg = video.platform === 'tiktok' || video.platform === 'instagram';
+
+    // Build a transcript-specific analysis object for the Transcript component
+    const transcriptAnalysis = transcriptText ? { fullText: transcriptText } : null;
 
     return (
         <Layout currentView="videos" onNavigate={handleNavigate}>
@@ -152,7 +192,7 @@ export default function VideoDetailPage({ params }) {
                         )}
 
                         {activeSection === 'transcript' && (
-                            <Transcript analysis={analysis} analysisLoading={analysisLoading} />
+                            <Transcript analysis={transcriptAnalysis} analysisLoading={transcriptLoading} />
                         )}
 
                         {activeSection === 'cross-platform' && (

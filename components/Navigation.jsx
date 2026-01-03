@@ -34,6 +34,7 @@ const MORE_TOOLS_ITEMS = [
   { id: 'calendar', icon: 'fa-calendar-days', label: 'Calendar', color: '#14b8a6' },
   { id: 'feeds', icon: 'fa-rss', label: 'RSS Feeds', color: '#f59e0b' },
   { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
+  { id: 'transcripts', icon: 'fa-microphone-lines', label: 'Transcriber Lab', color: '#6366f1' },
   { id: 'brand-kit', icon: 'fa-palette', label: 'Brand Kit', color: '#ec4899' },
 ];
 
@@ -91,6 +92,7 @@ function NavigationContent({
       feeds: '/feeds',
       'brand-kit': '/brand-kit',
       'blueprint-studio': '/blueprint-studio',
+      transcripts: '/transcripts',
     };
 
     if (routes[view]) {

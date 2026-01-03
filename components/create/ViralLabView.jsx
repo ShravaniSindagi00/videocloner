@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import posthog from 'posthog-js';
 
 export default function ViralLabView() {
     const [topic, setTopic] = useState('');
@@ -25,8 +26,18 @@ export default function ViralLabView() {
             if (!res.ok) throw new Error('Generation failed');
             const data = await res.json();
             setGeneratedScript(data.script || data.result);
+
+            // Track script generated event
+            posthog.capture('script_generated', {
+                topic_length: topic.length,
+                script_type: type,
+                script_length: length,
+                script_tone: tone,
+                output_length: (data.script || data.result)?.length || 0,
+            });
         } catch (e) {
             console.error(e);
+            posthog.captureException(e);
             alert('Failed to generate script. Ensure API keys are set.');
         } finally {
             setLoading(false);
@@ -47,6 +58,13 @@ export default function ViralLabView() {
                 ]
             });
             setAnalyzing(false);
+
+            // Track virality check performed event
+            posthog.capture('virality_check_performed', {
+                title_length: title.length,
+                virality_score: score,
+                score_category: score >= 80 ? 'excellent' : score >= 60 ? 'good' : 'needs_work',
+            });
         }, 1500);
     };
 

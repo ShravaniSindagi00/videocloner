@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { generateContentVariations, saveVariation } from '@/lib/content-studio';
 import { saveIdea } from '@/lib/idea-inbox';
 import { Storage } from '@/lib/storage';
+import posthog from 'posthog-js';
 
 export default function ContentStudioModal({ isOpen, onClose, initialIdea = '' }) {
     const [idea, setIdea] = useState(initialIdea);
@@ -80,11 +81,21 @@ export default function ContentStudioModal({ isOpen, onClose, initialIdea = '' }
             if (result.success) {
                 setVariations(result.variations);
                 result.variations.forEach(v => saveVariation(v));
+
+                // Track content variations generated event
+                posthog.capture('content_variations_generated', {
+                    idea_length: idea.length,
+                    platforms: selectedPlatforms,
+                    tones: selectedTones,
+                    variations_count: result.variations.length,
+                    used_custom_style: useMyStyle,
+                });
             } else {
                 alert('Failed to generate variations. Please try again.');
             }
         } catch (error) {
             console.error('Generation error:', error);
+            posthog.captureException(error);
             alert('An error occurred. Please try again.');
         } finally {
             setLoading(false);
@@ -99,6 +110,15 @@ export default function ContentStudioModal({ isOpen, onClose, initialIdea = '' }
             platform: variation.platform,
             category: 'content-studio',
             tags: [variation.tone, variation.format]
+        });
+
+        // Track content saved to inbox event
+        posthog.capture('content_saved_to_inbox', {
+            platform: variation.platform,
+            tone: variation.tone,
+            format: variation.format,
+            has_hashtags: Boolean(variation.hashtags?.length),
+            has_cta: Boolean(variation.cta),
         });
 
         alert('Saved to Idea Inbox!');

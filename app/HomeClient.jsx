@@ -2,6 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
+import posthog from 'posthog-js';
 
 import Layout from '@/components/Layout';
 import Dashboard from '@/components/Dashboard';
@@ -31,6 +32,7 @@ import { extractHandleFromUrl, determineGenre } from '@/lib/utils';
 
 export default function HomeClient() {
     const searchParams = useSearchParams();
+    const DASHBOARD_VIEWS = ['dashboard', 'trend-radar', 'videos', 'outliers', 'channels', 'daily-ideas', 'keywords', 'audit', 'optimize', 'transcripts']; // Added DASHBOARD_VIEWS
     const [currentView, setCurrentView] = useState('dashboard');
 
     const [creators, setCreators] = useState([]);
@@ -200,6 +202,14 @@ export default function HomeClient() {
 
             if (!saveRes.ok) throw new Error('Failed to save creator to database');
 
+            // Track channel added event
+            posthog.capture('channel_added', {
+                channel_id: creator.id,
+                channel_name: creator.name,
+                platform: creator.platform,
+                subscriber_count: creator.subscriberCount,
+            });
+
             const updatedCreators = [...creators, creator];
             setCreators(updatedCreators);
             // Storage.set('sa_creators', updatedCreators); // Removed LocalStorage
@@ -233,9 +243,19 @@ export default function HomeClient() {
     const handleRemoveChannel = async (channelId) => {
         if (!confirm('Are you sure you want to remove this channel?')) return;
 
+        // Get channel info before removal for tracking
+        const removedChannel = creators.find(c => c.id === channelId);
+
         try {
             const res = await fetch(`/api/creators?id=${channelId}`, { method: 'DELETE' });
             if (!res.ok) throw new Error('Failed to delete creator');
+
+            // Track channel removed event
+            posthog.capture('channel_removed', {
+                channel_id: channelId,
+                channel_name: removedChannel?.name,
+                platform: removedChannel?.platform,
+            });
 
             const updatedCreators = creators.filter(c => c.id !== channelId);
             const updatedVideos = videos.filter(v => v.creatorId !== channelId);

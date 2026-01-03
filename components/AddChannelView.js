@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import posthog from 'posthog-js';
 
 export default function AddChannelView({ onAddChannel, onBack }) {
   const [activeTab, setActiveTab] = useState('direct'); // 'direct' | 'discover'
@@ -35,12 +36,19 @@ export default function AddChannelView({ onAddChannel, onBack }) {
     setDiscoverLoading(true);
     setHasSearched(true);
     try {
-      // Use our new internal Search API properly 
+      // Use our new internal Search API properly
       const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&mode=smart`);
       const data = await res.json();
       setResults(data.results || []);
+
+      // Track channel discovery search event
+      posthog.capture('channel_discovery_search', {
+        search_query: query,
+        results_count: data.results?.length || 0,
+      });
     } catch (err) {
       console.error("Search failed", err);
+      posthog.captureException(err);
     } finally {
       setDiscoverLoading(false);
     }

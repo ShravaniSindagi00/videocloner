@@ -25,73 +25,69 @@ export default function ViralDNA({ video, analysis }) {
         return ViralAnalysis.generateViralSummary(video, ingredients);
     }, [video, ingredients]);
 
-    // Load Pacing Analysis (Real AI + Caching + Reuse)
-    useEffect(() => {
-        const fetchPacing = async () => {
-            const cacheKey = `viral_pacing_${video.id}`;
+    // Load Pacing Analysis (Manual Trigger)
+    const handleAnalyzePacing = async () => {
+        const cacheKey = `viral_pacing_${video.id}`;
 
-            // 1. Check Cache First
-            const cachedResult = Storage.get(cacheKey, null);
-            if (cachedResult) {
-                console.log('[ViralDNA] Using cached pacing analysis');
-                setPacingAnalysis(cachedResult);
+        // 1. Check Cache First
+        const cachedResult = Storage.get(cacheKey, null);
+        if (cachedResult) {
+            console.log('[ViralDNA] Using cached pacing analysis');
+            setPacingAnalysis(cachedResult);
+            return;
+        }
+
+        setLoadingPacing(true);
+
+        try {
+            // 2. Determine Text Source
+            let textToAnalyze = analysis?.fullText || video?.transcript;
+
+            // 3. If missing, try Fetch (Fallback)
+            if (!textToAnalyze) {
+                try {
+                    // Use unified social transcript API
+                    // If video.platform is missing, try to detect from URL or default to youtube
+                    const platform = video.platform || (video.id.length === 11 ? 'youtube' : 'tiktok');
+                    const url = video.url || (platform === 'youtube' ? `https://youtube.com/watch?v=${video.id}` : video.id);
+
+                    const res = await fetch('/api/social/transcript', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ videoId: video.id, url, platform })
+                    });
+                    const data = await res.json();
+                    if (data.success && data.transcript) {
+                        textToAnalyze = data.transcript;
+                    }
+                } catch (err) {
+                    console.warn("Could not fetch transcript for pacing:", err);
+                }
+            }
+
+            // 4. Final Text Check
+            if (!textToAnalyze) {
+                textToAnalyze = video?.description || video?.snippet?.description || "";
+            }
+
+            if (!textToAnalyze || textToAnalyze.length < 50) {
+                alert("Not enough text content found to analyze pacing.");
+                setLoadingPacing(false);
                 return;
             }
 
-            // 2. Determine Text Source (Reuse parent analysis first, then video object, then fetch)
-            // Debug: Log what we have
-            console.log('[ViralDNA] analysis?.fullText length:', analysis?.fullText?.length || 0);
-            console.log('[ViralDNA] video.transcript length:', video?.transcript?.length || 0);
-
-            let textToAnalyze = analysis?.fullText || video?.transcript;
-
-            setLoadingPacing(true);
-
-            try {
-                // 3. If missing, try Fetch (Fallback)
-                if (!textToAnalyze) {
-                    try {
-                        const res = await fetch('/api/youtube/transcript', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ videoId: video.id })
-                        });
-                        const data = await res.json();
-                        if (data.success && data.transcript) {
-                            textToAnalyze = data.transcript;
-                        }
-                    } catch (err) {
-                        console.warn("Could not fetch transcript for pacing:", err);
-                    }
-                }
-
-                // 4. Final Text Check - try multiple description sources
-                if (!textToAnalyze) {
-                    textToAnalyze = video?.description || video?.snippet?.description || "";
-                    console.log('[ViralDNA] Fallback description length:', textToAnalyze.length);
-                    if (textToAnalyze.length < 100) {
-                        console.log('[ViralDNA] Not enough text for analysis, showing fallback UI');
-                        setLoadingPacing(false);
-                        return;
-                    }
-                }
-
-                // 5. Run AI Analysis
-                const result = await ViralAnalysis.analyzePacing(textToAnalyze);
-                if (result) {
-                    setPacingAnalysis(result);
-                    // 6. Cache Success
-                    Storage.set(cacheKey, result);
-                }
-            } catch (e) {
-                console.error("Pacing analysis failed", e);
-            } finally {
-                setLoadingPacing(false);
+            // 5. Run AI Analysis
+            const result = await ViralAnalysis.analyzePacing(textToAnalyze);
+            if (result) {
+                setPacingAnalysis(result);
+                Storage.set(cacheKey, result);
             }
-        };
-
-        fetchPacing();
-    }, [video, analysis]);
+        } catch (e) {
+            console.error("Pacing analysis failed", e);
+        } finally {
+            setLoadingPacing(false);
+        }
+    };
 
     // Handle "Replicate This"
     const handleReplicate = () => {
@@ -196,8 +192,25 @@ export default function ViralDNA({ video, analysis }) {
                             </div>
                         ) : (
                             <div style={{ padding: 20, textAlign: 'center', background: '#f1f5f9', borderRadius: 8 }}>
-                                <div style={{ color: '#64748b', fontSize: 13, marginBottom: 4 }}>No transcript available</div>
-                                <div style={{ color: '#94a3b8', fontSize: 11 }}>Pacing analysis requires video text</div>
+                                <div style={{ color: '#64748b', fontSize: 13, marginBottom: 12 }}>
+                                    Unlock pacing insights with AI
+                                </div>
+                                <button
+                                    onClick={handleAnalyzePacing}
+                                    style={{
+                                        background: '#3b82f6',
+                                        color: 'white',
+                                        border: 'none',
+                                        padding: '8px 16px',
+                                        borderRadius: '6px',
+                                        fontSize: '12px',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                        boxShadow: '0 2px 4px rgba(59,130,246,0.3)'
+                                    }}
+                                >
+                                    <i className="fa-solid fa-wand-magic-sparkles" style={{ marginRight: 4 }}></i> Analyze Pacing
+                                </button>
                             </div>
                         )}
                     </div>

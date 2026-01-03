@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import posthog from 'posthog-js';
 
 export default function BlueprintWizard({ onSelectVideo, onSwitchToManual }) {
     const [messages, setMessages] = useState([
@@ -68,7 +69,18 @@ export default function BlueprintWizard({ onSelectVideo, onSwitchToManual }) {
 
             setResearchData(data);
 
+            // Track blueprint wizard query event
+            posthog.capture('blueprint_wizard_query', {
+                query: userMessage,
+                query_length: userMessage.length,
+                success: data.success,
+                keywords_count: data.keywords?.length || 0,
+                outliers_count: data.outliers?.length || 0,
+                has_suggested_title: Boolean(data.suggestedTitle),
+            });
+
         } catch (error) {
+            posthog.captureException(error);
             setMessages(prev => {
                 const withoutThinking = prev.filter(m => !m.isThinking);
                 return [...withoutThinking, {
@@ -84,6 +96,17 @@ export default function BlueprintWizard({ onSelectVideo, onSwitchToManual }) {
 
     const handleVideoSelect = (video) => {
         const videoUrl = `https://www.youtube.com/watch?v=${video.id}`;
+
+        // Track video cloned from wizard event
+        posthog.capture('video_cloned_from_wizard', {
+            video_id: video.id,
+            video_title: video.title,
+            channel_title: video.channelTitle,
+            views: video.views,
+            outlier_score: video.outlierScore,
+            research_query: researchData?.query || '',
+        });
+
         if (onSelectVideo) {
             onSelectVideo(videoUrl, researchData?.query || '');
         }

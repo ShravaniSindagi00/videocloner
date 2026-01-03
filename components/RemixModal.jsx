@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { remixContent } from '@/lib/remix-engine';
 import { saveIdea } from '@/lib/idea-inbox';
+import posthog from 'posthog-js';
 
 export default function RemixModal({ content, isOpen, onClose, sourceType = 'text' }) {
     const [mode, setMode] = useState('platform');
@@ -47,11 +48,25 @@ export default function RemixModal({ content, isOpen, onClose, sourceType = 'tex
 
             if (result.success) {
                 setRemixedContent(result.remixed);
+
+                // Track content remixed event
+                posthog.capture('content_remixed', {
+                    remix_mode: mode,
+                    from_platform: mode === 'platform' ? fromPlatform : null,
+                    to_platform: mode === 'platform' ? toPlatform : null,
+                    target_tone: mode === 'tone' ? selectedTone : null,
+                    length_option: mode === 'length' ? lengthOption : null,
+                    has_custom_instructions: mode === 'custom',
+                    source_type: sourceType,
+                    input_length: content?.length || 0,
+                    output_length: result.remixed?.length || 0,
+                });
             } else {
                 alert('Failed to remix content: ' + (result.error || 'Unknown error'));
             }
         } catch (error) {
             console.error('Remix error:', error);
+            posthog.captureException(error);
             alert('An error occurred while remixing');
         } finally {
             setLoading(false);
@@ -65,6 +80,14 @@ export default function RemixModal({ content, isOpen, onClose, sourceType = 'tex
             category: 'remixed',
             tags: ['remixed', mode]
         });
+
+        // Track remix saved to inbox event
+        posthog.capture('remix_saved_to_inbox', {
+            remix_mode: mode,
+            target_platform: mode === 'platform' ? toPlatform : 'all',
+            content_length: remixedContent?.length || 0,
+        });
+
         alert('✅ Saved to Idea Inbox!');
         handleReset();
         onClose();

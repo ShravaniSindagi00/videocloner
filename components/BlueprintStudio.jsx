@@ -44,25 +44,45 @@ export default function BlueprintStudio({ initialVideoUrl = '', initialNiche = '
         try {
             const videoIds = formData.videoUrl.split(',').map(s => {
                 let url = s.trim();
-                // Handle various YouTube URL formats
-                url = url.replace('https://youtu.be/', '');
-                url = url.replace('http://youtu.be/', '');
-                url = url.replace('https://www.youtube.com/watch?v=', '');
-                url = url.replace('http://www.youtube.com/watch?v=', '');
-                url = url.replace('https://www.youtube.com/shorts/', '');
-                url = url.replace('http://www.youtube.com/shorts/', '');
-                url = url.replace('https://youtube.com/shorts/', '');
-                url = url.replace('https://youtube.com/watch?v=', '');
-                // Remove any trailing parameters
-                url = url.split('?')[0];
-                url = url.split('&')[0];
-                return url;
+
+                // Detection helper
+                const isTiktok = url.includes('tiktok.com');
+                const isInstagram = url.includes('instagram.com');
+                const isYoutube = url.includes('youtube.com') || url.includes('youtu.be');
+
+                if (isYoutube) {
+                    url = url.replace('https://youtu.be/', '')
+                        .replace('http://youtu.be/', '')
+                        .replace('https://www.youtube.com/watch?v=', '')
+                        .replace('http://www.youtube.com/watch?v=', '')
+                        .replace('https://www.youtube.com/shorts/', '')
+                        .replace('http://www.youtube.com/shorts/', '')
+                        .replace('https://youtube.com/shorts/', '')
+                        .replace('https://youtube.com/watch?v=', '');
+                    url = url.split('?')[0].split('&')[0];
+                    return { id: url, platform: 'youtube' };
+                }
+
+                if (isTiktok) {
+                    // Extract TikTok video ID or pass full URL if needed
+                    // Usually: https://www.tiktok.com/@user/video/123456789
+                    return { id: url, platform: 'tiktok' };
+                }
+
+                if (isInstagram) {
+                    // Extract Instagram ID or pass full URL
+                    // Usually: https://www.instagram.com/reels/ABCD/
+                    return { id: url, platform: 'instagram' };
+                }
+
+                return { id: url, platform: 'youtube' }; // Fallback
             });
+
             const res = await fetch('/api/blueprint/create', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    videoIds,
+                    videos: videoIds, // Send normalized objects
                     niche: formData.niche,
                     context: { audience: formData.audience }
                 })
@@ -225,10 +245,10 @@ export default function BlueprintStudio({ initialVideoUrl = '', initialNiche = '
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
                         <div>
                             <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 8 }}>
-                                <i className="fa-brands fa-youtube mr-2" style={{ color: '#ef4444' }}></i>Source Video URL (YouTube)
+                                <i className="fa-solid fa-link mr-2" style={{ color: '#6366f1' }}></i>Source Video URL (YouTube, TikTok, or Instagram)
                             </label>
                             <Input
-                                placeholder="https://youtu.be/..."
+                                placeholder="https://..."
                                 value={formData.videoUrl}
                                 onChange={e => setFormData({ ...formData, videoUrl: e.target.value })}
                             />

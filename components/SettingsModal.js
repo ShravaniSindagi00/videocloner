@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import posthog from 'posthog-js';
 
 export default function SettingsModal({ isOpen, onClose, settings, onSave }) {
   const [viralThreshold, setViralThreshold] = useState(settings.viralThreshold);
@@ -13,6 +14,15 @@ export default function SettingsModal({ isOpen, onClose, settings, onSave }) {
       alert('Viral threshold must be between 1.0 and 10.0');
       return;
     }
+
+    // Track settings updated event
+    posthog.capture('settings_updated', {
+      viral_threshold: viralThreshold,
+      viral_min_views: viralMinViews,
+      threshold_changed: viralThreshold !== settings.viralThreshold,
+      min_views_changed: viralMinViews !== settings.viralMinViews,
+    });
+
     onSave({ viralThreshold, viralMinViews });
     alert('Settings updated. Analytics have been recalculated.');
   };
