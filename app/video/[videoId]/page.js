@@ -110,6 +110,35 @@ export default function VideoDetailPage({ params }) {
                                         <i className="fa-solid fa-recycle"></i>
                                         Repurpose Content
                                     </button>
+
+                                    <button
+                                        onClick={() => {
+                                            const videoUrl = `https://youtu.be/${videoId}`;
+                                            const niche = video.channelTitle || '';
+                                            router.push(`/blueprint-studio?video=${encodeURIComponent(videoUrl)}&niche=${encodeURIComponent(niche)}`);
+                                        }}
+                                        style={{
+                                            flex: 1,
+                                            padding: '12px 20px',
+                                            fontSize: '14px',
+                                            fontWeight: '600',
+                                            color: 'white',
+                                            background: 'linear-gradient(135deg, #FF3CAC 0%, #784BA0 50%, #2B86C5 100%)',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '8px',
+                                            transition: 'transform 0.2s'
+                                        }}
+                                        onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
+                                        onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                                    >
+                                        <i className="fa-solid fa-wand-magic-sparkles"></i>
+                                        Clone Structure
+                                    </button>
                                 </div>
                             </>
                         )}

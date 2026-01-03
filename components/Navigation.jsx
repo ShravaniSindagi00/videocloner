@@ -29,6 +29,7 @@ const MORE_TOOLS_ITEMS = [
   { id: 'trend-radar', icon: 'fa-tower-broadcast', label: 'Trend Radar', color: '#06b6d4' },
   { id: 'daily-ideas', icon: 'fa-lightbulb', label: 'Daily Ideas', color: '#eab308' },
   { id: 'predict', icon: 'fa-wand-sparkles', label: 'Predict', color: '#8b5cf6' },
+  { id: 'blueprint-studio', icon: 'fa-wand-magic-sparkles', label: 'Blueprint Studio', color: '#a855f7' },
   { id: 'drafts', icon: 'fa-inbox', label: 'Drafts', color: '#f97316' },
   { id: 'calendar', icon: 'fa-calendar-days', label: 'Calendar', color: '#14b8a6' },
   { id: 'feeds', icon: 'fa-rss', label: 'RSS Feeds', color: '#f59e0b' },
@@ -89,6 +90,7 @@ function NavigationContent({
       drafts: '/drafts',
       feeds: '/feeds',
       'brand-kit': '/brand-kit',
+      'blueprint-studio': '/blueprint-studio',
     };
 
     if (routes[view]) {
@@ -115,6 +117,7 @@ function NavigationContent({
       drafts: '/drafts',
       feeds: '/feeds',
       'brand-kit': '/brand-kit',
+      'blueprint-studio': '/blueprint-studio',
     };
 
     return pathname === routeMap[view] || pathname.startsWith(routeMap[view] + '/');

@@ -5,8 +5,8 @@ import { useKeywordAnalyzer } from '@/hooks/useKeywordAnalyzer';
 import tokens from '@/lib/design-tokens';
 import Card from '@/components/ui/Card';
 
-// --- Professional Interactive Chart Component ---
-const InteractiveTrendChart = ({ data, color = '#2563eb', height = 180 }) => {
+// --- Professional Interactive Chart Component with Proper Axes ---
+const InteractiveTrendChart = ({ data, color = '#2563eb', height = 240 }) => {
     const [hoverIndex, setHoverIndex] = useState(null);
     const containerRef = useRef(null);
 
@@ -14,14 +14,57 @@ const InteractiveTrendChart = ({ data, color = '#2563eb', height = 180 }) => {
     const min = Math.min(...data);
     const range = max - min || 1;
 
+    // Calculate nice round numbers for Y-axis
+    const yAxisSteps = 5;
+
+    // Determine appropriate step size for nice round numbers
+    const getNiceStepSize = (range) => {
+        const roughStep = range / yAxisSteps;
+        const magnitude = Math.pow(10, Math.floor(Math.log10(roughStep)));
+        const normalized = roughStep / magnitude;
+
+        // Round to nice values: 1, 2, 5, 10
+        let niceNormalized;
+        if (normalized <= 1) niceNormalized = 1;
+        else if (normalized <= 2) niceNormalized = 2;
+        else if (normalized <= 5) niceNormalized = 5;
+        else niceNormalized = 10;
+
+        return niceNormalized * magnitude;
+    };
+
+    const stepSize = getNiceStepSize(range);
+    const yMin = Math.floor(min / stepSize) * stepSize;
+    const yMax = Math.ceil(max / stepSize) * stepSize;
+    const yRange = yMax - yMin || 1;
+
     const points = useMemo(() => data.map((val, i) => {
         const x = (i / (data.length - 1)) * 100;
-        const y = 90 - ((val - min) / range) * 80; // Margin at top/bottom
+        const y = 85 - ((val - yMin) / yRange) * 70; // Leave room for labels
         return { x, y, val };
-    }), [data, min, range]);
+    }), [data, yMin, yRange]);
 
     const polylinePath = points.map(p => `${p.x},${p.y}`).join(' ');
-    const areaPath = `0,100 ${polylinePath} 100,100`;
+    const areaPath = `0,90 ${polylinePath} 100,90`;
+
+    // Generate date labels (last 30 days)
+    const getDateLabel = (index) => {
+        const date = new Date();
+        date.setDate(date.getDate() - (data.length - 1 - index));
+        return date;
+    };
+
+    const formatDate = (date) => {
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    };
+
+    // Create Y-axis labels
+    const yAxisLabels = [];
+    for (let i = 0; i <= yAxisSteps; i++) {
+        const value = yMin + (i * stepSize);
+        const yPos = 85 - (i / yAxisSteps) * 70;
+        yAxisLabels.push({ value, yPos });
+    }
 
     const handleMouseMove = (e) => {
         if (!containerRef.current) return;
@@ -32,57 +75,117 @@ const InteractiveTrendChart = ({ data, color = '#2563eb', height = 180 }) => {
     };
 
     return (
-        <div
-            ref={containerRef}
-            onMouseMove={handleMouseMove}
-            onMouseLeave={() => setHoverIndex(null)}
-            style={{ width: '100%', height: `${height}px`, position: 'relative', marginTop: '24px', cursor: 'crosshair' }}
-        >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                <h4 style={{ fontSize: '14px', color: '#6b7280', fontWeight: '500' }}>Views per hour</h4>
+        <div style={{ width: '100%', position: 'relative', marginTop: '24px' }}>
+            {/* Title and Hover Value */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                <div>
+                    <h4 style={{ fontSize: '14px', color: '#111827', fontWeight: '700', marginBottom: 4 }}>
+                        <i className="fa-solid fa-chart-line" style={{ marginRight: 8, color: '#6366f1' }}></i>
+                        Search Interest Over Time
+                    </h4>
+                    <p style={{ fontSize: '11px', color: '#9ca3af', margin: 0 }}>Views per hour - Last 30 days</p>
+                </div>
                 {hoverIndex !== null && (
-                    <div style={{ fontSize: '13px', fontWeight: '700', color: '#111827', background: '#f3f4f6', padding: '2px 8px', borderRadius: '4px' }}>
-                        {data[hoverIndex].toLocaleString()} VPH
+                    <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontSize: '20px', fontWeight: '800', color: '#111827' }}>
+                            {Math.round(data[hoverIndex]).toLocaleString()}
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: '600' }}>
+                            {formatDate(getDateLabel(hoverIndex))}
+                        </div>
                     </div>
                 )}
             </div>
 
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ width: '100%', height: 'calc(100% - 40px)', overflow: 'visible' }}>
-                <defs>
-                    <linearGradient id="coolGradient" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0%" stopColor={color} stopOpacity="0.15" />
-                        <stop offset="100%" stopColor={color} stopOpacity="0" />
-                    </linearGradient>
-                </defs>
+            {/* Chart Container */}
+            <div
+                ref={containerRef}
+                onMouseMove={handleMouseMove}
+                onMouseLeave={() => setHoverIndex(null)}
+                style={{ width: '100%', height: `${height}px`, position: 'relative', cursor: 'crosshair', paddingLeft: 50 }}
+            >
+                {/* Y-Axis Labels */}
+                <div style={{ position: 'absolute', left: 0, top: 0, bottom: 30, width: 45, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                    {[...yAxisLabels].reverse().map((label, i) => {
+                        // Format as clean round number
+                        const formatAxisLabel = (value) => {
+                            if (value >= 1000000) return `${Math.round(value / 1000000)}M`;
+                            if (value >= 1000) return `${Math.round(value / 1000)}k`;
+                            return Math.round(value).toString();
+                        };
+                        return (
+                            <div key={i} style={{ fontSize: 10, color: '#9ca3af', fontWeight: '600', textAlign: 'right', paddingRight: 8 }}>
+                                {formatAxisLabel(label.value)}
+                            </div>
+                        );
+                    })}
+                </div>
 
-                {/* Horizontal Grid */}
-                {[0, 25, 50, 75, 100].map(y => (
-                    <line key={y} x1="0" y1={y} x2="100" y2={y} stroke="#f1f5f9" strokeWidth="0.5" />
-                ))}
+                {/* SVG Chart */}
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ width: 'calc(100% - 50px)', height: 'calc(100% - 30px)', overflow: 'visible' }}>
+                    <defs>
+                        <linearGradient id="trendGradient" x1="0" x2="0" y1="0" y2="1">
+                            <stop offset="0%" stopColor={color} stopOpacity="0.2" />
+                            <stop offset="100%" stopColor={color} stopOpacity="0.02" />
+                        </linearGradient>
+                    </defs>
 
-                {/* Area and Line */}
-                <polygon points={areaPath} fill="url(#coolGradient)" />
-                <polyline
-                    points={polylinePath}
-                    fill="none"
-                    stroke={color}
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                />
+                    {/* Horizontal Grid Lines */}
+                    {yAxisLabels.map((label, i) => (
+                        <line key={i} x1="0" y1={label.yPos} x2="100" y2={label.yPos} stroke="#f1f5f9" strokeWidth="0.3" />
+                    ))}
 
-                {/* Interaction Marker */}
-                {hoverIndex !== null && (
-                    <>
-                        <line x1={points[hoverIndex].x} y1="0" x2={points[hoverIndex].x} y2="100" stroke={color} strokeWidth="0.5" strokeDasharray="2" />
-                        <circle cx={points[hoverIndex].x} cy={points[hoverIndex].y} r="2" fill="white" stroke={color} strokeWidth="2" />
-                    </>
-                )}
-            </svg>
+                    {/* Vertical Grid Lines (for weeks) */}
+                    {[0, 7, 14, 21, 28].map(day => {
+                        const x = (day / (data.length - 1)) * 100;
+                        return <line key={day} x1={x} y1="10" x2={x} y2="90" stroke="#f8fafc" strokeWidth="0.3" strokeDasharray="1,1" />;
+                    })}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '12px', fontSize: '11px', color: '#9ca3af', fontWeight: '500' }}>
-                <span>1 Month Ago</span>
-                <span>Today</span>
+                    {/* Area Fill */}
+                    <polygon points={areaPath} fill="url(#trendGradient)" />
+
+                    {/* Line */}
+                    <polyline
+                        points={polylinePath}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    />
+
+                    {/* Data Points */}
+                    {points.filter((_, i) => i % 3 === 0).map((point, i) => (
+                        <circle key={i} cx={point.x} cy={point.y} r="1.2" fill={color} opacity="0.5" />
+                    ))}
+
+                    {/* Hover Indicator */}
+                    {hoverIndex !== null && (
+                        <>
+                            <line x1={points[hoverIndex].x} y1="10" x2={points[hoverIndex].x} y2="90" stroke={color} strokeWidth="0.5" strokeDasharray="2" opacity="0.5" />
+                            <circle cx={points[hoverIndex].x} cy={points[hoverIndex].y} r="3" fill="white" stroke={color} strokeWidth="2.5" />
+                        </>
+                    )}
+                </svg>
+
+                {/* X-Axis Date Labels */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 10, color: '#9ca3af', fontWeight: '600', paddingLeft: 0 }}>
+                    {[0, 7, 14, 21, 28].map(day => (
+                        <span key={day} style={{ flex: 1, textAlign: day === 0 ? 'left' : day === 28 ? 'right' : 'center' }}>
+                            {formatDate(getDateLabel(day))}
+                        </span>
+                    ))}
+                </div>
+            </div>
+
+            {/* Legend */}
+            <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 16, fontSize: 11, color: '#6b7280' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <div style={{ width: 24, height: 3, background: color, borderRadius: 2 }}></div>
+                    <span>Search Trend</span>
+                </div>
+                <div style={{ color: '#9ca3af' }}>•</div>
+                <div>Hover for details</div>
             </div>
         </div>
     );
@@ -136,13 +239,32 @@ export default function KeywordResearchView() {
     };
 
     const getTrendData = (base) => {
-        const d = [];
-        let curr = base;
-        for (let i = 0; i < 30; i++) {
-            curr += (Math.random() - 0.45) * (base * 0.15);
-            d.push(Math.max(0, curr));
+        // Generate smooth, realistic trend data using sine wave + noise
+        const data = [];
+        const days = 30;
+
+        // Use seeded random for consistency based on base value
+        const seed = Math.floor(base) % 1000;
+        const pseudoRandom = (i) => {
+            const x = Math.sin(seed + i * 0.7) * 10000;
+            return x - Math.floor(x);
+        };
+
+        // Create a smooth curve with gentle waves
+        for (let i = 0; i < days; i++) {
+            // Base trend with gentle sine wave
+            const trend = Math.sin(i * 0.15) * 0.15;
+            // Smaller daily fluctuation
+            const noise = (pseudoRandom(i) - 0.5) * 0.08;
+            // Seasonal pattern (peak around day 8-12)
+            const peak = Math.exp(-Math.pow((i - 10) / 8, 2)) * 0.2;
+
+            // Combine factors
+            const value = base * (1 + trend + noise + peak);
+            data.push(Math.max(base * 0.7, Math.round(value)));
         }
-        return d;
+
+        return data;
     };
 
     const getBadgeStyle = (score, type) => {

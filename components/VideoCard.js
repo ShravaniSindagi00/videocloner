@@ -50,6 +50,8 @@ export default function VideoCard({ video }) {
             video.platform === 'instagram' ? <i className="fa-brands fa-instagram"></i> :
               <i className="fa-brands fa-youtube"></i>}
         </div>
+
+
       </div>
 
       <div className="video-info">
