@@ -8,13 +8,112 @@ import GoogleAuthButton from '../auth/GoogleAuthButton';
 import FloatingAssistant from '../ai/FloatingAssistant';
 import { Storage } from '@/lib/storage';
 
+// Reusable Content Component
+export function SmartFeedContent({ data, userVideos }) {
+    const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
+    const currentVideo = userVideos[currentVideoIndex];
+
+    // Handle case where no videos exist
+    if (!userVideos || userVideos.length === 0) {
+        return <div style={{ padding: '40px', textAlign: 'center', color: '#6b7280' }}>No videos found for analysis.</div>;
+    }
+
+    const handleNextVideo = () => {
+        setCurrentVideoIndex(prev => (prev + 1) % userVideos.length);
+    };
+
+    const handlePrevVideo = () => {
+        setCurrentVideoIndex(prev => (prev - 1 + userVideos.length) % userVideos.length);
+    };
+
+    return (
+        <div style={{ maxWidth: '900px', margin: '0 auto', paddingBottom: '40px' }}>
+
+            {/* Header Stats */}
+            <div style={{ display: 'flex', gap: '24px', marginBottom: '40px' }}>
+                <StatCard
+                    label="Subscribers"
+                    value={parseInt(data.channel.stats.subscriberCount).toLocaleString()}
+                    icon="fa-solid fa-users"
+                    color="#2563eb"
+                />
+                <StatCard
+                    label="Total Views"
+                    value={parseInt(data.channel.stats.viewCount).toLocaleString()}
+                    icon="fa-solid fa-eye"
+                    color="#7c3aed" // Purple
+                />
+            </div>
+
+            {/* Title Details (Top) */}
+            <div style={{ marginBottom: '40px' }}>
+                <TitleSuggestionCard video={currentVideo} />
+            </div>
+
+            {/* Video Navigation Dots (Middle) */}
+            {userVideos.length > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '32px' }}>
+                    <button onClick={handlePrevVideo} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer' }}>
+                        <i className="fa-solid fa-chevron-left"></i>
+                    </button>
+                    {userVideos.slice(0, 5).map((_, idx) => (
+                        <div key={idx} style={{
+                            width: '8px',
+                            height: '8px',
+                            borderRadius: '50%',
+                            background: idx === currentVideoIndex ? '#2563eb' : '#d1d5db',
+                            transition: 'background 0.2s'
+                        }}></div>
+                    ))}
+                    <button onClick={handleNextVideo} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer' }}>
+                        <i className="fa-solid fa-chevron-right"></i>
+                    </button>
+                </div>
+            )}
+
+            {/* Tag Optimization (Middle) */}
+            <TagOptimizationCard
+                video={currentVideo}
+                tags={currentVideo?.tags || []}
+                recommendations={data.niche.topTags}
+            />
+
+            {/* Niche Outliers Carousel (Bottom) */}
+            <div style={{ marginBottom: '24px', marginTop: '40px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827' }}>Niche Outliers</h3>
+                    <a href="#" style={{ fontSize: '13px', color: '#2563eb', fontWeight: '600' }}>View All</a>
+                </div>
+                <div style={{
+                    display: 'flex',
+                    gap: '16px',
+                    overflowX: 'auto',
+                    paddingBottom: '16px',
+                    scrollbarWidth: 'none'
+                }}>
+                    {/* Mock Outliers - In real app, pass `data.videos` or similar */}
+                    <FeedVideoCard video={{ title: 'How I Grew my Channel', channelName: 'Viral Competitor', views: '1.2M', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg' }} />
+                    <FeedVideoCard video={{ title: 'Stop Doing This on YouTube', channelName: 'YouTube Tips', views: '800K', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg' }} />
+                    <FeedVideoCard video={{ title: 'My Analytics Revealed', channelName: 'Data Nerd', views: '500K', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg' }} />
+                </div>
+            </div>
+
+            {/* Floating Assistant */}
+            <FloatingAssistant context={{
+                channelName: data.channel.title,
+                subscriberCount: data.channel.stats.subscriberCount,
+                viewCount: data.channel.stats.viewCount,
+                videoTitle: currentVideo?.snippet?.title,
+                niche: data.niche.primary
+            }} />
+        </div>
+    );
+}
+
 export default function SmartFeedView() {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [isAuthenticated, setIsAuthenticated] = useState(false);
-
-    // Navigation State
-    const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
     const [userVideos, setUserVideos] = useState([]);
 
     useEffect(() => {
@@ -84,14 +183,6 @@ export default function SmartFeedView() {
         } finally {
             setLoading(false);
         }
-    };
-
-    const handleNextVideo = () => {
-        setCurrentVideoIndex(prev => (prev + 1) % userVideos.length);
-    };
-
-    const handlePrevVideo = () => {
-        setCurrentVideoIndex(prev => (prev - 1 + userVideos.length) % userVideos.length);
     };
 
     if (loading) return <div style={{ padding: '40px', textAlign: 'center' }}>Loading Smart Feed...</div>;
@@ -211,88 +302,5 @@ export default function SmartFeedView() {
         );
     }
 
-    const currentVideo = userVideos[currentVideoIndex];
-
-    return (
-        <div style={{ maxWidth: '900px', margin: '0 auto', padding: '40px 20px', paddingBottom: '100px' }}>
-
-            {/* Header Stats */}
-            <div style={{ display: 'flex', gap: '24px', marginBottom: '40px' }}>
-                <StatCard
-                    label="Subscribers"
-                    value={parseInt(data.channel.stats.subscriberCount).toLocaleString()}
-                    icon="fa-solid fa-users"
-                    color="#2563eb"
-                />
-                <StatCard
-                    label="Total Views"
-                    value={parseInt(data.channel.stats.viewCount).toLocaleString()}
-                    icon="fa-solid fa-eye"
-                    color="#7c3aed" // Purple
-                />
-            </div>
-
-            {/* Title Details (Top) */}
-            <div style={{ marginBottom: '40px' }}>
-                <TitleSuggestionCard video={currentVideo} />
-            </div>
-
-            {/* Video Navigation Dots (Middle) */}
-            {userVideos.length > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '32px' }}>
-                    <button onClick={handlePrevVideo} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer' }}>
-                        <i className="fa-solid fa-chevron-left"></i>
-                    </button>
-                    {userVideos.slice(0, 5).map((_, idx) => (
-                        <div key={idx} style={{
-                            width: '8px',
-                            height: '8px',
-                            borderRadius: '50%',
-                            background: idx === currentVideoIndex ? '#2563eb' : '#d1d5db',
-                            transition: 'background 0.2s'
-                        }}></div>
-                    ))}
-                    <button onClick={handleNextVideo} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer' }}>
-                        <i className="fa-solid fa-chevron-right"></i>
-                    </button>
-                </div>
-            )}
-
-            {/* Tag Optimization (Middle) */}
-            <TagOptimizationCard
-                video={currentVideo}
-                tags={currentVideo?.tags || []}
-                recommendations={data.niche.topTags}
-            />
-
-            {/* Niche Outliers Carousel (Bottom) */}
-            <div style={{ marginBottom: '24px', marginTop: '40px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                    <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827' }}>Niche Outliers</h3>
-                    <a href="#" style={{ fontSize: '13px', color: '#2563eb', fontWeight: '600' }}>View All</a>
-                </div>
-                <div style={{
-                    display: 'flex',
-                    gap: '16px',
-                    overflowX: 'auto',
-                    paddingBottom: '16px',
-                    scrollbarWidth: 'none'
-                }}>
-                    {/* Mock Outliers - In real app, pass `data.videos` or similar */}
-                    <FeedVideoCard video={{ title: 'How I Grew my Channel', channelName: 'Viral Competitor', views: '1.2M', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg' }} />
-                    <FeedVideoCard video={{ title: 'Stop Doing This on YouTube', channelName: 'YouTube Tips', views: '800K', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg' }} />
-                    <FeedVideoCard video={{ title: 'My Analytics Revealed', channelName: 'Data Nerd', views: '500K', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg' }} />
-                </div>
-            </div>
-
-            {/* Floating Assistant */}
-            <FloatingAssistant context={{
-                channelName: data.channel.title,
-                subscriberCount: data.channel.stats.subscriberCount,
-                viewCount: data.channel.stats.viewCount,
-                videoTitle: currentVideo?.snippet?.title,
-                niche: data.niche.primary
-            }} />
-        </div>
-    );
+    return <SmartFeedContent data={data} userVideos={userVideos} />;
 }

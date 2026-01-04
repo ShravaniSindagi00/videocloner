@@ -82,7 +82,7 @@ export default function BlueprintStudio({ initialVideoUrl = '', initialNiche = '
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    videos: videoIds, // Send normalized objects
+                    videoIds: videoIds, // Send normalized objects (fixed key mismatch)
                     niche: formData.niche,
                     context: { audience: formData.audience }
                 })

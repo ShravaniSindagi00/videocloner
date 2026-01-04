@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Storage } from '@/lib/storage';
 
-const DASHBOARD_VIEWS = ['dashboard', 'trend-radar', 'videos', 'outliers', 'channels', 'daily-ideas', 'keywords', 'audit', 'optimize'];
+const DASHBOARD_VIEWS = ['dashboard', 'trend-radar', 'videos', 'outliers', 'channels', 'daily-ideas', 'keywords', 'audit', 'optimize', 'audience-insights'];
 
 // Navigation item configuration - ALL items now have colors for consistency
 const CORE_NAV_ITEMS = [
@@ -20,6 +20,7 @@ const CORE_NAV_ITEMS = [
 const AUDIT_SECTION = {
   parent: { id: 'audit', icon: 'fa-clipboard-check', label: 'Channel Audit', color: '#3b82f6' },
   children: [
+    { id: 'audience-insights', icon: 'fa-users-viewfinder', label: 'Audience Insights', color: '#10b981' },
     { id: 'optimize', icon: 'fa-wand-magic-sparkles', label: 'Optimize', color: '#db2777' },
   ]
 };
@@ -125,7 +126,17 @@ function NavigationContent({
       'blueprint-studio': '/blueprint-studio',
     };
 
-    return pathname === routeMap[view] || pathname.startsWith(routeMap[view] + '/');
+    // Special handling for audience-insights which is a query param on home
+    if (view === 'audience-insights') {
+      return activeView === 'audience-insights' || currentView === 'audience-insights';
+    }
+
+    // Special handling for audit if url has view=audit
+    if (view === 'audit') {
+      return activeView === 'audit' || currentView === 'audit';
+    }
+
+    return pathname === routeMap[view] || (routeMap[view] && pathname.startsWith(routeMap[view] + '/'));
   };
 
   // NavItem with micro-animation on hover

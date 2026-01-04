@@ -404,7 +404,10 @@ function CompetitorAnalyticsContent() {
                             {['instagram', 'tiktok', 'youtube'].map(p => (
                                 <button
                                     key={p}
+                                    disabled={!competitor}
                                     onClick={() => {
+                                        if (!competitor) return;
+
                                         const linkedCreator = allCreators.find(c =>
                                             c.platform === p &&
                                             (
@@ -424,7 +427,7 @@ function CompetitorAnalyticsContent() {
                                         padding: '8px 16px',
                                         fontSize: '13px',
                                         fontWeight: '600',
-                                        color: platform === p ? 'white' : '#6b7280',
+                                        color: platform === p ? 'white' : (!competitor ? '#d1d5db' : '#6b7280'),
                                         background: platform === p ?
                                             (p === 'youtube' ? 'linear-gradient(135deg, #ef4444, #dc2626)' :
                                                 p === 'instagram' ? 'linear-gradient(135deg, #ec4899, #db2777)' :
@@ -432,7 +435,7 @@ function CompetitorAnalyticsContent() {
                                             : 'transparent',
                                         border: 'none',
                                         borderRadius: '6px',
-                                        cursor: 'pointer',
+                                        cursor: !competitor ? 'not-allowed' : 'pointer',
                                         textTransform: 'capitalize',
                                         transition: 'all 0.2s ease',
                                         display: 'flex',

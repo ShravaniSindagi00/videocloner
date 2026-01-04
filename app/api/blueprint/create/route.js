@@ -19,7 +19,7 @@ export async function POST(req) {
         console.log('[Blueprint API] Creating job for videoIds:', videoIds);
 
         const job = await BlueprintEngine.createJob({
-            videoIds,
+            videos: videoIds, // Map API param 'videoIds' to Engine param 'videos'
             niche: niche || 'general',
             context: context || {}
         });

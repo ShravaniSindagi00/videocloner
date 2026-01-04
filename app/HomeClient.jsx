@@ -32,7 +32,7 @@ import { extractHandleFromUrl, determineGenre } from '@/lib/utils';
 
 export default function HomeClient() {
     const searchParams = useSearchParams();
-    const DASHBOARD_VIEWS = ['dashboard', 'trend-radar', 'videos', 'outliers', 'channels', 'daily-ideas', 'keywords', 'audit', 'optimize', 'transcripts']; // Added DASHBOARD_VIEWS
+    const DASHBOARD_VIEWS = ['dashboard', 'trend-radar', 'videos', 'outliers', 'channels', 'daily-ideas', 'keywords', 'audit', 'optimize', 'transcripts', 'audience-insights']; // Added DASHBOARD_VIEWS
     const [currentView, setCurrentView] = useState('dashboard');
 
     const [creators, setCreators] = useState([]);
@@ -399,7 +399,10 @@ export default function HomeClient() {
                 return <KeywordResearchView />;
 
             case 'audit':
-                return <SmartFeedView />;
+                return <ChannelAuditView initialTab={searchParams.get('tab') || 'overview'} />;
+
+            case 'audience-insights':
+                return <ChannelAuditView initialTab="audience" />;
 
             case 'optimize':
                 return <OptimizeView />;

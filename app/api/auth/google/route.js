@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 const SCOPES = [
     'https://www.googleapis.com/auth/youtube.readonly',
+    'https://www.googleapis.com/auth/yt-analytics.readonly',
     'https://www.googleapis.com/auth/youtube.force-ssl' // Needed for real channel management if expanded later
 ];
 

@@ -4,8 +4,10 @@ import { useState, useEffect } from 'react';
 import GoogleAuthButton from '../auth/GoogleAuthButton';
 import ScoreGauge from '../ui/ScoreGauge';
 import { Storage } from '@/lib/storage';
+import AudienceInsights from './AudienceInsights';
+import { SmartFeedContent } from '../feed/SmartFeedView';
 
-export default function ChannelAuditView() {
+export default function ChannelAuditView({ initialTab = 'overview' }) {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -69,6 +71,8 @@ export default function ChannelAuditView() {
         console.log('✅ YouTube data synced to My Social:', youtubeData);
     };
 
+    const [activeTab, setActiveTab] = useState(initialTab);
+
     if (loading) {
         return (
             <div style={{ padding: '40px', textAlign: 'center' }}>
@@ -125,88 +129,155 @@ export default function ChannelAuditView() {
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 20px' }}>
 
             {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '40px' }}>
-                <img
-                    src={data.channel.thumbnail}
-                    alt="Channel Avatar"
-                    style={{ width: '80px', height: '80px', borderRadius: '50%', border: '4px solid white', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
-                />
-                <div>
-                    <h1 style={{ fontSize: '32px', fontWeight: '800', color: '#111827', marginBottom: '8px' }}>
-                        {data.channel.title}
-                    </h1>
-                    <div style={{ display: 'flex', gap: '16px', color: '#6b7280', fontSize: '14px' }}>
-                        <span><i className="fa-solid fa-users"></i> {parseInt(data.channel.stats.subscriberCount).toLocaleString()} Subs</span>
-                        <span><i className="fa-solid fa-eye"></i> {parseInt(data.channel.stats.viewCount).toLocaleString()} Views</span>
-                    </div>
-                </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
-
-                {/* Score Card */}
-                <div style={{ background: 'white', padding: '32px', borderRadius: '16px', border: '1px solid #e5e7eb', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                    <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#374151', marginBottom: '24px', alignSelf: 'flex-start' }}>Channel Grade</h3>
-                    <ScoreGauge score={data.audit.score} label="Overall Health" />
-                    <p style={{ marginTop: '24px', textAlign: 'center', color: '#6b7280', fontSize: '14px' }}>
-                        Your channel is performing in the top {data.audit.score > 70 ? '10%' : '30%'} of similar channels.
-                    </p>
-                </div>
-
-                {/* Niche Card */}
-                <div style={{ background: 'white', padding: '32px', borderRadius: '16px', border: '1px solid #e5e7eb' }}>
-                    <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#374151', marginBottom: '24px' }}>Niche Detection</h3>
-
-                    <div style={{ marginBottom: '24px' }}>
-                        <div style={{ fontSize: '12px', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '4px' }}>Primary Topic</div>
-                        <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', textTransform: 'capitalize' }}>
-                            {data.niche.primary}
-                        </div>
-                    </div>
-
-                    <div style={{ marginBottom: '24px' }}>
-                        <div style={{ fontSize: '12px', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '8px' }}>Top Keywords</div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                            {data.niche.topTags.map(tag => (
-                                <span key={tag} style={{
-                                    background: '#eff6ff',
-                                    color: '#2563eb',
-                                    padding: '6px 12px',
-                                    borderRadius: '20px',
-                                    fontSize: '13px',
-                                    fontWeight: '500'
-                                }}>
-                                    #{tag}
-                                </span>
-                            ))}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+                    <img
+                        src={data.channel.thumbnail}
+                        alt="Channel Avatar"
+                        style={{ width: '80px', height: '80px', borderRadius: '50%', border: '4px solid white', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
+                    />
+                    <div>
+                        <h1 style={{ fontSize: '32px', fontWeight: '800', color: '#111827', marginBottom: '8px' }}>
+                            {data.channel.title}
+                        </h1>
+                        <div style={{ display: 'flex', gap: '16px', color: '#6b7280', fontSize: '14px' }}>
+                            <span><i className="fa-solid fa-users"></i> {parseInt(data.channel.stats.subscriberCount).toLocaleString()} Subs</span>
+                            <span><i className="fa-solid fa-eye"></i> {parseInt(data.channel.stats.viewCount).toLocaleString()} Views</span>
                         </div>
                     </div>
                 </div>
-
-                {/* Checklist */}
-                <div style={{ background: 'white', padding: '32px', borderRadius: '16px', border: '1px solid #e5e7eb', gridColumn: '1 / -1' }}>
-                    <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#374151', marginBottom: '24px' }}>Optimization Checklist</h3>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '24px' }}>
-                        <ChecklistItem
-                            label="Consistent Title Length"
-                            status={data.audit.checklist.avgTitleLength >= 20 && data.audit.checklist.avgTitleLength <= 70}
-                            detail={`Avg: ${data.audit.checklist.avgTitleLength} chars`}
-                        />
-                        <ChecklistItem
-                            label="Description SEO"
-                            status={data.audit.checklist.descLength > 100}
-                            detail={data.audit.checklist.descLength > 100 ? 'Good length' : 'Too short'}
-                        />
-                        <ChecklistItem
-                            label="Upload Consistency"
-                            status={data.audit.checklist.videoCount > 5}
-                            detail={`${data.audit.checklist.videoCount} videos analyzed`}
-                        />
-                    </div>
-                </div>
-
+                <button
+                    onClick={async () => {
+                        if (confirm('Are you sure you want to disconnect your YouTube channel?')) {
+                            // Clear cookie via API or client-side if possible (cookies().set not avail in client)
+                            // We use a server action or just a fetch to a logout route, but simpler here:
+                            document.cookie = 'yt_access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+                            window.location.reload();
+                        }
+                    }}
+                    style={{
+                        padding: '8px 16px',
+                        fontSize: '13px',
+                        color: '#ef4444',
+                        background: 'white',
+                        border: '1px solid #fee2e2',
+                        borderRadius: '8px',
+                        cursor: 'pointer',
+                        fontWeight: '600',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        transition: 'all 0.2s'
+                    }}
+                    className="hover:bg-red-50"
+                >
+                    <i className="fa-solid fa-link-slash"></i>
+                    Disconnect
+                </button>
             </div>
+
+            {/* Tabs */}
+            <div className="flex gap-6 border-b border-gray-200 mb-8 overflow-x-auto">
+                <button
+                    onClick={() => setActiveTab('overview')}
+                    className={`pb-4 px-2 font-medium text-sm transition-colors whitespace-nowrap ${activeTab === 'overview'
+                        ? 'text-blue-600 border-b-2 border-blue-600'
+                        : 'text-gray-500 hover:text-gray-700'
+                        }`}
+                >
+                    Overview
+                </button>
+                <button
+                    onClick={() => setActiveTab('audience')}
+                    className={`pb-4 px-2 font-medium text-sm transition-colors whitespace-nowrap ${activeTab === 'audience'
+                        ? 'text-blue-600 border-b-2 border-blue-600'
+                        : 'text-gray-500 hover:text-gray-700'
+                        }`}
+                >
+                    Explore Your Audience
+                </button>
+                <button
+                    onClick={() => setActiveTab('tools')}
+                    className={`pb-4 px-2 font-medium text-sm transition-colors whitespace-nowrap ${activeTab === 'tools'
+                        ? 'text-blue-600 border-b-2 border-blue-600'
+                        : 'text-gray-500 hover:text-gray-700'
+                        }`}
+                >
+                    Content Tools
+                </button>
+            </div>
+
+            {activeTab === 'overview' ? (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
+
+                    {/* Score Card */}
+                    <div style={{ background: 'white', padding: '32px', borderRadius: '16px', border: '1px solid #e5e7eb', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                        <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#374151', marginBottom: '24px', alignSelf: 'flex-start' }}>Channel Grade</h3>
+                        <ScoreGauge score={data.audit.score} label="Overall Health" />
+                        <p style={{ marginTop: '24px', textAlign: 'center', color: '#6b7280', fontSize: '14px' }}>
+                            Your channel is performing in the top {data.audit.score > 70 ? '10%' : '30%'} of similar channels.
+                        </p>
+                    </div>
+
+                    {/* Niche Card */}
+                    <div style={{ background: 'white', padding: '32px', borderRadius: '16px', border: '1px solid #e5e7eb' }}>
+                        <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#374151', marginBottom: '24px' }}>Niche Detection</h3>
+
+                        <div style={{ marginBottom: '24px' }}>
+                            <div style={{ fontSize: '12px', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '4px' }}>Primary Topic</div>
+                            <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', textTransform: 'capitalize' }}>
+                                {data.niche.primary}
+                            </div>
+                        </div>
+
+                        <div style={{ marginBottom: '24px' }}>
+                            <div style={{ fontSize: '12px', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '8px' }}>Top Keywords</div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                {data.niche.topTags.map(tag => (
+                                    <span key={tag} style={{
+                                        background: '#eff6ff',
+                                        color: '#2563eb',
+                                        padding: '6px 12px',
+                                        borderRadius: '20px',
+                                        fontSize: '13px',
+                                        fontWeight: '500'
+                                    }}>
+                                        #{tag}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Checklist */}
+                    <div style={{ background: 'white', padding: '32px', borderRadius: '16px', border: '1px solid #e5e7eb', gridColumn: '1 / -1' }}>
+                        <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#374151', marginBottom: '24px' }}>Optimization Checklist</h3>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '24px' }}>
+                            <ChecklistItem
+                                label="Consistent Title Length"
+                                status={data.audit.checklist.avgTitleLength >= 20 && data.audit.checklist.avgTitleLength <= 70}
+                                detail={`Avg: ${data.audit.checklist.avgTitleLength} chars`}
+                            />
+                            <ChecklistItem
+                                label="Description SEO"
+                                status={data.audit.checklist.descLength > 100}
+                                detail={data.audit.checklist.descLength > 100 ? 'Good length' : 'Too short'}
+                            />
+                            <ChecklistItem
+                                label="Upload Consistency"
+                                status={data.audit.checklist.videoCount > 5}
+                                detail={`${data.audit.checklist.videoCount} videos analyzed`}
+                            />
+                        </div>
+                    </div>
+
+                </div>
+            ) : activeTab === 'audience' ? (
+                <AudienceInsights />
+            ) : (
+                <SmartFeedContent data={data} userVideos={data.videos} />
+            )}
         </div>
     );
 }
