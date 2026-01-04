@@ -25,6 +25,7 @@ const AUDIT_SECTION = {
 };
 
 const MORE_TOOLS_ITEMS = [
+  { id: 'new-chat', icon: 'fa-comments', label: 'New Chat', color: '#10b981' },
   { id: 'outliers', icon: 'fa-chart-line', label: 'Outliers', color: '#ef4444' },
   { id: 'trend-radar', icon: 'fa-tower-broadcast', label: 'Trend Radar', color: '#06b6d4' },
   { id: 'daily-ideas', icon: 'fa-lightbulb', label: 'Daily Ideas', color: '#eab308' },
@@ -82,6 +83,7 @@ function NavigationContent({
     }
 
     const routes = {
+      'new-chat': '/new-chat',
       scripts: '/scripts',
       watchlist: '/watchlist',
       'my-social': '/my-social',
@@ -109,6 +111,7 @@ function NavigationContent({
     }
 
     const routeMap = {
+      'new-chat': '/new-chat',
       channels: '/channels',
       scripts: '/scripts',
       watchlist: '/watchlist',
