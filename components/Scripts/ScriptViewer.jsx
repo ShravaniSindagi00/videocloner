@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { saveIdea } from '@/lib/idea-inbox';
-import KeywordPanel from '@/components/scripts/KeywordPanel';
+import KeywordPanel from './KeywordPanel';
 
 export default function ScriptViewer({ content, onReset, onSave }) {
     const [editableContent, setEditableContent] = useState(content);
