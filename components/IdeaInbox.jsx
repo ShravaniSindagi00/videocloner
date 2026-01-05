@@ -16,8 +16,8 @@ export default function IdeaInbox({ isOpen, onToggle }) {
         loadRecentIdeas();
     }, []);
 
-    const loadRecentIdeas = () => {
-        const ideas = getIdeas();
+    const loadRecentIdeas = async () => {
+        const ideas = await getIdeas();
         setRecentIdeas(ideas.slice(0, 5));
     };
 
