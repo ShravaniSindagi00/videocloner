@@ -140,6 +140,7 @@ export default function NewChatPage() {
     const [messages, setMessages] = useState([]);
     const [inputValue, setInputValue] = useState('');
     const [isTyping, setIsTyping] = useState(false);
+    const [videoTranscript, setVideoTranscript] = useState('')
     const endRef = useRef(null);
     const textareaRef = useRef(null);
 
@@ -153,11 +154,47 @@ export default function NewChatPage() {
         textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 200) + 'px';
     }, [inputValue]);
 
+    const extractYoutubeVideoId = (text) => {
+        const regex = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+        const match = text.match(regex);
+        return match ? match[1] : null;
+    };
+
+    const handleYoutubeVideo = async (videoId) => {
+        try {
+            const response = await fetch('/api/social/transcript', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ videoId, platform: 'youtube' })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                setVideoTranscript(data);
+                return data.transcript
+            }
+        } catch (error) {
+            console.error("Error fetching YouTube transcript:", error);
+        }
+    };
+
     const send = async (content) => {
         if (!content.trim()) return;
 
+        let apiContent = content;
+        const videoId = extractYoutubeVideoId(content);
+        if (videoId) {
+            const transcript = await handleYoutubeVideo(videoId);
+            console.log(transcript, "transcript")
+            if (transcript) {
+                apiContent = `The following is the users query ${content} and transcript of the given video ${transcript} do the analsysis the user has asked`
+            }
+        }
+
         const userMsg = { id: Date.now(), role: 'user', content };
-        const newHistory = [...messages, { role: 'user', content }];
+        const newHistory = [...messages, { role: 'user', content: apiContent }];
 
         setMessages((p) => [...p, userMsg]);
         setInputValue('');
