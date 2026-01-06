@@ -42,8 +42,8 @@ export default function ScoreGauge({ score, size = 120, label = 'Score' }) {
                 />
             </svg>
             <div style={{ position: 'absolute', textAlign: 'center' }}>
-                <div style={{ fontSize: size * 0.25, fontWeight: '700', color: '#1f2937' }}>{score}</div>
-                {label && <div style={{ fontSize: size * 0.1, color: '#6b7280', textTransform: 'uppercase' }}>{label}</div>}
+                <div style={{ fontSize: size * 0.20, fontWeight: '700', color: '#1f2937' }}>{score}</div>
+                {label && <div style={{ fontSize: size * 0.075, color: '#6b7280', textTransform: 'uppercase' }}>{label}</div>}
             </div>
         </div>
     );

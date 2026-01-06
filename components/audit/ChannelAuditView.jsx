@@ -177,31 +177,71 @@ export default function ChannelAuditView({ initialTab = 'overview' }) {
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-6 border-b border-gray-200 mb-8 overflow-x-auto">
+            <div
+                style={{
+                    display: 'flex',
+                    gap: 24,
+                    borderBottom: '1px solid #e5e7eb',
+                    marginBottom: 32,
+                    overflowX: 'auto'
+                }}
+            >
                 <button
                     onClick={() => setActiveTab('overview')}
-                    className={`pb-4 px-2 font-medium text-sm transition-colors whitespace-nowrap ${activeTab === 'overview'
-                        ? 'text-blue-600 border-b-2 border-blue-600'
-                        : 'text-gray-500 hover:text-gray-700'
-                        }`}
+                    style={{
+                        paddingBottom: 16,
+                        paddingLeft: 8,
+                        paddingRight: 8,
+                        fontSize: 14,
+                        fontWeight: 500,
+                        whiteSpace: 'nowrap',
+                        background: 'transparent',
+                        border: 'none',
+                        borderBottom: activeTab === 'overview' ? '2px solid #2563eb' : '2px solid transparent',
+                        color: activeTab === 'overview' ? '#2563eb' : '#6b7280',
+                        cursor: 'pointer',
+                        transition: 'color 0.2s ease, border-color 0.2s ease'
+                    }}
                 >
                     Overview
                 </button>
+
                 <button
                     onClick={() => setActiveTab('audience')}
-                    className={`pb-4 px-2 font-medium text-sm transition-colors whitespace-nowrap ${activeTab === 'audience'
-                        ? 'text-blue-600 border-b-2 border-blue-600'
-                        : 'text-gray-500 hover:text-gray-700'
-                        }`}
+                    style={{
+                        paddingBottom: 16,
+                        paddingLeft: 8,
+                        paddingRight: 8,
+                        fontSize: 14,
+                        fontWeight: 500,
+                        whiteSpace: 'nowrap',
+                        background: 'transparent',
+                        border: 'none',
+                        borderBottom: activeTab === 'audience' ? '2px solid #2563eb' : '2px solid transparent',
+                        color: activeTab === 'audience' ? '#2563eb' : '#6b7280',
+                        cursor: 'pointer',
+                        transition: 'color 0.2s ease, border-color 0.2s ease'
+                    }}
                 >
                     Explore Your Audience
                 </button>
+
                 <button
                     onClick={() => setActiveTab('tools')}
-                    className={`pb-4 px-2 font-medium text-sm transition-colors whitespace-nowrap ${activeTab === 'tools'
-                        ? 'text-blue-600 border-b-2 border-blue-600'
-                        : 'text-gray-500 hover:text-gray-700'
-                        }`}
+                    style={{
+                        paddingBottom: 16,
+                        paddingLeft: 8,
+                        paddingRight: 8,
+                        fontSize: 14,
+                        fontWeight: 500,
+                        whiteSpace: 'nowrap',
+                        background: 'transparent',
+                        border: 'none',
+                        borderBottom: activeTab === 'tools' ? '2px solid #2563eb' : '2px solid transparent',
+                        color: activeTab === 'tools' ? '#2563eb' : '#6b7280',
+                        cursor: 'pointer',
+                        transition: 'color 0.2s ease, border-color 0.2s ease'
+                    }}
                 >
                     Content Tools
                 </button>

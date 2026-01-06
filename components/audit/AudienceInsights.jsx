@@ -21,60 +21,92 @@ export default function AudienceInsights() {
                 const json = await res.json();
                 setData(json);
             } catch (err) {
-                console.error(err);
                 setError(err.message);
             } finally {
                 setLoading(false);
             }
         };
-
         fetchInsights();
     }, []);
 
-    if (loading) return <div className="p-8 text-center text-gray-500">Loading audience insights...</div>;
+    if (loading) {
+        return (
+            <div style={{ padding: 32, textAlign: 'center', color: '#6b7280' }}>
+                Loading audience insights...
+            </div>
+        );
+    }
 
     if (error || !data?.hasData) {
         return (
-            <div className="bg-blue-50 p-6 rounded-xl border border-blue-100 text-center">
-                <div className="text-xl mb-2 text-blue-600">
-                    <i className="fa-solid fa-chart-simple"></i>
+            <div style={{
+                background: '#eff6ff',
+                padding: 24,
+                borderRadius: 16,
+                border: '1px solid #dbeafe',
+                textAlign: 'center'
+            }}>
+                <div style={{ fontSize: 20, marginBottom: 8, color: '#2563eb' }}>
+                    <i className="fa-solid fa-chart-simple" />
                 </div>
-                <h3 className="text-lg font-semibold text-gray-800 mb-2">No Audience Data Yet</h3>
-                <p className="text-gray-600 max-w-md mx-auto mb-4">
+                <h3 style={{ fontSize: 18, fontWeight: 600, color: '#1f2937', marginBottom: 8 }}>
+                    No Audience Data Yet
+                </h3>
+                <p style={{
+                    color: '#4b5563',
+                    maxWidth: 480,
+                    margin: '0 auto 16px',
+                    lineHeight: 1.6
+                }}>
                     YouTube API requires more permission or your channel needs more historical traffic to generate demographic reports.
                 </p>
-                <div className="text-sm text-blue-600 bg-white inline-block px-4 py-2 rounded-lg border border-blue-200">
-                    Try reconnecting your channel to grant "Analytics" permissions.
+                <div style={{
+                    fontSize: 14,
+                    color: '#2563eb',
+                    background: '#ffffff',
+                    display: 'inline-block',
+                    padding: '8px 16px',
+                    borderRadius: 12,
+                    border: '1px solid #bfdbfe'
+                }}>
+                    Try reconnecting your channel to grant “Analytics” permissions.
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
+        <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gap: 24
+        }}>
             {/* Age Distribution */}
-            <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-                <h3 className="text-lg font-bold text-gray-800 mb-4">Age Distribution</h3>
-                <div className="h-64">
+            <Card>
+                <Title>Age Distribution</Title>
+                <div style={{ height: 256 }}>
                     <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={data.age}>
                             <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
                             <YAxis fontSize={12} tickLine={false} axisLine={false} unit="%" />
                             <Tooltip
-                                contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}
+                                contentStyle={{
+                                    borderRadius: 8,
+                                    border: 'none',
+                                    boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
+                                }}
                                 cursor={{ fill: '#f3f4f6' }}
                             />
                             <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                         </BarChart>
                     </ResponsiveContainer>
                 </div>
-            </div>
+            </Card>
 
             {/* Gender Distribution */}
-            <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-                <h3 className="text-lg font-bold text-gray-800 mb-4">Gender Split</h3>
-                <div className="h-64">
+            <Card>
+                <Title>Gender Split</Title>
+                <div style={{ height: 256 }}>
                     <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                             <Pie
@@ -86,8 +118,8 @@ export default function AudienceInsights() {
                                 paddingAngle={5}
                                 dataKey="value"
                             >
-                                {data.gender.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                {data.gender.map((_, i) => (
+                                    <Cell key={i} fill={COLORS[i % COLORS.length]} />
                                 ))}
                             </Pie>
                             <Tooltip />
@@ -95,31 +127,66 @@ export default function AudienceInsights() {
                         </PieChart>
                     </ResponsiveContainer>
                 </div>
-            </div>
+            </Card>
 
             {/* Geography Table */}
-            <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm md:col-span-2">
-                <h3 className="text-lg font-bold text-gray-800 mb-4">Top Countries</h3>
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm text-gray-600">
-                        <thead className="bg-gray-50 text-xs uppercase font-semibold text-gray-500">
-                            <tr>
-                                <th className="px-4 py-3 rounded-l-lg">Country Code</th>
-                                <th className="px-4 py-3 rounded-r-lg text-right">Views</th>
+            <Card wide>
+                <Title>Top Countries</Title>
+                <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, color: '#4b5563' }}>
+                        <thead>
+                            <tr style={{ background: '#f9fafb', fontSize: 12, textTransform: 'uppercase', color: '#6b7280' }}>
+                                <th style={{ padding: '12px 16px', textAlign: 'left', borderRadius: '8px 0 0 8px' }}>
+                                    Country Code
+                                </th>
+                                <th style={{ padding: '12px 16px', textAlign: 'right', borderRadius: '0 8px 8px 0' }}>
+                                    Views
+                                </th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody>
                             {data.country.map((country) => (
-                                <tr key={country.name} className="hover:bg-gray-50">
-                                    <td className="px-4 py-3 font-medium text-gray-900">{country.name}</td>
-                                    <td className="px-4 py-3 text-right">{country.value.toLocaleString()}</td>
+                                <tr key={country.name} style={{ borderTop: '1px solid #f3f4f6' }}>
+                                    <td style={{ padding: '12px 16px', fontWeight: 500, color: '#111827' }}>
+                                        {country.name}
+                                    </td>
+                                    <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                                        {country.value.toLocaleString()}
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
-            </div>
-
+            </Card>
         </div>
+    );
+}
+
+function Card({ children, wide }) {
+    return (
+        <div style={{
+            background: '#ffffff',
+            padding: 24,
+            borderRadius: 16,
+            border: '1px solid #e5e7eb',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
+            gridColumn: wide ? '1 / -1' : undefined
+        }}>
+            {children}
+        </div>
+    );
+}
+
+function Title({ children }) {
+    return (
+        <h3 style={{
+            fontSize: 18,
+            fontWeight: 700,
+            color: '#1f2937',
+            marginBottom: 16
+        }}>
+            {children}
+        </h3>
     );
 }
