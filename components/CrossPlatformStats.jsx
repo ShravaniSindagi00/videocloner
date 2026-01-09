@@ -19,6 +19,9 @@ export default function CrossPlatformStats({ video }) {
     const [manualLinkUrl, setManualLinkUrl] = useState('');
     const [showLinkInput, setShowLinkInput] = useState(null);
     const [explanation, setExplanation] = useState('');
+    const [scanResults, setScanResults] = useState([]);
+    const [scanPlatform, setScanPlatform] = useState(null);
+    const [scanHandle, setScanHandle] = useState('');
 
     // Hover states
     const [hoveredLinkCard, setHoveredLinkCard] = useState(null);
@@ -166,6 +169,50 @@ export default function CrossPlatformStats({ video }) {
         }
         loadMatches();
     }
+
+    const handleAutoScan = async (platform) => {
+        if (!scanHandle) {
+            alert('Please enter a handle to scan');
+            return;
+        }
+        setLoading(true);
+        setScanResults([]);
+        console.log('[CrossPlatformStats] Starting Auto Scan for:', platform, scanHandle);
+
+        try {
+            // We need the source transcript. For now, use description as proxy.
+            const sourceText = video.description || video.title || '';
+            console.log('[CrossPlatformStats] Source text length:', sourceText.length);
+            console.log('[CrossPlatformStats] Source published at:', video.publishedAt);
+
+            const res = await fetch('/api/social/match', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sourceTranscript: sourceText,
+                    sourcePublishedAt: video.publishedAt,  // NEW: For date filtering
+                    targetPlatform: platform,
+                    targetHandle: scanHandle,
+                    dateWindowDays: 1  // ±1 day
+                })
+            });
+
+            const data = await res.json();
+            console.log('[CrossPlatformStats] Match API response:', data);
+
+            if (data.matches && data.matches.length > 0) {
+                setScanResults(data.matches);
+            } else {
+                alert('No matches found. Try a different handle or check the console for errors.');
+            }
+        } catch (e) {
+            console.error('[CrossPlatformStats] Auto scan error:', e);
+            alert('Scan failed: ' + e.message);
+        } finally {
+            setLoading(false);
+            setScanPlatform(null);
+        }
+    };
 
     const styles = {
         container: { animation: 'fadeIn 0.5s ease-out' },
@@ -330,18 +377,56 @@ export default function CrossPlatformStats({ video }) {
                                         </button>
                                     </div>
                                 </div>
+                            ) : scanPlatform === platform ? (
+                                <div style={styles.inputContainer}>
+                                    <input
+                                        type="text"
+                                        style={styles.input}
+                                        placeholder={`Enter ${platform} handle (e.g. @username)...`}
+                                        value={scanHandle}
+                                        onChange={e => setScanHandle(e.target.value.replace('@', ''))}
+                                        autoFocus
+                                    />
+                                    <div style={styles.buttonGroup}>
+                                        <button
+                                            onClick={() => handleAutoScan(platform)}
+                                            disabled={loading}
+                                            style={{
+                                                ...styles.confirmButton,
+                                                opacity: loading ? 0.7 : 1,
+                                                backgroundColor: '#10b981'
+                                            }}
+                                        >
+                                            {loading ? 'Scanning...' : '🔍 Scan'}
+                                        </button>
+                                        <button onClick={() => setScanPlatform(null)} style={styles.cancelButton}>
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </div>
                             ) : (
                                 <div>
                                     <p style={styles.noLinkText}>No {platform} version linked</p>
-                                    <button
-                                        onClick={() => setShowLinkInput(platform)}
-                                        style={{
-                                            ...styles.addLinkButton,
-                                            textDecoration: hoveredAddCard === platform ? 'underline' : 'none'
-                                        }}
-                                    >
-                                        + Add Manual Link
-                                    </button>
+                                    <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+                                        <button
+                                            onClick={() => setShowLinkInput(platform)}
+                                            style={{
+                                                ...styles.addLinkButton,
+                                                textDecoration: hoveredAddCard === platform ? 'underline' : 'none'
+                                            }}
+                                        >
+                                            + Manual Link
+                                        </button>
+                                        <button
+                                            onClick={() => setScanPlatform(platform)}
+                                            style={{
+                                                ...styles.addLinkButton,
+                                                color: '#10b981'
+                                            }}
+                                        >
+                                            🔍 Auto Scan
+                                        </button>
+                                    </div>
                                 </div>
                             )}
                         </div>
@@ -360,8 +445,82 @@ export default function CrossPlatformStats({ video }) {
                 </div>
             )}
 
-
-
-        </div>
+            {/* Scan Results Section */}
+            {scanResults.length > 0 && (
+                <div style={{ marginTop: '2rem' }}>
+                    <h4 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '1rem', color: '#10b981' }}>
+                        🔍 Scan Results ({scanResults.length} potential matches)
+                    </h4>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
+                        {scanResults.map((result, idx) => (
+                            <div key={idx} style={{
+                                border: '1px solid #d1fae5',
+                                borderRadius: '0.5rem',
+                                padding: '1rem',
+                                backgroundColor: '#ecfdf5'
+                            }}>
+                                <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                                    <img
+                                        src={result.video.thumbnail}
+                                        alt={result.video.title}
+                                        style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: '0.25rem' }}
+                                    />
+                                    <div style={{ flex: 1 }}>
+                                        <p style={{ fontWeight: 500, fontSize: '0.875rem', lineHeight: 1.3, margin: 0 }}>
+                                            {result.video.title.substring(0, 60)}...
+                                        </p>
+                                        <p style={{ fontSize: '0.75rem', color: '#6b7280', margin: '0.25rem 0' }}>
+                                            {result.video.views?.toLocaleString()} views • {result.video.likes?.toLocaleString()} likes
+                                        </p>
+                                    </div>
+                                </div>
+                                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.5rem' }}>
+                                    <span style={{
+                                        backgroundColor: result.similarityScore >= 40 ? '#10b981' : result.similarityScore >= 25 ? '#f59e0b' : '#ef4444',
+                                        color: 'white',
+                                        padding: '0.125rem 0.5rem',
+                                        borderRadius: '9999px',
+                                        fontSize: '0.75rem',
+                                        fontWeight: 600
+                                    }}>
+                                        {result.similarityScore}% Match
+                                    </span>
+                                    <span style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                                        {result.pacing} WPM
+                                    </span>
+                                </div>
+                                <p style={{ fontSize: '0.75rem', color: '#374151', margin: 0, lineHeight: 1.4 }}>
+                                    "{result.transcriptSnippet}"
+                                </p>
+                                <button
+                                    onClick={() => {
+                                        VideoMatcher.addManualLink(video.id, {
+                                            ...result.video,
+                                            metrics: { engagement: result.similarityScore / 100, multiplier: 1 },
+                                            matchType: 'auto-scan',
+                                            similarityScore: result.similarityScore
+                                        });
+                                        setScanResults([]);
+                                        loadMatches();
+                                    }}
+                                    style={{
+                                        marginTop: '0.75rem',
+                                        padding: '0.5rem 1rem',
+                                        backgroundColor: '#2563eb',
+                                        color: 'white',
+                                        border: 'none',
+                                        borderRadius: '0.25rem',
+                                        cursor: 'pointer',
+                                        fontSize: '0.875rem',
+                                        width: '100%'
+                                    }}
+                                >
+                                    + Link This Video
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}        </div>
     );
 }
