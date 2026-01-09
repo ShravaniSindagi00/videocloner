@@ -3,6 +3,7 @@ import { YoutubeTranscript } from 'youtube-transcript';
 import axios from 'axios';
 
 const SUPADATA_API_KEY = process.env.SUPADATA_API_KEY;
+
 async function fetchYouTubeTranscript(videoId, duration) {
     let transcript = [];
     let source = 'none';
@@ -56,6 +57,7 @@ async function fetchYouTubeTranscript(videoId, duration) {
 
     return { transcript, source };
 }
+
 export async function POST(req) {
 
     try {
@@ -85,35 +87,79 @@ export async function POST(req) {
             }
         }
 
-        else if (platform === 'instagram') {
-            if (!url) throw new Error('Instagram URL is required');
+        else if (platform === 'instagram' || platform === 'tiktok') {
+            if (!url) throw new Error(`${platform} URL is required`);
             try {
-                const { data } = await axios.get(
-                    `https://api.supadata.ai/v1/instagram/transcript?url=${encodeURIComponent(url)}`,
-                    { headers: { 'x-api-key': SUPADATA_API_KEY || '' } }
-                );
-                // Supadata usually returns content or text field
-                fullText = data.content || data.text || data.transcript || '';
-                source = 'supadata-ig';
-            } catch (e) {
-                console.warn('[SocialTranscript] IG error:', e.message);
-                fullText = "Instagram transcript not available via API.";
-                source = 'error';
-            }
-        }
+                console.log(`[SocialTranscript] Fetching ${platform} transcript via Universal API for:`, url);
 
-        else if (platform === 'tiktok') {
-            if (!url) throw new Error('TikTok URL is required');
-            try {
-                const { data } = await axios.get(
-                    `https://api.supadata.ai/v1/tiktok/transcript?url=${encodeURIComponent(url)}`,
-                    { headers: { 'x-api-key': SUPADATA_API_KEY || '' } }
+                // 1. Initiate Transcript Request
+                const { data: initialData } = await axios.get(
+                    `https://api.supadata.ai/v1/transcript`,
+                    {
+                        params: {
+                            url: url,
+                            text: true, // Request plain text directly
+                            mode: 'auto' // Try native first, fallback to AI
+                        },
+                        headers: { 'x-api-key': SUPADATA_API_KEY || '' }
+                    }
                 );
-                fullText = data.content || data.text || data.transcript || '';
-                source = 'supadata-tt';
+
+                console.log('[SocialTranscript] Initial response:', JSON.stringify(initialData, null, 2));
+
+                // 2. Handle Immediate vs Async Response
+                if (initialData.jobId) {
+                    console.log(`[SocialTranscript] Job ID received: ${initialData.jobId}. Polling for results...`);
+
+                    // Simple polling mechanism
+                    const POLL_INTERVAL_MS = 2000;
+                    const MAX_RETRIES = 30; // ~60 seconds max wait
+
+                    let attempts = 0;
+                    let jobComplete = false;
+
+                    while (!jobComplete && attempts < MAX_RETRIES) {
+                        await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
+                        attempts++;
+
+                        try {
+                            const { data: jobData } = await axios.get(
+                                `https://api.supadata.ai/v1/transcript/${initialData.jobId}`,
+                                { headers: { 'x-api-key': SUPADATA_API_KEY || '' } }
+                            );
+
+                            console.log(`[SocialTranscript] Poll #${attempts} status: ${jobData.status}`);
+
+                            if (jobData.status === 'completed') {
+                                fullText = jobData.content || '';
+                                source = `supadata-auto-async`;
+                                jobComplete = true;
+                            } else if (jobData.status === 'failed') {
+                                throw new Error(jobData.error || 'Supadata job failed');
+                            }
+                            // If 'queued' or 'active', continue loop
+                        } catch (pollErr) {
+                            console.warn('[SocialTranscript] Polling error:', pollErr.message);
+                            // Decide if we should break or continue. Usually continue unless network error.
+                        }
+                    }
+
+                    if (!jobComplete) {
+                        throw new Error('Transcript generation timed out');
+                    }
+
+                } else {
+                    // Immediate result
+                    fullText = initialData.content || '';
+                    source = `supadata-auto-immediate`;
+                }
+
             } catch (e) {
-                console.warn('[SocialTranscript] TikTok error:', e.message);
-                fullText = "TikTok transcript not available via API.";
+                console.warn(`[SocialTranscript] ${platform} error:`, e.message);
+                if (e.response) {
+                    console.log('[SocialTranscript] Error response data:', e.response.data);
+                }
+                fullText = `${platform} transcript not available or failed to generate.`;
                 source = 'error';
             }
         }

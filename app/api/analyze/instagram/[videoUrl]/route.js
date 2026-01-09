@@ -11,34 +11,64 @@ export async function POST(request, { params }) {
     let transcriptSegments = [];
 
     // Fetch transcript from ScrapeCreators
+    // Fetch transcript from Supadata
     try {
         const decodedUrl = decodeURIComponent(videoUrl);
         console.log(decodedUrl, "decodedUrl");
-        const { data } = await axios.get(
-            `https://api.scrapecreators.com/v2/instagram/media/transcript?url=${decodedUrl}`,
+        const API_KEY = process.env.SUPADATA_API_KEY;
+
+        const { data: initialData } = await axios.get(
+            `https://api.supadata.ai/v1/transcript`,
             {
-                headers: {
-                    'x-api-key': ''
-                }
+                params: {
+                    url: decodedUrl,
+                    text: true,
+                    mode: 'auto'
+                },
+                headers: { 'x-api-key': API_KEY || '' }
             }
         );
 
-        console.log(data, "instagram data")
-        if (data) {
-            if (typeof data === 'string') {
-                fullText = data;
-            } else if (data.transcript) {
-                fullText = data.transcript;
-            } else if (data.text) {
-                fullText = data.text;
+        console.log(initialData, "instagram data");
+
+        if (initialData) {
+            let text = '';
+            if (initialData.jobId) {
+                // Polling logic
+                console.log(`[Analyze] IG Job ID: ${initialData.jobId}`);
+                const POLL_INTERVAL = 2000;
+                const MAX_ATTEMPTS = 30;
+                let complete = false;
+
+                for (let i = 0; i < MAX_ATTEMPTS && !complete; i++) {
+                    await new Promise(r => setTimeout(r, POLL_INTERVAL));
+                    try {
+                        const { data: jobData } = await axios.get(
+                            `https://api.supadata.ai/v1/transcript/${initialData.jobId}`,
+                            { headers: { 'x-api-key': API_KEY || '' } }
+                        );
+                        if (jobData.status === 'completed') {
+                            text = jobData.content || '';
+                            complete = true;
+                        } else if (jobData.status === 'failed') {
+                            throw new Error('Analysis job failed');
+                        }
+                    } catch (err) {
+                        console.warn('Polling error:', err.message);
+                    }
+                }
+            } else {
+                text = initialData.content || initialData.transcript || initialData.text || '';
             }
+
+            fullText = text;
 
             if (fullText && transcriptSegments.length === 0) {
                 transcriptSegments = [{ text: fullText, offset: 0, duration: 0 }];
             }
         }
     } catch (error) {
-        console.warn('Failed to fetch transcript from ScrapeCreators:', error.message);
+        console.warn('Failed to fetch transcript from Supadata:', error.message);
     }
 
     // Fallback to provided description/caption
