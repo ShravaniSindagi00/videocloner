@@ -1,5 +1,6 @@
 'use client';
 
+import React from 'react';
 import tokens, { components } from '@/lib/design-tokens';
 
 /**
@@ -184,5 +185,4 @@ export function Dropdown({
     );
 }
 
-// Need to import React for useState
-import React from 'react';
+

@@ -2,81 +2,27 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useKeywordAnalyzer } from '@/hooks/useKeywordAnalyzer';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import tokens from '@/lib/design-tokens';
 import Card from '@/components/ui/Card';
 
 // --- Professional Interactive Chart Component with Proper Axes ---
 const InteractiveTrendChart = ({ data, color = '#2563eb', height = 240 }) => {
-    const [hoverIndex, setHoverIndex] = useState(null);
-    const containerRef = useRef(null);
-
-    const max = Math.max(...data);
-    const min = Math.min(...data);
-    const range = max - min || 1;
-
-    // Calculate nice round numbers for Y-axis
-    const yAxisSteps = 5;
-
-    // Determine appropriate step size for nice round numbers
-    const getNiceStepSize = (range) => {
-        const roughStep = range / yAxisSteps;
-        const magnitude = Math.pow(10, Math.floor(Math.log10(roughStep)));
-        const normalized = roughStep / magnitude;
-
-        // Round to nice values: 1, 2, 5, 10
-        let niceNormalized;
-        if (normalized <= 1) niceNormalized = 1;
-        else if (normalized <= 2) niceNormalized = 2;
-        else if (normalized <= 5) niceNormalized = 5;
-        else niceNormalized = 10;
-
-        return niceNormalized * magnitude;
-    };
-
-    const stepSize = getNiceStepSize(range);
-    const yMin = Math.floor(min / stepSize) * stepSize;
-    const yMax = Math.ceil(max / stepSize) * stepSize;
-    const yRange = yMax - yMin || 1;
-
-    const points = useMemo(() => data.map((val, i) => {
-        const x = (i / (data.length - 1)) * 100;
-        const y = 85 - ((val - yMin) / yRange) * 70; // Leave room for labels
-        return { x, y, val };
-    }), [data, yMin, yRange]);
-
-    const polylinePath = points.map(p => `${p.x},${p.y}`).join(' ');
-    const areaPath = `0,90 ${polylinePath} 100,90`;
-
-    // Generate date labels (last 30 days)
-    const getDateLabel = (index) => {
-        const date = new Date();
-        date.setDate(date.getDate() - (data.length - 1 - index));
-        return date;
-    };
-
-    const formatDate = (date) => {
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    };
-
-    // Create Y-axis labels
-    const yAxisLabels = [];
-    for (let i = 0; i <= yAxisSteps; i++) {
-        const value = yMin + (i * stepSize);
-        const yPos = 85 - (i / yAxisSteps) * 70;
-        yAxisLabels.push({ value, yPos });
-    }
-
-    const handleMouseMove = (e) => {
-        if (!containerRef.current) return;
-        const rect = containerRef.current.getBoundingClientRect();
-        const xPercent = ((e.clientX - rect.left) / rect.width) * 100;
-        const index = Math.round((xPercent / 100) * (data.length - 1));
-        setHoverIndex(Math.max(0, Math.min(data.length - 1, index)));
-    };
+    // Generate data with dates for Recharts
+    const chartData = useMemo(() => {
+        return data.map((val, i) => {
+            const date = new Date();
+            date.setDate(date.getDate() - (data.length - 1 - i));
+            return {
+                date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                fullDate: date,
+                value: val
+            };
+        });
+    }, [data]);
 
     return (
-        <div style={{ width: '100%', position: 'relative', marginTop: '24px' }}>
-            {/* Title and Hover Value */}
+        <div style={{ width: '100%', height: height, position: 'relative', marginTop: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                 <div>
                     <h4 style={{ fontSize: '14px', color: '#111827', fontWeight: '700', marginBottom: 4 }}>
@@ -85,108 +31,72 @@ const InteractiveTrendChart = ({ data, color = '#2563eb', height = 240 }) => {
                     </h4>
                     <p style={{ fontSize: '11px', color: '#9ca3af', margin: 0 }}>Views per hour - Last 30 days</p>
                 </div>
-                {hoverIndex !== null && (
-                    <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: '20px', fontWeight: '800', color: '#111827' }}>
-                            {Math.round(data[hoverIndex]).toLocaleString()}
-                        </div>
-                        <div style={{ fontSize: '11px', color: '#6b7280', fontWeight: '600' }}>
-                            {formatDate(getDateLabel(hoverIndex))}
-                        </div>
-                    </div>
-                )}
             </div>
 
-            {/* Chart Container */}
-            <div
-                ref={containerRef}
-                onMouseMove={handleMouseMove}
-                onMouseLeave={() => setHoverIndex(null)}
-                style={{ width: '100%', height: `${height}px`, position: 'relative', cursor: 'crosshair', paddingLeft: 50 }}
-            >
-                {/* Y-Axis Labels */}
-                <div style={{ position: 'absolute', left: 0, top: 0, bottom: 30, width: 45, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                    {[...yAxisLabels].reverse().map((label, i) => {
-                        // Format as clean round number
-                        const formatAxisLabel = (value) => {
-                            if (value >= 1000000) return `${Math.round(value / 1000000)}M`;
-                            if (value >= 1000) return `${Math.round(value / 1000)}k`;
-                            return Math.round(value).toString();
-                        };
-                        return (
-                            <div key={i} style={{ fontSize: 10, color: '#9ca3af', fontWeight: '600', textAlign: 'right', paddingRight: 8 }}>
-                                {formatAxisLabel(label.value)}
-                            </div>
-                        );
-                    })}
-                </div>
-
-                {/* SVG Chart */}
-                <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ width: 'calc(100% - 50px)', height: 'calc(100% - 30px)', overflow: 'visible' }}>
+            <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                     <defs>
-                        <linearGradient id="trendGradient" x1="0" x2="0" y1="0" y2="1">
-                            <stop offset="0%" stopColor={color} stopOpacity="0.2" />
-                            <stop offset="100%" stopColor={color} stopOpacity="0.02" />
+                        <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor={color} stopOpacity={0.3} />
+                            <stop offset="95%" stopColor={color} stopOpacity={0} />
                         </linearGradient>
                     </defs>
-
-                    {/* Horizontal Grid Lines */}
-                    {yAxisLabels.map((label, i) => (
-                        <line key={i} x1="0" y1={label.yPos} x2="100" y2={label.yPos} stroke="#f1f5f9" strokeWidth="0.3" />
-                    ))}
-
-                    {/* Vertical Grid Lines (for weeks) */}
-                    {[0, 7, 14, 21, 28].map(day => {
-                        const x = (day / (data.length - 1)) * 100;
-                        return <line key={day} x1={x} y1="10" x2={x} y2="90" stroke="#f8fafc" strokeWidth="0.3" strokeDasharray="1,1" />;
-                    })}
-
-                    {/* Area Fill */}
-                    <polygon points={areaPath} fill="url(#trendGradient)" />
-
-                    {/* Line */}
-                    <polyline
-                        points={polylinePath}
-                        fill="none"
-                        stroke={color}
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <XAxis
+                        dataKey="date"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 10, fill: '#9ca3af' }}
+                        tickMargin={12}
+                        interval="preserveStartEnd"
+                        minTickGap={30}
+                        padding={{ left: 10, right: 10 }}
                     />
-
-                    {/* Data Points */}
-                    {points.filter((_, i) => i % 3 === 0).map((point, i) => (
-                        <circle key={i} cx={point.x} cy={point.y} r="1.2" fill={color} opacity="0.5" />
-                    ))}
-
-                    {/* Hover Indicator */}
-                    {hoverIndex !== null && (
-                        <>
-                            <line x1={points[hoverIndex].x} y1="10" x2={points[hoverIndex].x} y2="90" stroke={color} strokeWidth="0.5" strokeDasharray="2" opacity="0.5" />
-                            <circle cx={points[hoverIndex].x} cy={points[hoverIndex].y} r="3" fill="white" stroke={color} strokeWidth="2.5" />
-                        </>
-                    )}
-                </svg>
-
-                {/* X-Axis Date Labels */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 10, color: '#9ca3af', fontWeight: '600', paddingLeft: 0 }}>
-                    {[0, 7, 14, 21, 28].map(day => (
-                        <span key={day} style={{ flex: 1, textAlign: day === 0 ? 'left' : day === 28 ? 'right' : 'center' }}>
-                            {formatDate(getDateLabel(day))}
-                        </span>
-                    ))}
-                </div>
-            </div>
-
-            {/* Legend */}
-            <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 16, fontSize: 11, color: '#6b7280' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <div style={{ width: 24, height: 3, background: color, borderRadius: 2 }}></div>
-                    <span>Search Trend</span>
-                </div>
-                <div style={{ color: '#9ca3af' }}>•</div>
-                <div>Hover for details</div>
-            </div>
+                    <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        width={60}
+                        tick={{ fontSize: 10, fill: '#9ca3af' }}
+                        tickFormatter={(value) => {
+                            if (value >= 1000000) return `${Math.round(value / 1000000)}M`;
+                            if (value >= 1000) return `${Math.round(value / 1000)}k`;
+                            return value;
+                        }}
+                    />
+                    <Tooltip
+                        content={({ active, payload, label }) => {
+                            if (active && payload && payload.length) {
+                                return (
+                                    <div style={{
+                                        background: 'rgba(255, 255, 255, 0.95)',
+                                        border: '1px solid #f1f5f9',
+                                        padding: '12px',
+                                        borderRadius: '12px',
+                                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                                        minWidth: '150px'
+                                    }}>
+                                        <p style={{ margin: 0, fontSize: '12px', color: '#6b7280', fontWeight: '600', marginBottom: '4px' }}>{label}</p>
+                                        <p style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#111827' }}>
+                                            {payload[0].value.toLocaleString()}
+                                            <span style={{ fontSize: '12px', fontWeight: '500', color: '#6b7280', marginLeft: '4px' }}>views</span>
+                                        </p>
+                                    </div>
+                                );
+                            }
+                            return null;
+                        }}
+                    />
+                    <Area
+                        type="monotone"
+                        dataKey="value"
+                        stroke={color}
+                        strokeWidth={2}
+                        fillOpacity={1}
+                        fill="url(#colorValue)"
+                        animationDuration={1500}
+                    />
+                </AreaChart>
+            </ResponsiveContainer>
         </div>
     );
 };
@@ -364,7 +274,7 @@ export default function KeywordResearchView() {
                                 </div>
                             </div>
 
-                            <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '32px' }}>
+                            <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '32px', marginBottom: '32px' }}>
                                 <InteractiveTrendChart data={getTrendData(results.meanViews / 24)} />
                             </div>
                         </div>
