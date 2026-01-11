@@ -41,6 +41,7 @@ export default function VideoDetailPage({ params }) {
             const fetchTranscript = async () => {
                 setTranscriptLoading(true);
                 try {
+                    console.log('Fetching transcript for video:', video);
                     const platform = video.platform || 'youtube';
                     const url = video.videoUrl || (platform === 'youtube' ? `https://youtube.com/watch?v=${video.id}` : video.id);
 
