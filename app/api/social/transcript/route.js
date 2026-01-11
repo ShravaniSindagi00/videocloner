@@ -90,14 +90,14 @@ export async function POST(req) {
         else if (platform === 'instagram' || platform === 'tiktok') {
             if (!url) throw new Error(`${platform} URL is required`);
             try {
-                console.log(`[SocialTranscript] Fetching ${platform} transcript via Universal API for:`, url);
+                console.log(`[SocialTranscript] Fetching ${platform} transcript via Universal API for:`, "https:www.instagram.com/reel/" + url);
 
                 // 1. Initiate Transcript Request
                 const { data: initialData } = await axios.get(
                     `https://api.supadata.ai/v1/transcript`,
                     {
                         params: {
-                            url: url,
+                            url: "https://www.instagram.com/reel/" + url,
                             text: true, // Request plain text directly
                             mode: 'auto' // Try native first, fallback to AI
                         },
