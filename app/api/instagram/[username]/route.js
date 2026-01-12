@@ -11,31 +11,58 @@ export async function GET(request, { params }) {
   }
 
   try {
-    // Fetch reels and profile data in parallel
-    const [reelsResponse, profileResponse] = await Promise.all([
-      axios.get(
-        `https://api.scrapecreators.com/v1/instagram/user/reels/simple?handle=${username}`,
-        {
+    // Start profile fetch
+    const profilePromise = axios.get(
+      `https://api.scrapecreators.com/v1/instagram/profile?handle=${username}`,
+      {
+        headers: {
+          'x-api-key': API_KEY
+        }
+      }
+    ).catch(err => {
+      console.error("Profile fetch error:", err.message);
+      return { data: null };
+    });
+
+    // Fetch all reels pages
+    let allItems = [];
+    let maxId = null;
+    let shouldFetch = true;
+
+    while (shouldFetch) {
+      try {
+        const url = `https://api.scrapecreators.com/v1/instagram/user/reels?handle=${username}${maxId ? `&max_id=${maxId}` : ''}`;
+        console.log(`Fetching reels page for ${username}, max_id: ${maxId}`);
+
+        const response = await axios.get(url, {
           headers: {
             'x-api-key': API_KEY
           },
-        }
-      ),
-      axios.get(
-        `https://api.scrapecreators.com/v1/instagram/profile?handle=${username}`,
-        {
-          headers: {
-            'x-api-key': API_KEY
-          }
-        }
-      ).catch(err => {
-        console.error("Profile fetch error:", err.message);
-        return { data: null };
-      })
-    ]);
+        });
 
-    const data = reelsResponse.data;
-    console.log(data.length, "reels Data");
+        const items = response.data?.items || [];
+        allItems = [...allItems, ...items];
+
+        const paging = response.data?.paging_info;
+        if (paging?.more_available && paging?.max_id) {
+          maxId = paging.max_id;
+        } else {
+          shouldFetch = false;
+        }
+      } catch (error) {
+        console.error("Error fetching reels page:", error.message);
+        shouldFetch = false;
+        // If we haven't fetched anything yet, propagate the error
+        if (allItems.length === 0) {
+          throw error;
+        }
+      }
+    }
+
+    const data = allItems;
+    console.log(`Fetched total ${data.length} reels`);
+
+    const profileResponse = await profilePromise;
     const profileData = profileResponse.data?.data?.user;
 
     // Transform the response to match expected video format
