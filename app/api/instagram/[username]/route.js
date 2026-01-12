@@ -35,6 +35,7 @@ export async function GET(request, { params }) {
     ]);
 
     const data = reelsResponse.data;
+    console.log(data.length, "reels Data");
     const profileData = profileResponse.data?.data?.user;
 
     // Transform the response to match expected video format
