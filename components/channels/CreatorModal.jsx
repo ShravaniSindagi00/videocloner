@@ -35,6 +35,18 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
     const platformColor = c.platform === 'tiktok' ? '#000000' :
         c.platform === 'youtube' ? '#ff0000' : '#E1306C'; // Instagram gradient approximation usually pinkish
 
+    const getProfileUrl = () => {
+        if (c.profileUrl && c.profileUrl !== '#') return c.profileUrl;
+
+        const handle = c.name ? c.name.replace('@', '').replace(/\s+/g, '') : '';
+
+        if (c.platform === 'instagram') return `https://www.instagram.com/${handle}/`;
+        if (c.platform === 'youtube') return `https://www.youtube.com/@${handle}`;
+        if (c.platform === 'tiktok') return `https://www.tiktok.com/@${handle}`;
+
+        return '#';
+    };
+
     return (
         <div style={styles.overlay} onClick={onClose}>
             <div style={styles.modal} onClick={e => e.stopPropagation()}>
@@ -51,17 +63,17 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
                             />
                             <div style={{ ...styles.platformBadge, background: 'white' }}>
                                 {/* Using specific colors for icons */}
-                                <i className={`fa-brands ${platformIcon}`} style={{
-                                    color: platformColor,
-                                    fontSize: '14px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    background: c.platform === 'instagram' ? 'radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%)' : platformColor,
-                                    WebkitBackgroundClip: c.platform === 'instagram' ? 'text' : 'initial',
-                                    WebkitTextFillColor: c.platform === 'instagram' ? 'transparent' : 'initial',
-                                    // Fallback for non-webkit if gradient text doesn't work, though we want the icon itself to be the brand color usually
-                                }}></i>
+                                {/* <i className={`fa-brands ${platformIcon}`} style={{
+                                        color: platformColor,
+                                        fontSize: '14px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        background: c.platform === 'instagram' ? 'radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%)' : platformColor,
+                                        WebkitBackgroundClip: c.platform === 'instagram' ? 'text' : 'initial',
+                                        WebkitTextFillColor: c.platform === 'instagram' ? 'transparent' : 'initial',
+                                        // Fallback for non-webkit if gradient text doesn't work, though we want the icon itself to be the brand color usually
+                                    }}></i> */}
                                 {/* Re-implementing icon simpler for reliability: just a colored circle behind white icon or colored icon on white bg. 
                      The image shows a colored icon (Insta gradient) on a white background or the icon itself is the button.
                      Actually looking close at the image: it's the Instagram logo (gradient bg, white icon) or similar.
@@ -82,7 +94,7 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
 
                         <div style={styles.nameContainer}>
                             <span style={styles.name}>{c.name}</span>
-                            <a href={c.profileUrl || '#'} target="_blank" rel="noopener noreferrer" style={styles.externalLink}>
+                            <a href={getProfileUrl()} target="_blank" rel="noopener noreferrer" style={styles.externalLink}>
                                 <i className="fa-solid fa-arrow-up-right-from-square" style={{ fontSize: '12px' }}></i>
                             </a>
                         </div>
