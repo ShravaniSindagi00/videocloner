@@ -1,3 +1,4 @@
+'use client';   
 import { useState } from 'react';
 
 export default function VideoPlayer({ video, useStandardImg, analysis, analysisLoading }) {
@@ -76,10 +77,11 @@ export default function VideoPlayer({ video, useStandardImg, analysis, analysisL
                     <iframe
                         width="100%"
                         height="100%"
-                        src={video.platform === 'youtube' ? `https://www.youtube.com/embed/${video.id}` : video.videoUrl}
+                        src={video.platform === 'youtube' ? `https://www.youtube.com/embed/${video.id}` : `https://www.instagram.com/reel/${video.id}/embed/`}
                         frameBorder="0"
+                        scrolling="no"
                         allowFullScreen
-                        style={{ aspectRatio: '16/9', borderRadius: '12px', width: '100%', height: '100%' }}
+                        style={{ borderRadius: '12px', width: '100%', height: '100%', overflow: 'hidden' }}
                     />
                 ) : (
                     // Placeholder for non-embeddable TikTok/Instagram play - usually needs custom player or embed code which is complex.
