@@ -28,9 +28,14 @@ export async function GET(request, { params }) {
     let allItems = [];
     let maxId = null;
     let shouldFetch = true;
+    let count = 0;
 
     while (shouldFetch) {
       try {
+        if (count > 8) {
+          shouldFetch = false;
+          break;
+        }
         const url = `https://api.scrapecreators.com/v1/instagram/user/reels?handle=${username}${maxId ? `&max_id=${maxId}` : ''}`;
         console.log(`Fetching reels page for ${username}, max_id: ${maxId}`);
 
@@ -46,6 +51,7 @@ export async function GET(request, { params }) {
         const paging = response.data?.paging_info;
         if (paging?.more_available && paging?.max_id) {
           maxId = paging.max_id;
+          count++;
         } else {
           shouldFetch = false;
         }
