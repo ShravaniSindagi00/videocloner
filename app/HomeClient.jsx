@@ -7,7 +7,6 @@ import posthog from 'posthog-js';
 import Layout from '@/components/Layout';
 import Dashboard from '@/components/Dashboard';
 import Channels from '@/components/Channels';
-import Videos from '@/components/Videos';
 import Outliers from '@/components/Outliers';
 import AddChannelView from '@/components/AddChannelView';
 import ContentStudioModal from '@/components/ContentStudioModal';
@@ -43,13 +42,6 @@ export default function HomeClient() {
     const [showContentStudio, setShowContentStudio] = useState(false);
     const [showTemplateLibrary, setShowTemplateLibrary] = useState(false);
     const [initialContentIdea, setInitialContentIdea] = useState('');
-
-    const [filters, setFilters] = useState({
-        search: '',
-        sort: 'date',
-        outliersOnly: false,
-        platform: null
-    });
 
     const [settings, setSettings] = useState({
         viralThreshold: 3.0,
@@ -270,71 +262,7 @@ export default function HomeClient() {
         }
     };
 
-    const getFilteredVideos = () => {
-        let vids = [...videos];
 
-        // 1. Search
-        if (filters.search) {
-            const q = filters.search.toLowerCase();
-            vids = vids.filter(v => v.title.toLowerCase().includes(q));
-        }
-
-        // 2. Platform
-        if (filters.platform) {
-            vids = vids.filter(v => v.platform === filters.platform);
-        }
-
-        // 3. Outliers (Multiplier)
-        if (filters.outliersOnly) {
-            // Handle boolean toggle or numeric threshold
-            const threshold = typeof filters.outliersOnly === 'number' ? filters.outliersOnly : 1.0;
-            vids = vids.filter(v => parseFloat(v.metrics.multiplier) > threshold);
-        }
-
-        // 4. Genre (Smart Classification)
-        if (filters.genre && filters.genre !== 'All') {
-            const creatorMap = new Map(creators.map(c => [c.id, c]));
-            vids = vids.filter(v => {
-                const creator = creatorMap.get(v.creatorId);
-                if (!creator) return false;
-                const genre = determineGenre(creator.name, creator.description);
-                return genre === filters.genre;
-            });
-        }
-
-        // 5. Channel (Specific Creator)
-        if (filters.channel) {
-            vids = vids.filter(v => v.creatorId === filters.channel);
-        }
-
-        // 6. Date Range
-        if (filters.dateRange && filters.dateRange !== 'All') {
-            const now = new Date();
-            const ranges = {
-                '24h': 24 * 60 * 60 * 1000,
-                '7d': 7 * 24 * 60 * 60 * 1000,
-                '30d': 30 * 24 * 60 * 60 * 1000,
-                '3m': 90 * 24 * 60 * 60 * 1000
-            };
-            const ms = ranges[filters.dateRange];
-            if (ms) {
-                const cutoff = new Date(now.getTime() - ms);
-                vids = vids.filter(v => new Date(v.publishedAt) >= cutoff);
-            }
-        }
-
-        // 7. Sort
-        if (filters.sort === 'views') {
-            vids.sort((a, b) => b.views - a.views);
-        } else if (filters.sort === 'engagement') {
-            vids.sort((a, b) => b.metrics.engagement - a.metrics.engagement);
-        } else {
-            // Default: Most Recent
-            vids.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
-        }
-
-        return vids;
-    };
 
     const renderView = () => {
         switch (currentView) {
@@ -365,14 +293,11 @@ export default function HomeClient() {
                 );
 
             case 'videos':
-                return (
-                    <Videos
-                        videos={getFilteredVideos()}
-                        creators={creators} // Passing creators for filter dropdown
-                        filters={filters}
-                        onFilterChange={setFilters}
-                    />
-                );
+                // Redirecting to new video page
+                if (typeof window !== 'undefined') {
+                    window.location.href = '/video';
+                }
+                return null;
 
             case 'my-social':
                 return <MySocialView />;

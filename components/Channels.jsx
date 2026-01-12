@@ -2,10 +2,14 @@
 
 import { formatNumber, determineGenre } from '@/lib/utils';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, useMemo } from 'react';
+import CreatorModal from './channels/CreatorModal';
 
 export default function Channels({ creators, onAddChannel, onRemoveChannel }) {
+  const router = useRouter();
   const [selectedGenre, setSelectedGenre] = useState('All');
+  const [selectedCreator, setSelectedCreator] = useState(null);
 
   // Derive genres from creators
   const hydratedCreators = useMemo(() => {
@@ -43,6 +47,9 @@ export default function Channels({ creators, onAddChannel, onRemoveChannel }) {
         style={{ width: '24px', height: '24px', borderRadius: '50%', border: '2px solid white', marginLeft: '-8px' }}
       />
     ));
+
+  // Extract watchlist names for the modal
+  const watchlistOptions = Object.keys(byPlatform);
 
   return (
     <div>
@@ -87,7 +94,7 @@ export default function Channels({ creators, onAddChannel, onRemoveChannel }) {
                 No channels found for this filter.
               </div>
             ) : filteredCreators.map(c => (
-              <div key={c.id} className="card-channel-pill">
+              <div onClick={() => setSelectedCreator(c)} key={c.id} className="card-channel-pill" style={{ cursor: 'pointer' }}>
                 <div className="channel-avatar-wrapper" style={{ flexShrink: 0 }}>
                   <img
                     src={c.platform === 'instagram' || c.platform === 'tiktok' ? `/api/image-proxy?url=${encodeURIComponent(c.avatar)}` : c.avatar}
@@ -150,6 +157,21 @@ export default function Channels({ creators, onAddChannel, onRemoveChannel }) {
           </div>
         </aside>
       </div>
+
+      <CreatorModal
+        isOpen={!!selectedCreator}
+        onClose={() => setSelectedCreator(null)}
+        creator={selectedCreator}
+        watchlists={watchlistOptions}
+        onAddToWatchlist={(creator, list) => {
+          // For now just console log or alert, as user didn't specify logic
+          console.log('Adding', creator?.name, 'to', list);
+          setSelectedCreator(null);
+        }}
+        onExplore={(creator) => {
+          router.push(`/video?channel=${creator.id}`);
+        }}
+      />
     </div>
   );
 }
