@@ -43,7 +43,19 @@ export default function VideoDetailPage({ params }) {
                 try {
                     console.log('Fetching transcript for video:', video);
                     const platform = video.platform || 'youtube';
-                    const url = video.videoUrl || (platform === 'youtube' ? `https://youtube.com/watch?v=${video.id}` : video.id);
+                    let url = video.videoUrl;
+
+                    if (!url) {
+                        if (platform === 'youtube') {
+                            url = `https://youtube.com/watch?v=${video.id}`;
+                        } else if (platform === 'tiktok') {
+                            // Construct TikTok URL if missing
+                            const handle = video.authorHandle || video.channelTitle; // Fallback to channelTitle if handle missing
+                            url = `https://www.tiktok.com/@${handle}/video/${video.id}`;
+                        } else {
+                            url = video.id;
+                        }
+                    }
 
                     const res = await fetch('/api/social/transcript', {
                         method: 'POST',
