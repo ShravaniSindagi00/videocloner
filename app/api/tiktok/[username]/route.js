@@ -65,7 +65,9 @@ export async function GET(request, { params }) {
         channelTitle: v.author?.nickname || username,
         description: v.desc || '',
         authorFollowers: v.author?.follower_count || 0,
-        authorAvatar: v.author?.avatar_medium?.url_list?.[0] || v.author?.avatar_thumb?.url_list?.[0] || ''
+        authorAvatar: v.author?.avatar_medium?.url_list?.[0] || v.author?.avatar_thumb?.url_list?.[0] || '',
+        videoUrl: v.share_url || `https://www.tiktok.com/@${v.author?.unique_id}/video/${v.aweme_id}`,
+        authorHandle: v.author?.unique_id || ''
       };
     });
 
