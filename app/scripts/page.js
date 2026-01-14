@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Layout from '@/components/Layout';
 import ScriptGenerator from '@/components/Scripts/ScriptGenerator';
 import ScriptViewer from '@/components/Scripts/ScriptViewer';
@@ -8,6 +8,11 @@ import ScriptViewer from '@/components/Scripts/ScriptViewer';
 export default function ScreensPage() {
     const [generatedScript, setGeneratedScript] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     const handleGenerated = (data) => {
         setGeneratedScript(data);
@@ -16,6 +21,10 @@ export default function ScreensPage() {
     const handleReset = () => {
         setGeneratedScript(null);
     };
+
+    if (!mounted) {
+        return <Layout currentView="scripts"><div style={{ background: '#ffffff', minHeight: '100vh' }} /></Layout>;
+    }
 
     return (
         <Layout currentView="scripts">
@@ -42,15 +51,6 @@ export default function ScreensPage() {
                     />
                 )}
             </div>
-
-            <style jsx global>{`
-                @keyframes spin {
-                    to { transform: rotate(360deg); }
-                }
-                .animate-spin {
-                    animation: spin 1s linear infinite;
-                }
-            `}</style>
         </Layout>
     );
 }
