@@ -11,6 +11,8 @@ import { Instagram } from '@/lib/instagram';
 import { Analytics } from '@/lib/analytics';
 import { determineGenre } from '@/lib/utils';
 import posthog from 'posthog-js';
+import useAuth from '@/hooks/useAuth';
+
 
 function VideosContent() {
     const searchParams = useSearchParams();
@@ -66,9 +68,13 @@ function VideosContent() {
         { id: 'inspiration', label: 'Inspiration' }
     ];
 
+    const { user, loading: authLoading } = useAuth();
+
+
     // Initialize Data
     useEffect(() => {
-        const loadData = async () => {
+        const loadData = async (userId) => {
+            if (!userId) return;
             try {
                 // Load Settings
                 const savedSettings = Storage.get('sa_settings', {
@@ -78,11 +84,11 @@ function VideosContent() {
                 setSettings(savedSettings);
 
                 // Load Creators
-                const res = await fetch('/api/creators');
-                let formattedCreators = [];
+                const res = await fetch(`/api/creators?userId=${userId}`);
+                let filteredCreators = [];
                 if (res.ok) {
                     const data = await res.json();
-                    formattedCreators = data.map(c => ({
+                    filteredCreators = data.map(c => ({
                         id: c.id,
                         name: c.name,
                         platform: c.platform,
@@ -90,7 +96,7 @@ function VideosContent() {
                         avatar: c.avatar_url,
                         description: c.description
                     }));
-                    setCreators(formattedCreators);
+                    setCreators(filteredCreators);
                 }
 
                 // Load Videos
@@ -98,26 +104,30 @@ function VideosContent() {
                 let savedVideos = [];
                 if (videoRes.ok) {
                     const videoData = await videoRes.json();
-                    savedVideos = videoData.map(v => ({
-                        id: v.id,
-                        creatorId: v.creator_id,
-                        title: v.title,
-                        description: v.description,
-                        platform: v.platform,
-                        publishedAt: v.published_at,
-                        thumbnail: v.thumbnail_url,
-                        views: v.views,
-                        likes: v.likes,
-                        comments: v.comments,
-                        stats: v.analysis_data?.stats || {},
-                        metrics: v.analysis_data?.metrics || {},
-                        outlier: v.analysis_data?.outlier || false
-                    }));
+                    const followedCreatorIds = new Set(filteredCreators.map(c => c.id));
+
+                    savedVideos = videoData
+                        .filter(v => followedCreatorIds.has(v.creator_id))
+                        .map(v => ({
+                            id: v.id,
+                            creatorId: v.creator_id,
+                            title: v.title,
+                            description: v.description,
+                            platform: v.platform,
+                            publishedAt: v.published_at,
+                            thumbnail: v.thumbnail_url,
+                            views: v.views,
+                            likes: v.likes,
+                            comments: v.comments,
+                            stats: v.analysis_data?.stats || {},
+                            metrics: v.analysis_data?.metrics || {},
+                            outlier: v.analysis_data?.outlier || false
+                        }));
                 }
                 setVideos(savedVideos);
 
-                if (formattedCreators.length > 0 && savedVideos.length === 0) {
-                    await refreshAllData(formattedCreators, savedSettings);
+                if (filteredCreators.length > 0 && savedVideos.length === 0) {
+                    await refreshAllData(filteredCreators, savedSettings);
                 }
             } catch (error) {
                 console.error('Error loading data:', error);
@@ -126,8 +136,12 @@ function VideosContent() {
             }
         };
 
-        loadData();
-    }, []);
+        if (!authLoading && user) {
+            loadData(user.id);
+        } else if (!authLoading && !user) {
+            setLoading(false);
+        }
+    }, [user, authLoading]);
 
     // Sync URL with Search Input
     useEffect(() => {

@@ -4,28 +4,28 @@ import { formatNumber, determineGenre } from '@/lib/utils';
 import Link from 'next/link';
 import { useState, useMemo, useEffect } from 'react';
 import Layout from '@/components/Layout';
+import useAuth from '@/hooks/useAuth';
+
 
 export default function Channels({ onAddChannel, onRemoveChannel }) {
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [creators, setCreators] = useState([]);
+  const { user, loading: authLoading } = useAuth();
+
   useEffect(() => {
-    const fetchCreators = async () => {
+    const fetchCreators = async (userId) => {
       try {
-        const res = await fetch('/api/creators');
+        const res = await fetch(`/api/creators?userId=${userId}`);
         if (res.ok) {
           const data = await res.json();
-          // Transform API data to match internal structure if needed
-          // API: { id, name, platform, subscriber_count, avatar_url, ... }
-          // Internal: { id, name, platform, subscriberCount, avatar, ... }
           const formattedCreators = data.map(c => ({
             id: c.id,
             name: c.name,
             platform: c.platform,
             subscriberCount: c.subscriber_count,
             avatar: c.avatar_url,
-            description: c.description // Preserve valid fields
+            description: c.description
           }));
-
           setCreators(formattedCreators);
         } else {
           console.error('Failed to fetch creators');
@@ -35,8 +35,10 @@ export default function Channels({ onAddChannel, onRemoveChannel }) {
       }
     };
 
-    fetchCreators();
-  }, []);
+    if (!authLoading && user) {
+      fetchCreators(user.id);
+    }
+  }, [user, authLoading]);
   // Derive genres from creators
   const hydratedCreators = useMemo(() => {
     return creators.map(c => ({

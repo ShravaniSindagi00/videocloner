@@ -28,6 +28,8 @@ import { TikTok } from '@/lib/tiktok';
 import { Instagram } from '@/lib/instagram';
 import { Analytics } from '@/lib/analytics';
 import { extractHandleFromUrl, determineGenre } from '@/lib/utils';
+import useAuth from '@/hooks/useAuth';
+
 
 export default function HomeClient() {
     const searchParams = useSearchParams();
@@ -64,23 +66,24 @@ export default function HomeClient() {
         }
     }, [searchParams]);
 
+    const { user, loading: authLoading } = useAuth();
+
     /* Initial load */
     useEffect(() => {
-        const fetchCreators = async () => {
+        const fetchCreators = async (userId) => {
+            if (!userId) return;
             try {
-                const res = await fetch('/api/creators');
+                const url = `/api/creators?userId=${userId}`;
+                const res = await fetch(url);
                 if (res.ok) {
                     const data = await res.json();
-                    // Transform API data to match internal structure if needed
-                    // API: { id, name, platform, subscriber_count, avatar_url, ... }
-                    // Internal: { id, name, platform, subscriberCount, avatar, ... }
                     const formattedCreators = data.map(c => ({
                         id: c.id,
                         name: c.name,
                         platform: c.platform,
                         subscriberCount: c.subscriber_count,
                         avatar: c.avatar_url,
-                        description: c.description // Preserve valid fields
+                        description: c.description
                     }));
 
                     setCreators(formattedCreators);
@@ -106,8 +109,10 @@ export default function HomeClient() {
             }
         };
 
-        fetchCreators();
-    }, []);
+        if (!authLoading && user) {
+            fetchCreators(user.id);
+        }
+    }, [user, authLoading]);
 
     const refreshAllData = async (creatorsList = creators, settingsData = settings) => {
         let allVideos = [];
@@ -179,18 +184,43 @@ export default function HomeClient() {
                 return;
             }
 
-            // Save to DB
-            const saveRes = await fetch('/api/creators', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    creator_id: creator.id,
-                    platform: creator.platform,
-                    name: creator.name,
-                    subscriber_count: creator.subscriberCount,
-                    avatar_url: creator.avatar
-                })
-            });
+            // Save to DB - Check if creator exists first
+            const existingRes = await fetch(`/api/creators?id=${creator.id}`);
+            const existingData = await existingRes.json();
+            const existingCreator = existingData.length > 0 ? existingData[0] : null;
+
+            let saveRes;
+            if (existingCreator) {
+                // If creator exists, just update the users array if current user isn't in it
+                const currentUsers = existingCreator.users || [];
+                if (user && !currentUsers.includes(user.id)) {
+                    saveRes = await fetch('/api/creators', {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            id: creator.id,
+                            users: [...currentUsers, user.id]
+                        })
+                    });
+                } else {
+                    // Already in users list or no user logged in, consider it "saved"
+                    saveRes = { ok: true };
+                }
+            } else {
+                // Create new record
+                saveRes = await fetch('/api/creators', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        creator_id: creator.id,
+                        platform: creator.platform,
+                        name: creator.name,
+                        subscriber_count: creator.subscriberCount,
+                        avatar_url: creator.avatar,
+                        users: user ? [user.id] : []
+                    })
+                });
+            }
 
             if (!saveRes.ok) throw new Error('Failed to save creator to database');
 

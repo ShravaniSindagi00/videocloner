@@ -3,10 +3,12 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
+import useAuth from '@/hooks/useAuth';
+
 
 export default function MyStylePage() {
     const router = useRouter();
-    const [user, setUser] = useState(null);
+    const { user, loading: authLoading } = useAuth();
     const [styles, setStyles] = useState([]);
     const [currentStyle, setCurrentStyle] = useState({ name: '', prompt: '', samples: '' });
     const [isEditing, setIsEditing] = useState(false);
@@ -14,23 +16,10 @@ export default function MyStylePage() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const fetchUserAndStyles = async () => {
+        const fetchStyles = async (userId, username) => {
             try {
-                // 1. Get current user
-                const authRes = await fetch('/api/auth/me');
-                if (!authRes.ok) {
-                    // Not authenticated? Redirect or handle error
-                    // For now, we assume layout might handle redirect or we just show empty
-                    setLoading(false);
-                    return;
-                }
-                const authData = await authRes.json();
-                const currentUser = authData.user;
-                setUser(currentUser);
-
-                // 2. Fetch styles for this user
-                if (currentUser && currentUser.username) {
-                    const stylesRes = await fetch(`/api/mystyle?username=${encodeURIComponent(currentUser.username)}`);
+                if (username) {
+                    const stylesRes = await fetch(`/api/mystyle?username=${encodeURIComponent(username)}`);
                     if (stylesRes.ok) {
                         const stylesData = await stylesRes.json();
                         setStyles(stylesData);
@@ -42,14 +31,18 @@ export default function MyStylePage() {
                     }
                 }
             } catch (error) {
-                console.error('Error initializing page:', error);
+                console.error('Error fetching styles:', error);
             } finally {
                 setLoading(false);
             }
         };
 
-        fetchUserAndStyles();
-    }, []);
+        if (!authLoading && user) {
+            fetchStyles(user.id, user.username);
+        } else if (!authLoading && !user) {
+            setLoading(false);
+        }
+    }, [user, authLoading]);
 
     const handleSave = async () => {
         if (!currentStyle.name || !currentStyle.prompt) return alert("Please fill in a name and style prompt.");
