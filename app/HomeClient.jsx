@@ -220,7 +220,38 @@ export default function HomeClient() {
                 );
 
                 setVideos(analyzed);
-                Storage.set('sa_videos', analyzed);
+
+                // Save new channel videos to DB
+                // Filter to only save videos from the newly added creator to avoid mass updates
+                const videosToSave = analyzed.filter(v => v.creatorId === creator.id);
+
+                await Promise.all(videosToSave.map(async (video) => {
+                    try {
+                        await fetch('/api/video', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                id: video.id,
+                                creator_id: video.creatorId,
+                                title: video.title,
+                                description: video.description,
+                                platform: video.platform || platform,
+                                published_at: video.publishedAt,
+                                thumbnail_url: video.thumbnail,
+                                views: video.views,
+                                likes: video.likes,
+                                comments: video.comments,
+                                analysis_data: {
+                                    stats: video.stats,
+                                    metrics: video.metrics,
+                                    outlier: video.outlier
+                                }
+                            })
+                        });
+                    } catch (err) {
+                        console.error('Failed to save video to DB:', video.id, err);
+                    }
+                }));
             }
 
             setCurrentView('channels');

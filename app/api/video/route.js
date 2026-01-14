@@ -1,0 +1,157 @@
+import { supabase } from '@/lib/supabase';
+import { NextResponse } from 'next/server';
+
+export async function GET(request) {
+    if (!supabase) {
+        return NextResponse.json({ error: 'Supabase client not initialized' }, { status: 500 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const creator_id = searchParams.get('creator_id');
+    const id = searchParams.get('id');
+
+    let query = supabase
+        .from('videos')
+        .select('*');
+
+    if (id) {
+        query = query.eq('id', id);
+    } else if (creator_id) {
+        query = query.eq('creator_id', creator_id);
+    }
+
+    // Default order
+    query = query.order('published_at', { ascending: false });
+
+    const { data, error } = await query;
+
+    if (error) {
+        console.error('Error fetching videos:', error);
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json(data);
+}
+
+export async function POST(request) {
+    if (!supabase) {
+        return NextResponse.json({ error: 'Supabase client not initialized' }, { status: 500 });
+    }
+
+    try {
+        const body = await request.json();
+        const {
+            id,
+            creator_id,
+            title,
+            description,
+            platform,
+            published_at,
+            thumbnail_url,
+            views,
+            likes,
+            comments,
+            analysis_data
+        } = body;
+
+        // Validation based on schema: id and platform are not null (besides PK constraints)
+        if (!id || !platform) {
+            return NextResponse.json({ error: 'Video ID and Platform are required' }, { status: 400 });
+        }
+
+        const { data, error } = await supabase
+            .from('videos')
+            .upsert([
+                {
+                    id,
+                    creator_id,
+                    title,
+                    description,
+                    platform,
+                    published_at,
+                    thumbnail_url,
+                    views: views || 0,
+                    likes: likes || 0,
+                    comments: comments || 0,
+                    analysis_data: analysis_data || {},
+                    updated_at: new Date().toISOString(),
+                },
+            ])
+            .select();
+
+        if (error) {
+            console.error('Error creating video:', error);
+            return NextResponse.json({ error: error.message }, { status: 500 });
+        }
+
+        return NextResponse.json(data[0], { status: 201 });
+    } catch (err) {
+        console.error('Error processing request:', err);
+        return NextResponse.json({ error: 'Invalid request' }, { status: 500 });
+    }
+}
+
+export async function PUT(request) {
+    if (!supabase) {
+        return NextResponse.json({ error: 'Supabase client not initialized' }, { status: 500 });
+    }
+
+    try {
+        const { searchParams } = new URL(request.url);
+        const id = searchParams.get('id');
+        const body = await request.json();
+
+        if (!id) {
+            return NextResponse.json({ error: 'Video ID is required' }, { status: 400 });
+        }
+
+        const updates = {
+            ...body,
+            updated_at: new Date().toISOString(), // Manually update updated_at if trigger doesn't cover API updates or just to be safe. (Schema says trigger exists)
+        };
+
+        // Remove primary key from updates if present just in case
+        delete updates.id;
+
+        const { data, error } = await supabase
+            .from('videos')
+            .update(updates)
+            .eq('id', id)
+            .select();
+
+        if (error) {
+            console.error('Error updating video:', error);
+            return NextResponse.json({ error: error.message }, { status: 500 });
+        }
+
+        return NextResponse.json(data[0]);
+    } catch (err) {
+        console.error('Error processing request:', err);
+        return NextResponse.json({ error: 'Invalid request' }, { status: 500 });
+    }
+}
+
+export async function DELETE(request) {
+    if (!supabase) {
+        return NextResponse.json({ error: 'Supabase client not initialized' }, { status: 500 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+        return NextResponse.json({ error: 'Video ID is required' }, { status: 400 });
+    }
+
+    const { error } = await supabase
+        .from('videos')
+        .delete()
+        .eq('id', id);
+
+    if (error) {
+        console.error('Error deleting video:', error);
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true });
+}

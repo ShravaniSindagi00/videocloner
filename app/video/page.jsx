@@ -94,7 +94,26 @@ function VideosContent() {
                 }
 
                 // Load Videos
-                const savedVideos = Storage.get('sa_videos', []);
+                const videoRes = await fetch('/api/video');
+                let savedVideos = [];
+                if (videoRes.ok) {
+                    const videoData = await videoRes.json();
+                    savedVideos = videoData.map(v => ({
+                        id: v.id,
+                        creatorId: v.creator_id,
+                        title: v.title,
+                        description: v.description,
+                        platform: v.platform,
+                        publishedAt: v.published_at,
+                        thumbnail: v.thumbnail_url,
+                        views: v.views,
+                        likes: v.likes,
+                        comments: v.comments,
+                        stats: v.analysis_data?.stats || {},
+                        metrics: v.analysis_data?.metrics || {},
+                        outlier: v.analysis_data?.outlier || false
+                    }));
+                }
                 setVideos(savedVideos);
 
                 if (formattedCreators.length > 0 && savedVideos.length === 0) {
