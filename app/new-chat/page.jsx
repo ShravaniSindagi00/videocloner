@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Layout from '@/components/Layout';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import BlueprintStudio from '@/components/BlueprintStudio';
 
 const SUGGESTIONS = [
   {
@@ -162,6 +163,11 @@ export default function NewChatPage() {
   const endRef = useRef(null);
   const textareaRef = useRef(null);
 
+  const [mode, setMode] = useState('chat'); // 'chat' | 'blueprint'
+
+  const [pendingVideoId, setPendingVideoId] = useState(null);
+  const [blueprintResult, setBlueprintResult] = useState(null);
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
@@ -200,10 +206,18 @@ export default function NewChatPage() {
     }
   };
 
-  const send = async content => {
+  const send = async (content, options = {}) => {
+    const { forceChat = false } = options;
     if (!content.trim()) return;
 
     const videoId = extractYoutubeVideoId(content);
+
+    if (videoId && !forceChat) {
+      setPendingVideoId(videoId);
+      setMode('blueprint');
+      setInputValue('');
+      return;
+    }
 
     const userMsg = { id: Date.now(), role: 'user', content };
     setMessages(p => [...p, userMsg]);
@@ -271,114 +285,159 @@ export default function NewChatPage() {
   return (
     <Layout>
       <div style={styles.page}>
-        <div style={styles.scrollArea}>
-          {messages.length === 0 ? (
-            <div style={styles.empty}>
-              <div>
-                <div style={styles.heroIcon}>
-                  <i
-                    className='fa-solid fa-sparkles'
-                    style={{ color: '#fff', fontSize: 28 }}
-                  />
-                </div>
-                <h1 style={styles.title}>How can I help you today?</h1>
-              </div>
+        {mode === 'blueprint' && (
+          <div style={{ padding: 24 }}>
+            <BlueprintStudio
+              initialVideoUrl={`https://www.youtube.com/watch?v=${pendingVideoId}`}
+              onAnalysisComplete={result => {
+                setBlueprintResult(result);
+              }}
+            />
 
-              <div style={styles.suggestions}>
-                {SUGGESTIONS.map((s, i) => (
-                  <button
-                    key={i}
-                    style={styles.suggestionBtn}
-                    onClick={() => send(s.prompt)}
-                  >
-                    <strong>{s.label}</strong>
-                    <p style={{ fontSize: 12, color: '#6b7280' }}>{s.prompt}</p>
-                  </button>
-                ))}
+            {/* Proceed Button */}
+            {blueprintResult && (
+              <div style={{ textAlign: 'center', marginTop: 24 }}>
+                <button
+                  onClick={() => {
+                    setMode('chat');
+                    send(`https://www.youtube.com/watch?v=${pendingVideoId}`, {
+                      forceChat: true,
+                    });
+                  }}
+                  style={{
+                    background: 'linear-gradient(90deg,#6366f1,#a855f7)',
+                    color: '#fff',
+                    padding: '14px 28px',
+                    borderRadius: 12,
+                    fontWeight: 600,
+                    border: 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  🚀 Proceed to Chat
+                </button>
               </div>
+            )}
+          </div>
+        )}
+        {mode === 'chat' && (
+          <>
+            <div style={styles.scrollArea}>
+              {messages.length === 0 ? (
+                <div style={styles.empty}>
+                  <div>
+                    <div style={styles.heroIcon}>
+                      <i
+                        className='fa-solid fa-sparkles'
+                        style={{ color: '#fff', fontSize: 28 }}
+                      />
+                    </div>
+                    <h1 style={styles.title}>How can I help you today?</h1>
+                  </div>
+
+                  <div style={styles.suggestions}>
+                    {SUGGESTIONS.map((s, i) => (
+                      <button
+                        key={i}
+                        style={styles.suggestionBtn}
+                        onClick={() => send(s.prompt)}
+                      >
+                        <strong>{s.label}</strong>
+                        <p style={{ fontSize: 12, color: '#6b7280' }}>
+                          {s.prompt}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <AnimatePresence>
+                  {messages.map(m => (
+                    <motion.div
+                      key={m.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      style={
+                        m.role === 'user'
+                          ? styles.messageRowUser
+                          : styles.messageRowAssistant
+                      }
+                    >
+                      <div
+                        style={
+                          m.role === 'user'
+                            ? styles.bubbleUser
+                            : styles.bubbleAssistant
+                        }
+                      >
+                        <span>
+                          {m.role === 'assistant' ? (
+                            <ReactMarkdown
+                              remarkPlugins={[remarkGfm]}
+                              components={{
+                                p: ({ children }) => (
+                                  <p style={{ margin: '0 0 8px' }}>
+                                    {children}
+                                  </p>
+                                ),
+                                li: ({ children }) => (
+                                  <li style={{ marginBottom: 6 }}>
+                                    {children}
+                                  </li>
+                                ),
+                                strong: ({ children }) => (
+                                  <strong style={{ fontWeight: 600 }}>
+                                    {children}
+                                  </strong>
+                                ),
+                              }}
+                            >
+                              {m.content}
+                            </ReactMarkdown>
+                          ) : (
+                            <span>{m.content}</span>
+                          )}
+                        </span>
+                        {m.isStreaming && (
+                          <span style={{ marginLeft: 4, opacity: 0.6 }}>▍</span>
+                        )}
+                      </div>
+                    </motion.div>
+                  ))}
+                  <div ref={endRef} />
+                </AnimatePresence>
+              )}
             </div>
-          ) : (
-            <AnimatePresence>
-              {messages.map(m => (
-                <motion.div
-                  key={m.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
+
+            <div style={styles.inputWrap}>
+              <div style={styles.inputBox}>
+                <textarea
+                  ref={textareaRef}
+                  value={inputValue}
+                  onChange={e => setInputValue(e.target.value)}
+                  onKeyDown={e =>
+                    e.key === 'Enter' &&
+                    !e.shiftKey &&
+                    (e.preventDefault(), send(inputValue))
+                  }
+                  placeholder='Message AI...'
+                  style={styles.textarea}
+                />
+                <button
+                  onClick={() => send(inputValue)}
+                  disabled={!inputValue.trim() || isTyping}
                   style={
-                    m.role === 'user'
-                      ? styles.messageRowUser
-                      : styles.messageRowAssistant
+                    inputValue.trim() && !isTyping
+                      ? styles.sendActive
+                      : styles.sendDisabled
                   }
                 >
-                  <div
-                    style={
-                      m.role === 'user'
-                        ? styles.bubbleUser
-                        : styles.bubbleAssistant
-                    }
-                  >
-                    <span>
-                      {m.role === 'assistant' ? (
-                        <ReactMarkdown
-                          remarkPlugins={[remarkGfm]}
-                          components={{
-                            p: ({ children }) => (
-                              <p style={{ margin: '0 0 8px' }}>{children}</p>
-                            ),
-                            li: ({ children }) => (
-                              <li style={{ marginBottom: 6 }}>{children}</li>
-                            ),
-                            strong: ({ children }) => (
-                              <strong style={{ fontWeight: 600 }}>
-                                {children}
-                              </strong>
-                            ),
-                          }}
-                        >
-                          {m.content}
-                        </ReactMarkdown>
-                      ) : (
-                        <span>{m.content}</span>
-                      )}
-                    </span>
-                    {m.isStreaming && (
-                      <span style={{ marginLeft: 4, opacity: 0.6 }}>▍</span>
-                    )}
-                  </div>
-                </motion.div>
-              ))}
-              <div ref={endRef} />
-            </AnimatePresence>
-          )}
-        </div>
-
-        <div style={styles.inputWrap}>
-          <div style={styles.inputBox}>
-            <textarea
-              ref={textareaRef}
-              value={inputValue}
-              onChange={e => setInputValue(e.target.value)}
-              onKeyDown={e =>
-                e.key === 'Enter' &&
-                !e.shiftKey &&
-                (e.preventDefault(), send(inputValue))
-              }
-              placeholder='Message AI...'
-              style={styles.textarea}
-            />
-            <button
-              onClick={() => send(inputValue)}
-              disabled={!inputValue.trim() || isTyping}
-              style={
-                inputValue.trim() && !isTyping
-                  ? styles.sendActive
-                  : styles.sendDisabled
-              }
-            >
-              <i className='fa-solid fa-arrow-up' />
-            </button>
-          </div>
-        </div>
+                  <i className='fa-solid fa-arrow-up' />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </Layout>
   );
