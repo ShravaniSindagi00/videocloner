@@ -5,29 +5,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Layout from '@/components/Layout';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import BlueprintStudio from '@/components/BlueprintStudio';
-
-const SUGGESTIONS = [
-  {
-    icon: 'fa-pen-nib',
-    label: 'Write a creative story',
-    prompt:
-      'Write a creative story about a time traveler who gets stuck in 2024.',
-  },
-  {
-    icon: 'fa-lightbulb',
-    label: 'Brainstorm video ideas',
-    prompt: 'Give me 5 viral video ideas for a tech channel covering AI tools.',
-  },
-];
+import BlueprintAccordion from '@/components/chat/BlueprintAccordion';
 
 const styles = {
   page: {
     display: 'flex',
     flexDirection: 'column',
     height: 'calc(100vh - 2rem)',
-    maxWidth: '100%',
-    margin: '0 auto',
     background: '#fff',
     position: 'relative',
   },
@@ -35,58 +19,12 @@ const styles = {
     flex: 1,
     overflowY: 'auto',
     padding: '24px 16px',
-    paddingBottom: 160, // ⬅️ KEY FIX
-  },
-  empty: {
-    height: '100%',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'center',
-    alignItems: 'center',
-    textAlign: 'center',
-    gap: 48,
-  },
-  heroIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: 16,
-    background: 'linear-gradient(135deg,#6366f1,#a855f7)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 15px 30px rgba(0,0,0,.15)',
-  },
-  title: {
-    fontSize: 36,
-    fontWeight: 700,
-    color: '#111827',
-  },
-  suggestions: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))',
-    gap: 16,
-    maxWidth: 720,
-    width: '100%',
-  },
-  suggestionBtn: {
-    padding: 16,
-    borderRadius: 12,
-    border: '1px solid #e5e7eb',
-    background: '#fff',
-    textAlign: 'left',
-    cursor: 'pointer',
-    boxShadow: '0 1px 3px rgba(0,0,0,.1)',
+    paddingBottom: 160,
   },
   messageRowUser: {
     display: 'flex',
     justifyContent: 'flex-end',
-    padding: '0 8px',
-  },
-
-  messageRowAssistant: {
-    display: 'flex',
-    justifyContent: 'flex-start',
-    padding: '0 8px',
+    padding: '8px',
   },
   bubbleUser: {
     background: '#4f46e5',
@@ -94,21 +32,17 @@ const styles = {
     padding: '14px 20px',
     borderRadius: 16,
     borderBottomRightRadius: 4,
+    maxWidth: '70%',
     lineHeight: 1.6,
-    maxWidth: '75%',
-    wordBreak: 'break-word',
   },
-
-  bubbleAssistant: {
-    background: '#fff',
-    color: '#1f2937',
-    padding: '14px 20px',
-    borderRadius: 16,
-    borderBottomLeftRadius: 4,
-    border: '1px solid rgba(0,0,0,.05)',
-    lineHeight: 1.6,
-    maxWidth: '85%',
-    wordBreak: 'break-word',
+  messageRowAssistant: {
+    display: 'flex',
+    justifyContent: 'center',
+    padding: '24px 0',
+  },
+  assistantContainer: {
+    width: '100%',
+    maxWidth: 1100,
   },
   inputWrap: {
     position: 'absolute',
@@ -128,7 +62,6 @@ const styles = {
     padding: 8,
     display: 'flex',
     alignItems: 'flex-end',
-    boxShadow: '0 20px 30px rgba(0,0,0,.12)',
   },
   textarea: {
     flex: 1,
@@ -139,34 +72,25 @@ const styles = {
     fontSize: 15,
     maxHeight: 200,
   },
-  sendActive: {
-    background: '#4f46e5',
-    color: '#fff',
-    padding: 12,
-    borderRadius: 12,
-    cursor: 'pointer',
-  },
-  sendDisabled: {
-    background: '#f3f4f6',
-    color: '#cbd5e1',
-    padding: 12,
-    borderRadius: 12,
-    cursor: 'not-allowed',
-  },
 };
 
 export default function NewChatPage() {
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const [videoTranscript, setVideoTranscript] = useState('');
+
+  const [entrySuggestions, setEntrySuggestions] = useState([]);
+  const [contextualSuggestions, setContextualSuggestions] = useState({});
+
   const endRef = useRef(null);
   const textareaRef = useRef(null);
 
-  const [mode, setMode] = useState('chat'); // 'chat' | 'blueprint'
-
-  const [pendingVideoId, setPendingVideoId] = useState(null);
-  const [blueprintResult, setBlueprintResult] = useState(null);
+  const extractYoutubeVideoId = text => {
+    const regex =
+      /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+    const match = text.match(regex);
+    return match ? match[1] : null;
+  };
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -179,73 +103,55 @@ export default function NewChatPage() {
       Math.min(textareaRef.current.scrollHeight, 200) + 'px';
   }, [inputValue]);
 
-  const extractYoutubeVideoId = text => {
-    const regex =
-      /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
-    const match = text.match(regex);
-    return match ? match[1] : null;
-  };
+  /* ---------------- Suggestions API ---------------- */
 
-  const handleYoutubeVideo = async videoId => {
+  const fetchSuggestions = async payload => {
     try {
-      const response = await fetch('/api/social/transcript', {
+      const res = await fetch('/api/chat-suggestions', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ videoId, platform: 'youtube' }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        setVideoTranscript(data);
-        return data.transcript;
-      }
-    } catch (error) {
-      console.error('Error fetching YouTube transcript:', error);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.suggestions || [];
+    } catch {
+      return [];
     }
   };
 
-  const send = async (content, options = {}) => {
-    const { forceChat = false } = options;
-    if (!content.trim()) return;
+  /* ---------------- Entry Suggestions ---------------- */
 
-    const videoId = extractYoutubeVideoId(content);
+  useEffect(() => {
+    if (messages.length !== 0) return;
 
-    if (videoId && !forceChat) {
-      setPendingVideoId(videoId);
-      setMode('blueprint');
-      setInputValue('');
-      return;
-    }
+    fetchSuggestions({ mode: 'entry' }).then(setEntrySuggestions);
+  }, [messages.length]);
 
-    const userMsg = { id: Date.now(), role: 'user', content };
-    setMessages(p => [...p, userMsg]);
-    setInputValue('');
+  /* ---------------- Chat Logic ---------------- */
+
+  const buildChatPayload = messages =>
+    messages
+      .filter(m => typeof m.content === 'string')
+      .map(m => ({ role: m.role, content: m.content }));
+
+  const startChat = async ({ nextMessages, assistantId }) => {
     setIsTyping(true);
+
+    setMessages(prev => [
+      ...prev,
+      { id: assistantId, role: 'assistant', content: '', isStreaming: true },
+    ]);
 
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: [...messages, { role: 'user', content }],
-          videoId,
+          messages: buildChatPayload(nextMessages),
         }),
       });
-
-      if (!response.ok) throw new Error('Server error');
-
-      const assistantId = Date.now() + 1;
-      setMessages(p => [
-        ...p,
-        {
-          id: assistantId,
-          role: 'assistant',
-          content: '',
-          isStreaming: true,
-        },
-      ]);
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -254,190 +160,218 @@ export default function NewChatPage() {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
+
         assistantContent += decoder.decode(value, { stream: true });
-        setMessages(p =>
-          p.map(m =>
+
+        setMessages(prev =>
+          prev.map(m =>
             m.id === assistantId ? { ...m, content: assistantContent } : m
           )
         );
       }
 
-      setMessages(p =>
-        p.map(m => (m.id === assistantId ? { ...m, isStreaming: false } : m))
+      setMessages(prev =>
+        prev.map(m => (m.id === assistantId ? { ...m, isStreaming: false } : m))
       );
-    } catch (error) {
-      setMessages(p => [
-        ...p,
-        {
-          id: Date.now() + 2,
-          role: 'assistant',
-          content: 'Something went wrong on my end. Please try again.',
-          isStreaming: false,
-        },
-      ]);
+
+      // Fetch contextual suggestions AFTER assistant completes
+      const suggestions = await fetchSuggestions({
+        mode: 'contextual',
+        messages: buildChatPayload([
+          ...nextMessages,
+          { role: 'assistant', content: assistantContent },
+        ]),
+      });
+
+      setContextualSuggestions(prev => ({
+        ...prev,
+        [assistantId]: suggestions,
+      }));
+    } catch {
+      setMessages(prev =>
+        prev.map(m =>
+          m.id === assistantId
+            ? {
+                ...m,
+                content: 'Something went wrong.',
+                isStreaming: false,
+              }
+            : m
+        )
+      );
     } finally {
       setIsTyping(false);
     }
   };
 
-  console.log({ messages });
+  const send = async content => {
+    if (!content.trim()) return;
+
+    const videoId = extractYoutubeVideoId(content);
+    const youtubeUrl = videoId
+      ? `https://www.youtube.com/watch?v=${videoId}`
+      : null;
+
+    const userMessage = {
+      id: Date.now(),
+      role: 'user',
+      content,
+    };
+
+    const nextMessages = [...messages, userMessage];
+    setMessages(nextMessages);
+    setInputValue('');
+
+    if (youtubeUrl) {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: Date.now() + 1,
+          role: 'assistant',
+          content: <BlueprintAccordion videoUrl={youtubeUrl} />,
+        },
+      ]);
+
+      startChat({
+        nextMessages,
+        assistantId: Date.now() + 2,
+      });
+      return;
+    }
+
+    startChat({
+      nextMessages,
+      assistantId: Date.now() + 3,
+    });
+  };
+
+  /* ---------------- Render ---------------- */
 
   return (
     <Layout>
       <div style={styles.page}>
-        {mode === 'blueprint' && (
-          <div style={{ padding: 24 }}>
-            <BlueprintStudio
-              initialVideoUrl={`https://www.youtube.com/watch?v=${pendingVideoId}`}
-              onAnalysisComplete={result => {
-                setBlueprintResult(result);
-              }}
-            />
+        <div style={styles.scrollArea}>
+          {messages.length === 0 && entrySuggestions.length > 0 && (
+            <div style={{ maxWidth: 720, margin: '40px auto' }}>
+              <div style={{ marginBottom: 12, color: '#6b7280' }}>
+                Try asking
+              </div>
 
-            {/* Proceed Button */}
-            {blueprintResult && (
-              <div style={{ textAlign: 'center', marginTop: 24 }}>
-                <button
-                  onClick={() => {
-                    setMode('chat');
-                    send(`https://www.youtube.com/watch?v=${pendingVideoId}`, {
-                      forceChat: true,
-                    });
-                  }}
+              {entrySuggestions.map(text => (
+                <div
+                  key={text}
+                  onClick={() => send(text)}
                   style={{
-                    background: 'linear-gradient(90deg,#6366f1,#a855f7)',
-                    color: '#fff',
-                    padding: '14px 28px',
+                    padding: '14px 16px',
+                    border: '1px solid #e5e7eb',
                     borderRadius: 12,
-                    fontWeight: 600,
-                    border: 'none',
+                    marginBottom: 8,
                     cursor: 'pointer',
+                    background: '#fafafa',
                   }}
                 >
-                  🚀 Proceed to Chat
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-        {mode === 'chat' && (
-          <>
-            <div style={styles.scrollArea}>
-              {messages.length === 0 ? (
-                <div style={styles.empty}>
-                  <div>
-                    <div style={styles.heroIcon}>
-                      <i
-                        className='fa-solid fa-sparkles'
-                        style={{ color: '#fff', fontSize: 28 }}
-                      />
-                    </div>
-                    <h1 style={styles.title}>How can I help you today?</h1>
-                  </div>
-
-                  <div style={styles.suggestions}>
-                    {SUGGESTIONS.map((s, i) => (
-                      <button
-                        key={i}
-                        style={styles.suggestionBtn}
-                        onClick={() => send(s.prompt)}
-                      >
-                        <strong>{s.label}</strong>
-                        <p style={{ fontSize: 12, color: '#6b7280' }}>
-                          {s.prompt}
-                        </p>
-                      </button>
-                    ))}
-                  </div>
+                  {text}
                 </div>
-              ) : (
-                <AnimatePresence>
-                  {messages.map(m => (
-                    <motion.div
-                      key={m.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      style={
-                        m.role === 'user'
-                          ? styles.messageRowUser
-                          : styles.messageRowAssistant
-                      }
-                    >
-                      <div
-                        style={
-                          m.role === 'user'
-                            ? styles.bubbleUser
-                            : styles.bubbleAssistant
-                        }
-                      >
-                        <span>
-                          {m.role === 'assistant' ? (
-                            <ReactMarkdown
-                              remarkPlugins={[remarkGfm]}
-                              components={{
-                                p: ({ children }) => (
-                                  <p style={{ margin: '0 0 8px' }}>
-                                    {children}
-                                  </p>
-                                ),
-                                li: ({ children }) => (
-                                  <li style={{ marginBottom: 6 }}>
-                                    {children}
-                                  </li>
-                                ),
-                                strong: ({ children }) => (
-                                  <strong style={{ fontWeight: 600 }}>
-                                    {children}
-                                  </strong>
-                                ),
-                              }}
-                            >
-                              {m.content}
-                            </ReactMarkdown>
-                          ) : (
-                            <span>{m.content}</span>
-                          )}
-                        </span>
-                        {m.isStreaming && (
-                          <span style={{ marginLeft: 4, opacity: 0.6 }}>▍</span>
-                        )}
-                      </div>
-                    </motion.div>
-                  ))}
-                  <div ref={endRef} />
-                </AnimatePresence>
-              )}
+              ))}
             </div>
+          )}
 
-            <div style={styles.inputWrap}>
-              <div style={styles.inputBox}>
-                <textarea
-                  ref={textareaRef}
-                  value={inputValue}
-                  onChange={e => setInputValue(e.target.value)}
-                  onKeyDown={e =>
-                    e.key === 'Enter' &&
-                    !e.shiftKey &&
-                    (e.preventDefault(), send(inputValue))
-                  }
-                  placeholder='Message AI...'
-                  style={styles.textarea}
-                />
-                <button
-                  onClick={() => send(inputValue)}
-                  disabled={!inputValue.trim() || isTyping}
-                  style={
-                    inputValue.trim() && !isTyping
-                      ? styles.sendActive
-                      : styles.sendDisabled
-                  }
-                >
-                  <i className='fa-solid fa-arrow-up' />
-                </button>
-              </div>
-            </div>
-          </>
-        )}
+          <AnimatePresence>
+            {messages.map(m => (
+              <motion.div
+                key={m.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                style={
+                  m.role === 'user'
+                    ? styles.messageRowUser
+                    : styles.messageRowAssistant
+                }
+              >
+                {m.role === 'user' && (
+                  <div style={styles.bubbleUser}>
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {m.content}
+                    </ReactMarkdown>
+                  </div>
+                )}
+
+                {m.role === 'assistant' && (
+                  <div style={styles.assistantContainer}>
+                    {typeof m.content === 'string' ? (
+                      <>
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {m.content}
+                        </ReactMarkdown>
+
+                        {!m.isStreaming &&
+                          contextualSuggestions[m.id]?.length > 0 && (
+                            <div style={{ marginTop: 16 }}>
+                              <div
+                                style={{
+                                  fontSize: 13,
+                                  color: '#6b7280',
+                                  marginBottom: 8,
+                                }}
+                              >
+                                Suggestions
+                              </div>
+
+                              {contextualSuggestions[m.id].map(s => (
+                                <button
+                                  key={s}
+                                  onClick={() => setInputValue(s)}
+                                  style={{
+                                    marginRight: 8,
+                                    marginBottom: 8,
+                                    padding: '8px 12px',
+                                    borderRadius: 999,
+                                    border: '1px solid #e5e7eb',
+                                    background: '#fff',
+                                    cursor: 'pointer',
+                                    fontSize: 14,
+                                  }}
+                                >
+                                  {s}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                      </>
+                    ) : (
+                      m.content
+                    )}
+                  </div>
+                )}
+              </motion.div>
+            ))}
+            <div ref={endRef} />
+          </AnimatePresence>
+        </div>
+
+        <div style={styles.inputWrap}>
+          <div style={styles.inputBox}>
+            <textarea
+              ref={textareaRef}
+              value={inputValue}
+              onChange={e => setInputValue(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  send(inputValue);
+                }
+              }}
+              placeholder='Message AI...'
+              style={styles.textarea}
+            />
+            <button
+              onClick={() => send(inputValue)}
+              disabled={!inputValue.trim() || isTyping}
+            >
+              ↑
+            </button>
+          </div>
+        </div>
       </div>
     </Layout>
   );
