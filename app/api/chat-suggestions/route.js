@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getGeminiModel } from "@/lib/gemini";
 import { getTranscriptFromInput } from "@/lib/transcript";
+import { AI_SAFETY_GUIDELINES } from "@/lib/ai/guidelines";
 
 const MAX_SUGGESTIONS = 3;
 
@@ -12,6 +13,7 @@ Rules:
 - You do NOT explain anything.
 - You do NOT mention AI, system, persona, or context.
 - You ONLY generate questions the user might ask next.
+- Suggestions must be safe, legal, and family-friendly.
 - Output MUST be valid JSON.
 - Output MUST be an array of strings.
 - Maximum ${MAX_SUGGESTIONS} items.
@@ -107,6 +109,8 @@ export async function POST(req) {
 
     const prompt = `
 ${SUGGESTION_SYSTEM_PROMPT}
+
+${AI_SAFETY_GUIDELINES}
 
 ${buildPersonaContext(persona)}
 

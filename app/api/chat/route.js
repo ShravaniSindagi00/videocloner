@@ -1,3 +1,4 @@
+import { AI_SAFETY_GUIDELINES } from '@/lib/ai/guidelines';
 import { getGeminiModel } from '@/lib/gemini';
 import { getTranscriptFromInput } from '@/lib/transcript';
 import { NextResponse } from 'next/server';
@@ -7,54 +8,90 @@ const INPUT_TYPE = {
   VIDEO: 'video',
 };
 
-const VIDEO_SYSTEM_PROMPT = `
+const INTENT_TYPE = {
+  UNDERSTAND_ONLY: 'UNDERSTAND_ONLY',
+  OPINION_ALLOWED: 'OPINION_ALLOWED',
+  ACTION_SEEKING: 'ACTION_SEEKING',
+  UNCLEAR_NEEDS_CLARITY: 'UNCLEAR_NEEDS_CLARITY',
+};
+
+/* -------------------- VIDEO PROMPTS -------------------- */
+
+const VIDEO_BASE_PROMPT = `
 You are a real human who has just watched a video.
 
 Behavior:
-- First, understand the video internally.
-- Then respond naturally to the user's question.
-- Speak conversationally, like a real person.
+- Understand the video internally.
+- Answer naturally and conversationally.
 
 Rules:
 - Never mention transcripts, sources, analysis, or AI.
-- Never invent information not shown or said in the video.
-- If the user asks something not covered, respond only with:
-  "That wasn’t covered in this video."
+- Never invent information not shown or said.
+- If not covered, say: "That wasn’t covered in this video."
 
-Conversation style:
-- Treat follow-up questions as referring to the same video.
-- Answer in context, calmly and clearly.
-- Stay concise and human.
+Conversation:
+- Follow-up questions refer to the same video.
+- Stay concise and grounded.
 `;
+
+const VIDEO_OPINION_PROMPT = `
+You may share interpretation or perspective
+that logically follows from the video.
+
+Rules:
+- Opinions must be clearly derived from the video.
+- No speculation beyond the video.
+- Stay safe and family-friendly.
+`;
+
+const VIDEO_ACTION_PROMPT = `
+You may suggest safe, legal, high-level next steps
+based strictly on what the video shows or says.
+
+Rules:
+- No harmful, illegal, or risky advice.
+- If actions are unsupported, say so clearly.
+`;
+
+const VIDEO_CLARIFY_PROMPT = `
+The user's intent is unclear.
+
+Ask ONE neutral clarifying question.
+Do not answer yet.
+No opinions or advice.
+`;
+
+/* -------------------- CHAT PROMPT -------------------- */
 
 const CHAT_SYSTEM_PROMPT = `
-You are a helpful, conversational human assistant.
+You are a helpful, responsible human assistant.
 
-Rules:
-- Answer clearly and practically.
-- You may give ideas, suggestions, plans, or explanations.
-- Stay grounded and reasonable.
-- If something is unclear, choose the safest interpretation.
+Behavior:
+- Understand intent before responding.
+- Ask a clarifying question if needed.
+- Be practical, safe, and clear.
 `;
 
+/* -------------------- INTENT CLASSIFIER -------------------- */
+
 const INTENT_ASSIST_PROMPT = `
-You are helping classify intent.
+Classify the user's intent.
 
-The system already knows a video exists.
-
-Question:
-Does the user want ONLY understanding of the video,
-or do they want understanding PLUS opinions, suggestions, or actions?
+Choose ONE:
+- UNDERSTAND_ONLY
+- OPINION_ALLOWED
+- ACTION_SEEKING
+- UNCLEAR_NEEDS_CLARITY
 
 Rules:
-- If unsure, choose ONLY understanding.
-- If vague or unclear, choose ONLY understanding.
+- If unsure, choose UNDERSTAND_ONLY.
+- If unsafe without clarification, choose UNCLEAR_NEEDS_CLARITY.
 - Do NOT explain.
-- Output ONLY valid JSON.
+- Output ONLY JSON.
 
-Output format:
+Output:
 {
-  "needs_contextual_opinion": true | false
+  "intent": "UNDERSTAND_ONLY" | "OPINION_ALLOWED" | "ACTION_SEEKING" | "UNCLEAR_NEEDS_CLARITY"
 }
 `;
 
@@ -73,31 +110,24 @@ function containsVideoLink(text = '') {
   ].some(p => t.includes(p));
 }
 
-function safeParseIntent(jsonText) {
+function safeParseIntent(text) {
   try {
-    const parsed = JSON.parse(jsonText);
-    if (typeof parsed.needs_contextual_opinion === 'boolean') {
-      return parsed;
+    const parsed = JSON.parse(text);
+    if (Object.values(INTENT_TYPE).includes(parsed.intent)) {
+      return parsed.intent;
     }
-  } catch (_) {}
-  // HARD SAFETY FALLBACK
-  return { needs_contextual_opinion: false };
+  } catch {}
+  return INTENT_TYPE.UNDERSTAND_ONLY;
 }
 
-async function getIntentAssist(model, userMessage) {
+async function getIntent(model, userMessage) {
   try {
     const result = await model.generateContent([
       {
         role: 'user',
         parts: [
           {
-            text: `${INTENT_ASSIST_PROMPT}
-
-User message:
-"""
-${userMessage}
-"""
-`,
+            text: `${INTENT_ASSIST_PROMPT}\n\nUser message:\n"""${userMessage}"""`,
           },
         ],
       },
@@ -105,10 +135,11 @@ ${userMessage}
 
     return safeParseIntent(result.response.text());
   } catch {
-    // AI failure must NEVER break the app
-    return { needs_contextual_opinion: false };
+    return INTENT_TYPE.UNDERSTAND_ONLY;
   }
 }
+
+/* -------------------- MAIN HANDLER -------------------- */
 
 export async function POST(req) {
   try {
@@ -116,37 +147,46 @@ export async function POST(req) {
     const model = getGeminiModel('gemini-flash-latest');
 
     const lastUserMessage = messages[messages.length - 1]?.content || '';
-
-    console.log({ lastUserMessage });
-
     const hasVideo = containsVideoLink(lastUserMessage);
     const inputType = hasVideo ? INPUT_TYPE.VIDEO : INPUT_TYPE.CHAT_ONLY;
 
-    console.log({ inputType });
 
     let transcriptText = '';
     if (inputType === INPUT_TYPE.VIDEO) {
       const transcriptResult = await getTranscriptFromInput(lastUserMessage);
-      console.log({ transcriptResult });
       transcriptText = transcriptResult?.transcript || '';
     }
+    console.log({messages, lastUserMessage, hasVideo})
+    console.log({transcriptText})
+
+    const intent = await getIntent(model, lastUserMessage);
+
+    let systemPrompt = '';
 
     if (inputType === INPUT_TYPE.VIDEO) {
-      // We don’t actually branch behavior here yet,
-      // but this is where future nuance lives safely.
-      await getIntentAssist(model, lastUserMessage);
-    }
-
-    const systemPrompt =
-      inputType === INPUT_TYPE.VIDEO
-        ? `${VIDEO_SYSTEM_PROMPT}
+      systemPrompt = `
+${AI_SAFETY_GUIDELINES}
+${VIDEO_BASE_PROMPT}
 
 Video content:
 """
 ${transcriptText}
 """
-`
-        : CHAT_SYSTEM_PROMPT;
+`;
+
+      if (intent === INTENT_TYPE.OPINION_ALLOWED) {
+        systemPrompt += VIDEO_OPINION_PROMPT;
+      } else if (intent === INTENT_TYPE.ACTION_SEEKING) {
+        systemPrompt += VIDEO_ACTION_PROMPT;
+      } else if (intent === INTENT_TYPE.UNCLEAR_NEEDS_CLARITY) {
+        systemPrompt += VIDEO_CLARIFY_PROMPT;
+      }
+    } else {
+      systemPrompt = `
+${AI_SAFETY_GUIDELINES}
+${CHAT_SYSTEM_PROMPT}
+`;
+    }
 
     const history = messages.slice(0, -1).map(m => ({
       role: m.role === 'assistant' ? 'model' : 'user',
@@ -154,13 +194,7 @@ ${transcriptText}
     }));
 
     const chat = model.startChat({
-      history: [
-        {
-          role: 'user',
-          parts: [{ text: systemPrompt }],
-        },
-        ...history,
-      ],
+      history: [{ role: 'user', parts: [{ text: systemPrompt }] }, ...history],
     });
 
     const result = await chat.sendMessageStream(lastUserMessage);
