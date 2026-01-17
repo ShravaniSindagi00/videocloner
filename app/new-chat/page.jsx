@@ -6,6 +6,7 @@ import Layout from '@/components/Layout';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import BlueprintAccordion from '@/components/chat/BlueprintAccordion';
+import { extractVideoMeta } from '@/utils/extractVideoMeta';
 
 const styles = {
   page: {
@@ -207,11 +208,7 @@ export default function NewChatPage() {
   const send = async content => {
     if (!content.trim()) return;
 
-    const videoId = extractYoutubeVideoId(content);
-    const youtubeUrl = videoId
-      ? `https://www.youtube.com/watch?v=${videoId}`
-      : null;
-
+    const videoMeta = extractVideoMeta(content);
     const userMessage = {
       id: Date.now(),
       role: 'user',
@@ -222,20 +219,28 @@ export default function NewChatPage() {
     setMessages(nextMessages);
     setInputValue('');
 
-    if (youtubeUrl) {
+    if (videoMeta) {
+      const accordionId = Date.now() + 1;
+      const assistantId = Date.now() + 2;
+
       setMessages(prev => [
         ...prev,
         {
-          id: Date.now() + 1,
+          id: accordionId,
           role: 'assistant',
-          content: <BlueprintAccordion videoUrl={youtubeUrl} />,
+          content: (
+            <BlueprintAccordion
+              videoUrl={videoMeta.url}
+            />
+          ),
         },
       ]);
 
       startChat({
         nextMessages,
-        assistantId: Date.now() + 2,
+        assistantId,
       });
+
       return;
     }
 

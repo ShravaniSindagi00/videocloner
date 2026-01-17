@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import Badge from '@/components/ui/Badge';
+import { extractVideoMeta } from '@/utils/extractVideoMeta';
+import { useEffect, useRef, useState } from 'react';
 import SceneBreakdownTable from '../SceneBreakdownTable';
 
 export default function BlueprintAccordion({
@@ -38,12 +39,16 @@ export default function BlueprintAccordion({
     try {
       setStatus('analyzing');
       setLogs(['Initializing analysis…']);
-
       const res = await fetch('/api/blueprint/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          videoIds: normalizeVideoIds(videoUrl),
+          videoIds: [
+            {
+              id: extractVideoMeta(videoUrl)?.url,
+              platform: extractVideoMeta(videoUrl)?.platform,
+            },
+          ],
           niche: '',
           context: {},
         }),
