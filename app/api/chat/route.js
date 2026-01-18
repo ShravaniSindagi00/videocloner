@@ -122,16 +122,31 @@ function safeParseIntent(text) {
 
 async function getIntent(model, userMessage) {
   try {
-    const result = await model.generateContent([
-      {
-        role: 'user',
-        parts: [
-          {
-            text: `${INTENT_ASSIST_PROMPT}\n\nUser message:\n"""${userMessage}"""`,
-          },
-        ],
-      },
-    ]);
+    const result = await model.generateContent({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `${INTENT_ASSIST_PROMPT}\n\nUser message:\n"""${userMessage}"""`,
+            },
+          ],
+        },
+      ],
+      safetySettings: [
+        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
+        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_ONLY_HIGH' },
+        {
+          category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+          threshold: 'BLOCK_ONLY_HIGH',
+        },
+        {
+          category: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+          threshold: 'BLOCK_ONLY_HIGH',
+        },
+        { category: 'HARM_CATEGORY_SELF_HARM', threshold: 'BLOCK_ALL' },
+      ],
+    });
 
     return safeParseIntent(result.response.text());
   } catch {
@@ -149,7 +164,6 @@ export async function POST(req) {
     const lastUserMessage = messages[messages.length - 1]?.content || '';
     const hasVideo = containsVideoLink(lastUserMessage);
     const inputType = hasVideo ? INPUT_TYPE.VIDEO : INPUT_TYPE.CHAT_ONLY;
-
 
     let transcriptText = '';
     if (inputType === INPUT_TYPE.VIDEO) {

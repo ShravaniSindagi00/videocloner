@@ -4,6 +4,8 @@ import { getTranscriptFromInput } from "@/lib/transcript";
 import { AI_SAFETY_GUIDELINES } from "@/lib/ai/guidelines";
 
 const MAX_SUGGESTIONS = 3;
+const ENABLE_CHAT_SUGGESTIONS = Boolean(process.env.ENABLE_CHAT_SUGGESTIONS) || false;
+
 
 const SUGGESTION_SYSTEM_PROMPT = `
 You are a suggestion-generation assistant.
@@ -104,6 +106,10 @@ export async function POST(req) {
       videoUrl = null,
     } = body;
 
+    if (!ENABLE_CHAT_SUGGESTIONS) {
+      return NextResponse.json({ suggestions: [] });
+    }
+
     const model = getGeminiModel("gemini-flash-latest");
     const videoContext = await buildVideoContext(videoUrl);
 
@@ -134,6 +140,13 @@ User input:
       generationConfig: {
         responseMimeType: "application/json",
       },
+      safetySettings: [
+        { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_ONLY_HIGH" },
+        { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_ONLY_HIGH" },
+        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_ONLY_HIGH" },
+        { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_ONLY_HIGH" },
+        { category: "HARM_CATEGORY_SELF_HARM", threshold: "BLOCK_ALL" }
+      ],
     });
 
     const suggestions = Array.isArray(result.response)
