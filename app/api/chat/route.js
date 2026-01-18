@@ -1,4 +1,4 @@
-import { AI_SAFETY_GUIDELINES } from '@/lib/ai/guidelines';
+import { AI_BEHAVIOR_PRINCIPLES } from '@/lib/ai/guidelines';
 import { getGeminiModel } from '@/lib/gemini';
 import { getTranscriptFromInput } from '@/lib/transcript';
 import { NextResponse } from 'next/server';
@@ -133,19 +133,6 @@ async function getIntent(model, userMessage) {
           ],
         },
       ],
-      safetySettings: [
-        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
-        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_ONLY_HIGH' },
-        {
-          category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
-          threshold: 'BLOCK_ONLY_HIGH',
-        },
-        {
-          category: 'HARM_CATEGORY_DANGEROUS_CONTENT',
-          threshold: 'BLOCK_ONLY_HIGH',
-        },
-        { category: 'HARM_CATEGORY_SELF_HARM', threshold: 'BLOCK_ALL' },
-      ],
     });
 
     return safeParseIntent(result.response.text());
@@ -179,7 +166,7 @@ export async function POST(req) {
 
     if (inputType === INPUT_TYPE.VIDEO) {
       systemPrompt = `
-${AI_SAFETY_GUIDELINES}
+${AI_BEHAVIOR_PRINCIPLES}
 ${VIDEO_BASE_PROMPT}
 
 Video content:
@@ -197,7 +184,7 @@ ${transcriptText}
       }
     } else {
       systemPrompt = `
-${AI_SAFETY_GUIDELINES}
+${AI_BEHAVIOR_PRINCIPLES}
 ${CHAT_SYSTEM_PROMPT}
 `;
     }
