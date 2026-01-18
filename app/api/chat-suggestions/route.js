@@ -4,7 +4,7 @@ import { getTranscriptFromInput } from "@/lib/transcript";
 import { AI_BEHAVIOR_PRINCIPLES } from "@/lib/ai/guidelines";
 
 const MAX_SUGGESTIONS = 3;
-const ENABLE_CHAT_SUGGESTIONS = Boolean(process.env.ENABLE_CHAT_SUGGESTIONS) || false;
+const ENABLE_CHAT_SUGGESTIONS = process.env.ENABLE_CHAT_SUGGESTIONS || false;
 
 
 const SUGGESTION_SYSTEM_PROMPT = `
