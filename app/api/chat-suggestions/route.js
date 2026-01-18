@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getGeminiModel } from "@/lib/gemini";
 import { getTranscriptFromInput } from "@/lib/transcript";
-import { AI_SAFETY_GUIDELINES } from "@/lib/ai/guidelines";
+import { AI_BEHAVIOR_PRINCIPLES } from "@/lib/ai/guidelines";
 
 const MAX_SUGGESTIONS = 3;
-const ENABLE_CHAT_SUGGESTIONS = Boolean(process.env.ENABLE_CHAT_SUGGESTIONS) || false;
+const ENABLE_CHAT_SUGGESTIONS = process.env.ENABLE_CHAT_SUGGESTIONS || false;
 
 
 const SUGGESTION_SYSTEM_PROMPT = `
@@ -116,7 +116,7 @@ export async function POST(req) {
     const prompt = `
 ${SUGGESTION_SYSTEM_PROMPT}
 
-${AI_SAFETY_GUIDELINES}
+${AI_BEHAVIOR_PRINCIPLES}
 
 ${buildPersonaContext(persona)}
 
@@ -139,14 +139,7 @@ User input:
       ],
       generationConfig: {
         responseMimeType: "application/json",
-      },
-      safetySettings: [
-        { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_ONLY_HIGH" },
-        { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_ONLY_HIGH" },
-        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_ONLY_HIGH" },
-        { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_ONLY_HIGH" },
-        { category: "HARM_CATEGORY_SELF_HARM", threshold: "BLOCK_ALL" }
-      ],
+      }
     });
 
     const suggestions = Array.isArray(result.response)
