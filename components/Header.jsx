@@ -38,7 +38,13 @@ export default function Header({ video, daysAgo }) {
 
     return (
         <div style={containerStyle}>
-            <h1 style={titleStyle}>{video.title}</h1>
+            <h1 style={titleStyle}>
+                {video.title.length > 80 
+                    ? (video.title.lastIndexOf(' ', 80) > 0 
+                        ? video.title.substring(0, video.title.lastIndexOf(' ', 80)) 
+                        : video.title.substring(0, 80)) + '...'
+                    : video.title}
+            </h1>
             <div style={metaStyle}>
                 <span style={channelNameStyle}>@{video.channelTitle}</span>
                 {video.platform === 'tiktok' ? <i className="fa-brands fa-tiktok"></i> :

@@ -264,7 +264,7 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
                 <div style={styles.resultsList}>
                     {filteredResults.map((channel) => (
                         <ChannelCard
-                            key={channel.id}
+                            key={channel.id || `${channel.platform}-${channel.name}`}
                             channel={channel}
                             onAdd={onAdd}
                             isAdded={addedChannels[channel.id]}

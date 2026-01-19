@@ -223,6 +223,10 @@ export async function GET(request) {
                 const { views, ...rest } = p;
                 return rest;
             }
+            // Ensure every profile has an id
+            if (!p.id) {
+                p.id = `${p.platform}-${p.handle}`;
+            }
             return p;
         });
 
