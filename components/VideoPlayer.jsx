@@ -83,21 +83,28 @@ export default function VideoPlayer({ video, useStandardImg, analysis, analysisL
                         allowFullScreen
                         style={{ borderRadius: '12px', width: '100%', height: '100%', overflow: 'hidden' }}
                     />
+                ) : video.platform === 'tiktok' ? (
+                    <iframe
+                        name="__tt_embed__v_7295466874932628768"
+                        width="100%"
+                        height="100%"
+                        src={`https://www.tiktok.com/player/v1/${video.id}?music_info=1&description=1`}
+                        frameBorder="0"
+                        scrolling="no"
+                        allowFullScreen
+                        style={{ borderRadius: '12px', width: '100%', height: '100%', overflow: 'hidden' }}
+                    />
                 ) : (
-                    // Placeholder for non-embeddable TikTok/Instagram play - usually needs custom player or embed code which is complex.
-                    // For now, allow opening original link or showing thumbnail.
+                    // Fallback for other platforms or if embedding fails
                     <div
                         style={overlayStyle}
                         onMouseEnter={() => setIsHovered(true)}
                         onMouseLeave={() => setIsHovered(false)}
                         onClick={() => {
                             let url = '';
-                            if (video.platform === 'instagram') {
+                             if (video.platform === 'instagram') {
                                 // Instagram format: https://www.instagram.com/reel/<code>/
                                 url = `https://www.instagram.com/reel/${video.id}/`;
-                            } else if (video.platform === 'tiktok') {
-                                // TikTok format: https://www.tiktok.com/@username/video/<id>
-                                url = `https://www.tiktok.com/@${video.channelTitle}/video/${video.id}`;
                             }
                             if (url) window.open(url, '_blank');
                         }}
@@ -108,7 +115,7 @@ export default function VideoPlayer({ video, useStandardImg, analysis, analysisL
                             referrerPolicy="no-referrer"
                             alt="Video thumbnail"
                         />
-                        <div style={centerIconContainerStyle}>
+                         <div style={centerIconContainerStyle}>
                             <div style={playButtonStyle}>
                                 <i className="fa-solid fa-play" style={{ color: 'white', fontSize: '24px', marginLeft: '4px' }}></i>
                             </div>

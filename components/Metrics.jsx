@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { formatNumber } from "@/lib/utils";
 export default function Metrics({ video, engPercent }) {
 
-    const [subscriberCount, setSubscriberCount] = useState(video.subscriberCount || 0);
+  const [subscriberCount, setSubscriberCount] = useState(video.subscriberCount || video.stats?.subCount || 0);
 
   useEffect(() => {
     const fetchSubscriberCount = async () => {
@@ -17,7 +17,7 @@ export default function Metrics({ video, engPercent }) {
           console.error('Failed to fetch subscriber count:', error);
         }
       } else if ((video.platform === 'instagram')) {
-        setSubscriberCount(video.authorFollowers || 0);
+        setSubscriberCount(video.authorFollowers || video.stats?.subCount || 0);
       }
     };
 
