@@ -7,6 +7,7 @@ import ScriptViewer from '@/components/Scripts/ScriptViewer';
 
 export default function ScreensPage() {
     const [generatedScript, setGeneratedScript] = useState(null);
+    const [scriptMetadata, setScriptMetadata] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
     const [mounted, setMounted] = useState(false);
 
@@ -15,11 +16,13 @@ export default function ScreensPage() {
     }, []);
 
     const handleGenerated = (data) => {
-        setGeneratedScript(data);
+        setGeneratedScript(data.script);
+        setScriptMetadata(data.metadata);
     };
 
     const handleReset = () => {
         setGeneratedScript(null);
+        setScriptMetadata(null);
     };
 
     if (!mounted) {
@@ -47,6 +50,7 @@ export default function ScreensPage() {
                 ) : (
                     <ScriptViewer
                         content={generatedScript}
+                        metadata={scriptMetadata}
                         onReset={handleReset}
                     />
                 )}

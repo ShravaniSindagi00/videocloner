@@ -75,7 +75,22 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
             const result = await response.json();
             console.log(result);
             if (result) {
-                onGenerated(result.script);
+                // Pass script content and metadata to parent
+                onGenerated({
+                    script: result.script,
+                    metadata: {
+                        topic,
+                        type: selectedType,
+                        length: selectedLength,
+                        tone: selectedTone,
+                        userStyle: selectedStyle,
+                        context: {
+                            trends,
+                            outliers: outliers.map(o => ({ title: o.title })),
+                            keywords
+                        }
+                    }
+                });
             } else {
                 alert(result.error || 'Failed to generate script');
             }
