@@ -1,14 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { saveIdea } from '@/lib/idea-inbox';
 import KeywordPanel from './KeywordPanel';
 
-export default function ScriptViewer({ content, onReset, onSave }) {
+export default function ScriptViewer({ content, metadata, onReset, onSave }) {
     const [editableContent, setEditableContent] = useState(content);
     const [isEditing, setIsEditing] = useState(false);
     const [selectedKeywords, setSelectedKeywords] = useState([]);
-
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveStatus, setSaveStatus] = useState('idle'); // 'idle', 'saving', 'saved', 'error'
+    const [errorMessage, setErrorMessage] = useState('');
     const handleKeywordsSelected = (keywords) => {
         setSelectedKeywords(keywords);
         // Could also store in context/global state for use in Optimize flow
@@ -23,38 +24,110 @@ export default function ScriptViewer({ content, onReset, onSave }) {
         return { title, body };
     });
 
-    const handleSaveToDrafts = () => {
-        saveIdea({
-            content: editableContent,
-            platform: 'youtube',
-            category: 'AI Script'
-        });
-        alert('✅ Script saved to your Draft Board!');
-        if (onSave) onSave();
+    const handleSaveToDrafts = async () => {
+        setSaveStatus('saving');
+        setErrorMessage('');
+        
+        try {
+            // Get user_id from auth API
+            const authResponse = await fetch('/api/auth/me');
+            if (!authResponse.ok) {
+                throw new Error('Please sign in to save scripts');
+            }
+            const authData = await authResponse.json();
+            const user_id = authData.user.id; // Use numeric id from users table
+            
+            // Parse script into sections
+            const sections = editableContent.split('###').filter(s => s.trim()).map(s => {
+                const lines = s.trim().split('\n');
+                const title = lines[0].trim();
+                const body = lines.slice(1).join('\n').trim();
+                return { title, body };
+            });
+
+            // Prepare data for API
+            const scriptData = {
+                user_id,
+                topic: metadata?.topic || 'Untitled Script',
+                script_text: editableContent,
+                script_json: { sections },
+                metadata: metadata ? {
+                    type: metadata.type,
+                    length: metadata.length,
+                    tone: metadata.tone,
+                    userStyle: metadata.userStyle,
+                    context: metadata.context
+                } : null
+            };
+
+            // Save to database via API
+            const response = await fetch('/api/scripts/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(scriptData)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || 'Failed to save script');
+            }
+
+            // Show success state
+            setSaveStatus('saved');
+            
+            // Revert to idle after 2 seconds
+            setTimeout(() => {
+                setSaveStatus('idle');
+            }, 2000);
+            
+            if (onSave) onSave();
+        } catch (error) {
+            console.error('Save error:', error);
+            setSaveStatus('error');
+            setErrorMessage(error.message);
+            
+            // Revert to idle after 3 seconds
+            setTimeout(() => {
+                setSaveStatus('idle');
+                setErrorMessage('');
+            }, 3000);
+        }
     };
 
     return (
         <div style={{ maxWidth: '1000px', margin: '60px auto', padding: '0 24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', flexWrap: 'wrap', gap: '12px' }}>
                 <button
                     onClick={onReset}
                     style={{ background: 'none', border: 'none', color: '#6b7280', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
                 >
                     <i className="fa-solid fa-arrow-left"></i> Start New Script
                 </button>
-                <div style={{ display: 'flex', gap: '12px' }}>
-                    <button
-                        onClick={() => setIsEditing(!isEditing)}
-                        style={{ padding: '10px 20px', borderRadius: '12px', background: isEditing ? '#2563eb' : 'white', color: isEditing ? 'white' : '#111827', border: '1px solid #e5e7eb', fontWeight: '600', cursor: 'pointer' }}
-                    >
-                        <i className={`fa-solid ${isEditing ? 'fa-eye' : 'fa-pen'}`} style={{ marginRight: '8px' }}></i>
-                        {isEditing ? 'View Structured' : 'Edit Full Script'}
-                    </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    {errorMessage && (
+                        <span style={{ color: '#ef4444', fontSize: '13px', fontWeight: '500' }}>
+                            {errorMessage}
+                        </span>
+                    )}
                     <button
                         onClick={handleSaveToDrafts}
-                        style={{ padding: '10px 24px', borderRadius: '12px', background: '#111827', color: 'white', border: 'none', fontWeight: '600', cursor: 'pointer' }}
+                        disabled={saveStatus === 'saving' || saveStatus === 'saved'}
+                        style={{ 
+                            padding: '10px 24px', 
+                            borderRadius: '12px', 
+                            background: saveStatus === 'saved' ? '#10b981' : saveStatus === 'error' ? '#ef4444' : saveStatus === 'saving' ? '#6b7280' : '#111827', 
+                            color: 'white', 
+                            border: 'none', 
+                            fontWeight: '600', 
+                            cursor: saveStatus === 'saving' || saveStatus === 'saved' ? 'wait' : 'pointer',
+                            transition: 'all 0.3s ease'
+                        }}
                     >
-                        Save to Drafts
+                        {saveStatus === 'saving' && '⏳ Saving...'}
+                        {saveStatus === 'saved' && '✓ Saved'}
+                        {saveStatus === 'error' && '✗ Failed'}
+                        {saveStatus === 'idle' && 'Save'}
                     </button>
                 </div>
             </div>
