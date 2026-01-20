@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
 import { signToken } from '@/lib/auth';
 import { cookies } from 'next/headers';
+import { encrypt, decrypt } from '@/lib/crypto';
 
 export async function POST(req) {
     try {
@@ -16,10 +17,12 @@ export async function POST(req) {
             return NextResponse.json({ error: 'Username and password are required' }, { status: 400 });
         }
 
+        const encryptedUsername = encrypt(username);
+
         const { data: user, error } = await supabase
             .from('users')
             .select('*')
-            .eq('username', username)
+            .eq('username', encryptedUsername)
             .single();
 
         if (error || !user) {
@@ -33,7 +36,8 @@ export async function POST(req) {
         }
 
         // Generate Token
-        const token = await signToken({ id: user.id, username: user.username });
+        const decryptedUsername = decrypt(user.username);
+        const token = await signToken({ id: user.id, username: decryptedUsername });
 
         // Set Cookie
         const cookieStore = await cookies();
@@ -45,7 +49,7 @@ export async function POST(req) {
             maxAge: 60 * 60 * 24 * 7 // 7 days
         });
 
-        return NextResponse.json({ message: 'Login successful', user: { id: user.id, username: user.username } }, { status: 200 });
+        return NextResponse.json({ message: 'Login successful', user: { id: user.id, username: decryptedUsername } }, { status: 200 });
 
     } catch (error) {
         console.error('Login error:', error);

@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
 import { signToken } from '@/lib/auth';
 import { cookies } from 'next/headers';
+import { encrypt, decrypt } from '@/lib/crypto';
 
 export async function POST(req) {
     try {
@@ -12,11 +13,13 @@ export async function POST(req) {
             return NextResponse.json({ error: 'Username and password are required' }, { status: 400 });
         }
 
+        const encryptedUsername = encrypt(username);
+
         // Check if user already exists
         const { data: existingUser, error: fetchError } = await supabase
             .from('users')
             .select('username')
-            .eq('username', username)
+            .eq('username', encryptedUsername)
             .maybeSingle();
 
         if (existingUser) {
@@ -27,7 +30,7 @@ export async function POST(req) {
 
         const { data, error } = await supabase
             .from('users')
-            .insert([{ username, password: hashedPassword }])
+            .insert([{ username: encryptedUsername, password: hashedPassword }])
             .select()
             .single();
 
@@ -36,7 +39,8 @@ export async function POST(req) {
         }
 
         // Generate Token
-        const token = await signToken({ id: data.id, username: data.username });
+        const decryptedUsername = decrypt(data.username);
+        const token = await signToken({ id: data.id, username: decryptedUsername });
 
         // Set Cookie
         const cookieStore = await cookies();
@@ -48,7 +52,7 @@ export async function POST(req) {
             maxAge: 60 * 60 * 24 * 7 // 7 days
         });
 
-        return NextResponse.json({ message: 'User created successfully', user: { id: data.id, username: data.username } }, { status: 201 });
+        return NextResponse.json({ message: 'User created successfully', user: { id: data.id, username: decryptedUsername } }, { status: 201 });
     } catch (error) {
         console.error('Signup error:', error);
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
