@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
+import { decrypt } from '@/lib/crypto';
 
 export async function GET() {
     try {
@@ -31,6 +32,8 @@ export async function GET() {
         if (error || !user) {
             return NextResponse.json({ error: 'User not found' }, { status: 404 });
         }
+
+        user.username = decrypt(user.username);
 
         // Use fullname if available, otherwise extract first name from username/email
         const displayName = user.fullname ||
