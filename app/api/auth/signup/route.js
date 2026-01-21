@@ -15,11 +15,11 @@ export async function POST(req) {
 
         const encryptedUsername = encrypt(username);
 
-        // Check if user already exists
+        // Check if user already exists (backward compatible check)
         const { data: existingUser, error: fetchError } = await supabase
             .from('users')
             .select('username')
-            .eq('username', encryptedUsername)
+            .or(`username.eq.${encryptedUsername},username.eq.${username}`)
             .maybeSingle();
 
         if (existingUser) {

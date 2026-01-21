@@ -22,8 +22,8 @@ export async function POST(req) {
         const { data: user, error } = await supabase
             .from('users')
             .select('*')
-            .eq('username', encryptedUsername)
-            .single();
+            .or(`username.eq.${encryptedUsername},username.eq.${username}`)
+            .maybeSingle();
 
         if (error || !user) {
             return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
