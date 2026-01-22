@@ -46,7 +46,7 @@ export default function HomeClient() {
     const [initialContentIdea, setInitialContentIdea] = useState('');
 
     const [settings, setSettings] = useState({
-        viralThreshold: 3.0,
+        viralThreshold: 1.3, // Optimized for high-median channels
         viralMinViews: 2000
     });
 
@@ -88,24 +88,56 @@ export default function HomeClient() {
 
                     setCreators(formattedCreators);
 
-                    // Check for video refresh need
-                    const savedVideos = Storage.get('sa_videos', []);
+                    // Load settings from localStorage
                     const savedSettings = Storage.get('sa_settings', {
-                        viralThreshold: 3.0,
+                        viralThreshold: 1.3,
                         viralMinViews: 2000
                     });
-
-                    setVideos(savedVideos);
                     setSettings(savedSettings);
 
-                    if (formattedCreators.length > 0 && savedVideos.length === 0) {
-                        refreshAllData(formattedCreators, savedSettings);
-                    }
+                    // Fetch videos from database
+                    fetchVideosFromDB(formattedCreators);
                 } else {
                     console.error('Failed to fetch creators');
                 }
             } catch (error) {
                 console.error('Error loading creators:', error);
+            }
+        };
+
+        const fetchVideosFromDB = async (creatorsList) => {
+            try {
+                const res = await fetch('/api/video');
+                if (res.ok) {
+                    const dbVideos = await res.json();
+                    
+                    // Map database videos to frontend format
+                    const formattedVideos = dbVideos.map(v => ({
+                        id: v.id,
+                        title: v.title,
+                        description: v.description,
+                        thumbnail: v.thumbnail_url,
+                        views: v.views,
+                        likes: v.likes,
+                        comments: v.comments,
+                        publishedAt: v.published_at,
+                        creatorId: v.creator_id,
+                        platform: v.platform,
+                        channelTitle: creatorsList.find(c => c.id === v.creator_id)?.name || '',
+                        // Extract outlier data from analysis_data JSONB field
+                        stats: v.analysis_data?.stats || {},
+                        metrics: v.analysis_data?.metrics || {},
+                        outlier: v.analysis_data?.outlier || null,
+                        outlierDetails: v.analysis_data?.outlierDetails || {}
+                    }));
+
+                    setVideos(formattedVideos);
+                    Storage.set('sa_videos', formattedVideos);
+                } else {
+                    console.error('Failed to fetch videos from database');
+                }
+            } catch (error) {
+                console.error('Error loading videos from database:', error);
             }
         };
 
