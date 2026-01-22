@@ -1,0 +1,65 @@
+name: Blue-Green Deploy
+
+on:
+  push:
+    branches:
+      - deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            set -e
+
+            BASE=/var/www/next-app
+            ACTIVE=$(cat $BASE/active_color)
+
+            if [ "$ACTIVE" = "blue" ]; then
+              NEW=green
+              PORT=3002
+              OLD_PORT=3001
+            else
+              NEW=blue
+              PORT=3001
+              OLD_PORT=3002
+            fi
+
+            echo "Active: $ACTIVE → Deploying to: $NEW on port $PORT"
+
+            cd $BASE/$NEW
+
+            if [ ! -d ".git" ]; then
+              git clone -b deploy git@github.com:DarthMuzammil/videocloner.git .
+            else
+              git pull origin deploy
+            fi
+
+            ln -sfn $BASE/shared/.env.production .env.production
+
+            npm install
+            npm run build
+
+            APP_DIR=$BASE/$NEW PORT=$PORT \
+              pm2 startOrReload $BASE/ecosystem.config.js --only next-app
+
+            echo "Waiting for app to boot..."
+            sleep 5
+
+            echo "Running health check..."
+            curl -f http://localhost:$PORT/api/health
+
+            echo "Health OK. Switching traffic..."
+
+            echo $NEW > $BASE/active_color
+            sudo sed -i "s/$OLD_PORT/$PORT/" /etc/nginx/conf.d/next-active.conf
+            sudo nginx -s reload
+
+            pm2 save
