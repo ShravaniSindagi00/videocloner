@@ -52,10 +52,10 @@ function VideosContent() {
         { label: 'Last 3 months', value: '3m' },
     ];
     const OUTLIER_OPTIONS = [
-        { label: 'Outlier', value: false },
-        { label: '> 1x outlier', value: 1.0 },
-        { label: '> 2x outlier', value: 2.0 },
-        { label: '> 5x outlier', value: 5.0 },
+        { label: 'All Videos', value: false },
+        { label: '🟢 Organic Viral', value: 'viral' },
+        { label: '🟡 Boosted', value: 'boosted' },
+        { label: '🟠 Engagement Bait', value: 'engagement_bait' },
     ];
     const SAVED_FILTERS = [
         { id: 'viral', label: 'Viral Candidates' },
@@ -107,7 +107,6 @@ function VideosContent() {
                     const followedCreatorIds = new Set(filteredCreators.map(c => c.id));
 
                     savedVideos = videoData
-                        .filter(v => followedCreatorIds.has(v.creator_id))
                         .map(v => ({
                             id: v.id,
                             creatorId: v.creator_id,
@@ -119,9 +118,11 @@ function VideosContent() {
                             views: v.views,
                             likes: v.likes,
                             comments: v.comments,
+                            channelTitle: filteredCreators.find(c => c.id === v.creator_id)?.name || '',
                             stats: v.analysis_data?.stats || {},
                             metrics: v.analysis_data?.metrics || {},
-                            outlier: v.analysis_data?.outlier || false
+                            outlier: v.analysis_data?.outlier || null,
+                            outlierDetails: v.analysis_data?.outlierDetails || {}
                         }));
                 }
                 setVideos(savedVideos);
@@ -224,10 +225,9 @@ function VideosContent() {
             vids = vids.filter(v => v.platform === filters.platform);
         }
 
-        // 3. Outliers (Multiplier)
+        // 3. Outliers (Classification Type)
         if (filters.outliersOnly) {
-            const threshold = typeof filters.outliersOnly === 'number' ? filters.outliersOnly : 1.0;
-            vids = vids.filter(v => parseFloat(v.metrics.multiplier) > threshold);
+            vids = vids.filter(v => v.outlier === filters.outliersOnly);
         }
 
         // 4. Genre (Smart Classification)
@@ -444,7 +444,7 @@ function VideosContent() {
                                     fontSize: '14px'
                                 }}
                             >
-                                {OUTLIER_OPTIONS.find(o => o.value === filters.outliersOnly)?.label || '> 1x outlier'}
+                                {OUTLIER_OPTIONS.find(o => o.value === filters.outliersOnly)?.label || 'All Videos'}
                                 <i className="fa-solid fa-chevron-down" style={{ fontSize: '10px', marginLeft: '6px' }}></i>
                             </button>
                             {activeDropdown === 'outliers' && (

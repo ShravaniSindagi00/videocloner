@@ -8,7 +8,8 @@ import VideoCard from './VideoCard';
 export default function Outliers({ videos, creators, selectedChannel, onChannelChange, onVideoClick, settings, onUpdateSettings }) {
   const [showConfig, setShowConfig] = useState(false);
   const [activeTab, setActiveTab] = useState('overview'); // overview, topics, patterns
-
+  const [classificationFilter, setClassificationFilter] = useState('all'); // all, viral, boosted, engagement_bait
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [hovered, setHovered] = useState(null);
 
   const handleSaveConfig = (e) => {
@@ -26,17 +27,69 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
     setShowConfig(false);
   };
 
-  const viral = videos.filter(v => v.outlier === 'viral' && (!selectedChannel || v.creatorId === selectedChannel));
-  const insights = Analytics.getOutliersInsights(videos, selectedChannel);
-  const topicClusters = useMemo(() => Analytics.getTopicClusters(videos), [videos]);
-  const viralPatterns = useMemo(() => Analytics.getViralPatterns(videos), [videos]);
+  const handleRefreshStats = async () => {
+    setIsRefreshing(true);
+    try {
+      const response = await fetch('/api/outliers/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          viralThreshold: settings.viralThreshold,
+          viralMinViews: settings.viralMinViews
+        })
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        console.log('Stats refreshed:', result);
+        // Reload page to get fresh data
+        window.location.reload();
+      } else {
+        console.error('Failed to refresh stats');
+      }
+    } catch (error) {
+      console.error('Error refreshing stats:', error);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
-  if (!viral.length) {
+  // All outlier videos (any type except normal)
+  const allOutliers = videos.filter(v => 
+    v.outlier && v.outlier !== 'normal' && (!selectedChannel || v.creatorId === selectedChannel)
+  );
+
+  // Count by type for classification chips
+  const counts = {
+    all: allOutliers.length,
+    viral: allOutliers.filter(v => v.outlier === 'viral').length,
+    boosted: allOutliers.filter(v => v.outlier === 'boosted').length,
+    engagement_bait: allOutliers.filter(v => v.outlier === 'engagement_bait').length
+  };
+
+  // Filter by classification type for Overview tab
+  const getFilteredVideos = () => {
+    if (classificationFilter === 'all') return allOutliers;
+    return allOutliers.filter(v => v.outlier === classificationFilter);
+  };
+
+  const filteredVideos = getFilteredVideos();
+  
+  // Calculate insights based on filtered videos for Overview tab
+  const filteredInsights = Analytics.getOutliersInsights(filteredVideos, selectedChannel);
+  
+  // For pattern analysis tabs, use all outliers
+  const viral = allOutliers;
+  const insights = Analytics.getOutliersInsights(allOutliers, selectedChannel);
+  const topicClusters = useMemo(() => Analytics.getTopicClusters(allOutliers), [allOutliers]);
+  const viralPatterns = useMemo(() => Analytics.getViralPatterns(allOutliers), [allOutliers]);
+
+  if (!allOutliers.length) {
     return (
       <div style={{ textAlign: 'center', padding: '60px 20px', color: '#666' }}>
         <i className="fa-solid fa-chart-line" style={{ fontSize: '48px', marginBottom: '20px', opacity: 0.3 }}></i>
-        <h3>No Viral Content Yet</h3>
-        <p>Videos that perform 3x above median views will appear here</p>
+        <h3>No Outliers Yet</h3>
+        <p>Content with unusual performance patterns will appear here</p>
       </div>
     );
   }
@@ -67,6 +120,31 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
         </div>
 
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          {/* Update Stats Button */}
+          <button
+            onClick={handleRefreshStats}
+            disabled={isRefreshing}
+            onMouseEnter={() => setHovered('refresh')}
+            onMouseLeave={() => setHovered(null)}
+            style={{
+              padding: '8px 12px',
+              borderRadius: '6px',
+              border: '1px solid #d1d5db',
+              fontSize: '14px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              transition: 'all 0.2s',
+              backgroundColor: hovered === 'refresh' && !isRefreshing ? '#f9fafb' : 'white',
+              color: isRefreshing ? '#9ca3af' : '#374151',
+              cursor: isRefreshing ? 'not-allowed' : 'pointer',
+              opacity: isRefreshing ? 0.6 : 1
+            }}
+          >
+            <i className={`fa-solid fa-arrows-rotate ${isRefreshing ? 'fa-spin' : ''}`}></i>
+            <span style={{ display: 'inline' }}>{isRefreshing ? 'Updating...' : 'Update Stats'}</span>
+          </button>
+
           {/* Config Button */}
           <button
             onClick={() => setShowConfig(!showConfig)}
@@ -282,6 +360,56 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
       {/* Overview Tab */}
       {activeTab === 'overview' && (
         <>
+          {/* Classification Filter Chips */}
+          <div style={{
+            display: 'flex',
+            gap: '8px',
+            marginBottom: '24px',
+            flexWrap: 'wrap'
+          }}>
+            {[
+              { id: 'all', label: 'All Outliers', icon: 'fa-layer-group', color: '#6b7280', count: counts.all },
+              { id: 'viral', label: 'Organic Viral', icon: 'fa-fire', color: '#10b981', badge: '🟢', count: counts.viral },
+              { id: 'boosted', label: 'Boosted', icon: 'fa-rocket', color: '#f59e0b', badge: '🟡', count: counts.boosted },
+              { id: 'engagement_bait', label: 'Engagement Bait', icon: 'fa-comments', color: '#f97316', badge: '🟠', count: counts.engagement_bait }
+            ].map(filter => (
+              <button
+                key={filter.id}
+                onClick={() => setClassificationFilter(filter.id)}
+                onMouseEnter={() => setHovered(`filter-${filter.id}`)}
+                onMouseLeave={() => setHovered(null)}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '999px',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  border: classificationFilter === filter.id ? `2px solid ${filter.color}` : '2px solid #e5e7eb',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  backgroundColor: classificationFilter === filter.id ? `${filter.color}15` : 'white',
+                  color: classificationFilter === filter.id ? filter.color : '#6b7280'
+                }}
+              >
+                {filter.badge && <span>{filter.badge}</span>}
+                <i className={`fa-solid ${filter.icon}`}></i>
+                {filter.label}
+                <span style={{
+                  background: classificationFilter === filter.id ? filter.color : '#e5e7eb',
+                  color: classificationFilter === filter.id ? 'white' : '#6b7280',
+                  padding: '2px 6px',
+                  borderRadius: '999px',
+                  fontSize: '11px',
+                  fontWeight: '600'
+                }}>
+                  {filter.count}
+                </span>
+              </button>
+            ))}
+          </div>
+
           {/* Summary Stats */}
           <div style={{
             display: 'grid',
@@ -312,9 +440,15 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
                 <i className="fa-solid fa-fire"></i>
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Viral Content</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{insights.summary.totalViral}</div>
-                <div style={{ fontSize: '12px', color: '#6b7280' }}>{insights.summary.successRate}% success rate</div>
+                <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>
+                  {classificationFilter === 'all' ? 'Total Outliers' : 
+                   classificationFilter === 'viral' ? 'Organic Viral' :
+                   classificationFilter === 'boosted' ? 'Boosted' : 'Engagement Bait'}
+                </div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{filteredVideos.length}</div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                  {classificationFilter === 'all' ? `${counts.viral + counts.boosted + counts.engagement_bait} total` : `of ${allOutliers.length} outliers`}
+                </div>
               </div>
             </div>
             <div style={{
@@ -341,7 +475,7 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Avg Multiplier</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{insights.summary.avgMultiplier}x</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{filteredInsights?.summary?.avgMultiplier || '0'}x</div>
                 <div style={{ fontSize: '12px', color: '#6b7280' }}>vs median performance</div>
               </div>
             </div>
@@ -369,9 +503,9 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Top Grower</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{formatNumber(insights.summary.topGrower?.velocity || 0)}/day</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{formatNumber(filteredInsights?.summary?.topGrower?.velocity || 0)}/day</div>
                 <div style={{ fontSize: '12px', color: '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {insights.summary.topGrower?.title?.substring(0, 30) || 'N/A'}...
+                  {filteredInsights?.summary?.topGrower?.title?.substring(0, 30) || 'N/A'}...
                 </div>
               </div>
             </div>
@@ -399,25 +533,42 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Million Club</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{insights.millionClub.videos.length}</div>
-                <div style={{ fontSize: '12px', color: '#6b7280' }}>{insights.millionClub.avgDays ? insights.millionClub.avgDays + ' days avg' : 'N/A'}</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{filteredInsights?.millionClub?.videos?.length || 0}</div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>{filteredInsights?.millionClub?.avgDays ? filteredInsights.millionClub.avgDays + ' days avg' : 'N/A'}</div>
               </div>
             </div>
           </div>
 
-          {/* Viral Videos Grid */}
+          {/* Videos Grid */}
           <div>
             <h3 style={{ marginBottom: '20px', marginTop: '32px' }}>
-              <i className="fa-solid fa-fire" style={{ color: '#f59e0b', marginRight: '8px' }}></i>
-              All Viral Content ({viral.length})
+              <i className={`fa-solid ${
+                activeTab === 'viral' ? 'fa-fire' : 
+                activeTab === 'boosted' ? 'fa-rocket' : 
+                activeTab === 'engagement_bait' ? 'fa-comments' : 'fa-layer-group'
+              }`} style={{ 
+                color: activeTab === 'viral' ? '#10b981' : 
+                       activeTab === 'boosted' ? '#f59e0b' : 
+                       activeTab === 'engagement_bait' ? '#f97316' : '#6b7280',
+                marginRight: '8px' 
+              }}></i>
+              {classificationFilter === 'all' ? 'All Outliers' : 
+               classificationFilter === 'viral' ? 'Organic Viral Content' : 
+               classificationFilter === 'boosted' ? 'Boosted Content' : 
+               'Engagement Bait Content'} ({filteredVideos.length})
             </h3>
             <div style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
               gap: '24px'
             }}>
-              {viral.map((v, index) => (
-                <VideoCard key={`${v.id}-${v.platform || 'unknown'}-${index}`} video={v} onClick={onVideoClick} />
+              {filteredVideos.map((v, index) => (
+                <VideoCard 
+                  key={`${v.id}-${v.platform || 'unknown'}-${index}`} 
+                  video={v} 
+                  onClick={onVideoClick}
+                  badge={v.outlier === 'viral' ? '🟢' : v.outlier === 'boosted' ? '🟡' : v.outlier === 'engagement_bait' ? '🟠' : null}
+                />
               ))}
             </div>
           </div>
@@ -696,3 +847,4 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
     </div>
   );
 }
+
