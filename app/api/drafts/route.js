@@ -39,6 +39,7 @@ export async function POST(request) {
                     category,
                     attachments,
                     tags,
+                    created_at: new Date().toISOString(),
                     updated_at: new Date().toISOString(),
                 },
             ])
