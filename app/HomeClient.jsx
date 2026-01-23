@@ -110,26 +110,29 @@ export default function HomeClient() {
                 const res = await fetch('/api/video');
                 if (res.ok) {
                     const dbVideos = await res.json();
+                    const followedCreatorIds = new Set(creatorsList.map(c => c.id));
                     
-                    // Map database videos to frontend format
-                    const formattedVideos = dbVideos.map(v => ({
-                        id: v.id,
-                        title: v.title,
-                        description: v.description,
-                        thumbnail: v.thumbnail_url,
-                        views: v.views,
-                        likes: v.likes,
-                        comments: v.comments,
-                        publishedAt: v.published_at,
-                        creatorId: v.creator_id,
-                        platform: v.platform,
-                        channelTitle: creatorsList.find(c => c.id === v.creator_id)?.name || '',
-                        // Extract outlier data from analysis_data JSONB field
-                        stats: v.analysis_data?.stats || {},
-                        metrics: v.analysis_data?.metrics || {},
-                        outlier: v.analysis_data?.outlier || null,
-                        outlierDetails: v.analysis_data?.outlierDetails || {}
-                    }));
+                    // Map database videos to frontend format AND filter by user's channels
+                    const formattedVideos = dbVideos
+                        .filter(v => followedCreatorIds.has(v.creator_id)) // FILTER: Only user's channels
+                        .map(v => ({
+                            id: v.id,
+                            title: v.title,
+                            description: v.description,
+                            thumbnail: v.thumbnail_url,
+                            views: v.views,
+                            likes: v.likes,
+                            comments: v.comments,
+                            publishedAt: v.published_at,
+                            creatorId: v.creator_id,
+                            platform: v.platform,
+                            channelTitle: creatorsList.find(c => c.id === v.creator_id)?.name || '',
+                            // Extract outlier data from analysis_data JSONB field
+                            stats: v.analysis_data?.stats || {},
+                            metrics: v.analysis_data?.metrics || {},
+                            outlier: v.analysis_data?.outlier || null,
+                            outlierDetails: v.analysis_data?.outlierDetails || {}
+                        }));
 
                     setVideos(formattedVideos);
                     Storage.set('sa_videos', formattedVideos);

@@ -107,6 +107,7 @@ function VideosContent() {
                     const followedCreatorIds = new Set(filteredCreators.map(c => c.id));
 
                     savedVideos = videoData
+                        .filter(v => followedCreatorIds.has(v.creator_id)) // FILTER: Only user's channels
                         .map(v => ({
                             id: v.id,
                             creatorId: v.creator_id,
@@ -533,7 +534,10 @@ function VideosContent() {
                             <p>No videos match your filters.</p>
                         </div>
                     ) : filteredVideos.map((v, index) => (
-                        <VideoCard key={`${v.id}-${v.platform || 'unknown'}-${index}`} video={v} />
+                        <VideoCard 
+                            key={`${v.id}-${v.platform || 'unknown'}-${index}`} 
+                            video={v}
+                        />
                     ))}
                 </div>
 
