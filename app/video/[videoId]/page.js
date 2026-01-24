@@ -1,7 +1,6 @@
 'use client';
 
-
-import { useState, use, useEffect } from 'react';
+import { useState, use, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -19,128 +18,200 @@ import CrossPlatformStats from '@/components/CrossPlatformStats';
 import ViralDNA from '@/components/video/ViralDNA';
 import CreativeBrief from '@/components/video/CreativeBrief';
 import RepurposeButton from '@/components/RepurposeButton';
+import useAuth from '@/hooks/useAuth';
 
 export default function VideoDetailPage({ params }) {
-    const { videoId } = use(params);
-    const router = useRouter();
-    const [activeSection, setActiveSection] = useState('actions');
-    const [showBrief, setShowBrief] = useState(false);
-    const [showRepurpose, setShowRepurpose] = useState(false);
+  const { videoId } = use(params);
+  const router = useRouter();
+  const [activeSection, setActiveSection] = useState('actions');
+  const [showBrief, setShowBrief] = useState(false);
+  const [showRepurpose, setShowRepurpose] = useState(false);
 
-    // Lazy transcript state
-    const [transcriptText, setTranscriptText] = useState(null);
-    const [transcriptLoading, setTranscriptLoading] = useState(false);
-    const [transcriptFetched, setTranscriptFetched] = useState(false);
+  const [transcriptText, setTranscriptText] = useState(null);
+  const [transcriptLoading, setTranscriptLoading] = useState(false);
+  const [transcriptFetched, setTranscriptFetched] = useState(false);
 
-    // Custom hook encapsulates data fetching logic
-    const { video, loading, analysis, analysisLoading } = useVideoDetail(videoId);
+const { user } = useAuth();
+const { video, loading, analysis, analysisLoading, userId } = useVideoDetail(videoId, user?.id);
 
-    const fetchTranscript = async () => {
-        console.log('fetchTranscript: state check', { transcriptFetched, transcriptLoading, hasVideo: !!video });
-        if (transcriptFetched) {
-            console.log('fetchTranscript: already fetched, returning existing');
-            return transcriptText;
-        }
-        if (transcriptLoading) {
-            console.warn('fetchTranscript: already loading, returning undefined');
-            return;
-        }
-        if (!video) {
-            console.error('fetchTranscript: no video object');
-            return null;
-        }
+  const [enrichedVideo, setEnrichedVideo] = useState(null);
+  const [contentLoading, setContentLoading] = useState(false);
+  const [contentFetched, setContentFetched] = useState(false);
+
+  useEffect(() => {
+    setEnrichedVideo(null);
+    setContentLoading(false);
+    setContentFetched(false);
+    setTranscriptText(null);
+    setTranscriptLoading(false);
+    setTranscriptFetched(false);
+  }, [videoId]);
+
+  const fetchMissingContent = useCallback(async () => {
+    if (!video) return;
+    if (!video?.id) return;
+    if (contentFetched) return;
+
+    const missing =
+      !video?.title ||
+      !video?.thumbnail ||
+      !video?.description ||
+      !video?.has_content;
+
+    if (!missing) {
+      setEnrichedVideo(video);
+      setContentFetched(true);
+      return;
+    }
+
+    setContentLoading(true);
+
+    try {
+      const platform = video.platform || 'youtube';
+
+      const qp = new URLSearchParams();
+      qp.set('videoId', String(video.id));
+      qp.set('platform', String(platform));
+      if (userId) qp.set('userId', String(userId));
+
+      const res = await fetch(`/api/video/content?${qp.toString()}`);
+
+      if (!res.ok) {
+        setEnrichedVideo(video);
+        return;
+      }
+
+      const json = await res.json();
+
+      const merged = {
+        ...video,
+        title: json?.title ?? video.title,
+        description: json?.description ?? video.description,
+        thumbnail: json?.thumbnail_url ?? video.thumbnail,
+        has_content: Boolean(json?.has_content) || video.has_content
+      };
+
+      setEnrichedVideo(merged);
+    } catch (e) {
+      setEnrichedVideo(video);
+    } finally {
+      setContentFetched(true);
+      setContentLoading(false);
+    }
+  }, [video, contentFetched, userId]);
+
+  useEffect(() => {
+    if (!video) return;
+    fetchMissingContent();
+  }, [video, fetchMissingContent]);
+
+  useEffect(() => {
+    if (activeSection === 'transcript' && (enrichedVideo || video) && !transcriptFetched) {
+      const fetchTranscript = async () => {
         setTranscriptLoading(true);
         try {
-            console.log('fetchTranscript: starting fetch for video:', video.id);
-            const platform = video.platform || 'youtube';
-            let url = video.videoUrl;
+          const vv = enrichedVideo || video;
+          const platform = vv.platform || 'youtube';
+          let url = vv.videoUrl;
 
-            if (!url) {
-                if (platform === 'youtube') {
-                    url = `https://youtube.com/watch?v=${video.id}`;
-                } else if (platform === 'tiktok') {
-                    // Construct TikTok URL if missing
-                    const handle = video.authorHandle || video.channelTitle; // Fallback to channelTitle if handle missing
-                    url = `https://www.tiktok.com/@${handle}/video/${video.id}`;
-                } else {
-                    url = video.id;
-                }
-            }
-
-            const res = await fetch('/api/social/transcript', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ videoId: video.id, url, platform })
-            });
-            const data = await res.json();
-            console.log('fetchTranscript: API response:', data.success ? 'Success' : 'Failed');
-            if (data.success && data.transcript) {
-                setTranscriptText(data.transcript);
-                console.log('fetchTranscript: data return success');
-                return data.transcript;
+          if (!url) {
+            if (platform === 'youtube') {
+              url = `https://youtube.com/watch?v=${vv.id}`;
+            } else if (platform === 'tiktok') {
+              const handle = vv.authorHandle || vv.channelTitle;
+              url = `https://www.tiktok.com/@${handle}/video/${vv.id}`;
             } else {
-                setTranscriptText("Transcript could not be loaded.");
-                console.warn('fetchTranscript: data return null (no transcript)');
-                return null;
+              url = vv.id;
             }
+          }
+
+          const res = await fetch('/api/social/transcript', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ videoId: vv.id, url, platform })
+          });
+
+          const data = await res.json();
+          if (data.success && data.transcript) {
+            setTranscriptText(data.transcript);
+          } else {
+            setTranscriptText('Transcript could not be loaded.');
+          }
         } catch (e) {
-            console.error('fetchTranscript: error:', e);
-            setTranscriptText("Error loading transcript.");
-            return null;
+          setTranscriptText('Error loading transcript.');
         } finally {
-            setTranscriptLoading(false);
-            setTranscriptFetched(true);
+          setTranscriptLoading(false);
+          setTranscriptFetched(true);
         }
-    };
+      };
 
-    // Lazy load transcript ONLY when user clicks on the Transcript tab
-    useEffect(() => {
-        if (activeSection === 'transcript' && !transcriptFetched) {
-            fetchTranscript();
-        }
-    }, [activeSection, transcriptFetched]);
+      fetchTranscript();
+    }
+  }, [activeSection, enrichedVideo, video, transcriptFetched]);
 
-    const handleNavigate = (view) => {
-        router.push('/');
-    };
+  const handleNavigate = (view) => {
+    router.push('/');
+  };
 
-    if (loading) return (
-        <Layout currentView="videos" onNavigate={handleNavigate}>
-            <div className="p-8 text-center">Loading video details...</div>
-        </Layout>
-    );
+  const displayVideo = enrichedVideo || video;
 
-    if (!video) return (
-        <Layout currentView="videos" onNavigate={handleNavigate}>
-            <div className="p-8 text-center">
-                <h2>Video not found</h2>
-                <Link href="/" className="text-blue-600 hover:underline">Return to Dashboard</Link>
-            </div>
-        </Layout>
-    );
-
-    // View logic / Transformations
-    const daysAgo = Math.floor((new Date() - new Date(video.publishedAt)) / (1000 * 60 * 60 * 24));
-    const engPercent = (video.metrics.engagement * 100).toFixed(0);
-    const useStandardImg = video.platform === 'tiktok' || video.platform === 'instagram';
-
-    // Build a transcript-specific analysis object for the Transcript component
-    const transcriptAnalysis = transcriptText ? { fullText: transcriptText } : null;
-
+  if (loading) {
     return (
-        <Layout currentView="videos" onNavigate={handleNavigate}>
-            <div className="view-container" style={{ padding: '32px' }}>
-                <Header video={video} daysAgo={daysAgo} />
+      <Layout currentView="videos" onNavigate={handleNavigate}>
+        <div className="p-8 text-center">Loading video details...</div>
+      </Layout>
+    );
+  }
 
+  if (!displayVideo) {
+    return (
+      <Layout currentView="videos" onNavigate={handleNavigate}>
+        <div className="p-8 text-center">
+          <h2>Video not found</h2>
+          <Link href="/" className="text-blue-600 hover:underline">
+            Return to Dashboard
+          </Link>
+        </div>
+      </Layout>
+    );
+  }
 
-                <div className="grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-8 mt-6">
+  const daysAgo = Math.floor(
+    (new Date() - new Date(displayVideo.publishedAt)) / (1000 * 60 * 60 * 24)
+  );
+  const engPercent = ((displayVideo.metrics?.engagement || 0) * 100).toFixed(0);
+  const useStandardImg =
+    displayVideo.platform === 'tiktok' || displayVideo.platform === 'instagram';
 
-                    <VideoPlayer
-                        analysis={analysis}
-                        analysisLoading={analysisLoading}
-                        video={video}
-                        useStandardImg={useStandardImg}
-                    />
+  const transcriptAnalysis = transcriptText ? { fullText: transcriptText } : null;
+
+  return (
+    <Layout currentView="videos" onNavigate={handleNavigate}>
+      <div className="view-container" style={{ padding: '32px' }}>
+        <Header video={displayVideo} daysAgo={daysAgo} />
+
+        {contentLoading && (
+          <div
+            style={{
+              marginTop: '12px',
+              padding: '10px 14px',
+              borderRadius: '8px',
+              background: '#f3f4f6',
+              fontSize: '13px',
+              color: '#6b7280'
+            }}
+          >
+            Loading missing details...
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-8 mt-6">
+          <VideoPlayer
+            analysis={analysis}
+            analysisLoading={analysisLoading}
+            video={displayVideo}
+            useStandardImg={useStandardImg}
+          />
 
                     <div className="flex flex-col gap-8">
                         <VideoNavigation activeSection={activeSection} setActiveSection={setActiveSection} />
@@ -192,42 +263,45 @@ export default function VideoDetailPage({ params }) {
                             </>
                         )}
 
-                        {(activeSection === 'actions' || activeSection === 'metrics') && (
-                            <Metrics video={video} engPercent={engPercent} />
-                        )}
-
-                        {activeSection === 'description' && (
-                            <Description video={video} analysis={analysis} />
-                        )}
-
-                        {activeSection === 'transcript' && (
-                            <Transcript analysis={transcriptAnalysis} analysisLoading={transcriptLoading} />
-                        )}
-
-                        {activeSection === 'cross-platform' && (
-                            <CrossPlatformStats video={video} />
-                        )}
-
-                        {activeSection === 'dna' && (
-                            <ViralDNA video={video} analysis={analysis} />
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            <CreativeBrief
-                video={video}
-                isOpen={showBrief}
-                onClose={() => setShowBrief(false)}
-            />
-
-            {showRepurpose && (
-                <RepurposeButton
-                    video={video}
-                    isOpen={showRepurpose}
-                    onClose={() => setShowRepurpose(false)}
-                />
+            {(activeSection === 'actions' || activeSection === 'metrics') && (
+              <Metrics video={displayVideo} engPercent={engPercent} />
             )}
-        </Layout>
-    );
+
+            {activeSection === 'description' && (
+              <Description video={displayVideo} analysis={analysis} />
+            )}
+
+            {activeSection === 'transcript' && (
+              <Transcript
+                analysis={transcriptAnalysis}
+                analysisLoading={transcriptLoading}
+              />
+            )}
+
+            {activeSection === 'cross-platform' && (
+              <CrossPlatformStats video={displayVideo} />
+            )}
+
+            {activeSection === 'dna' && (
+              <ViralDNA video={displayVideo} analysis={analysis} />
+            )}
+          </div>
+        </div>
+      </div>
+
+      <CreativeBrief
+        video={displayVideo}
+        isOpen={showBrief}
+        onClose={() => setShowBrief(false)}
+      />
+
+      {showRepurpose && (
+        <RepurposeButton
+          video={displayVideo}
+          isOpen={showRepurpose}
+          onClose={() => setShowRepurpose(false)}
+        />
+      )}
+    </Layout>
+  );
 }

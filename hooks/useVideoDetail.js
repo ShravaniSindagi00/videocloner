@@ -1,130 +1,143 @@
 import { useState, useEffect } from 'react';
 import { YouTube } from '@/lib/youtube';
 
-export function useVideoDetail(videoId, platform) {
-    const [video, setVideo] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [analysis, setAnalysis] = useState(null);
-    const [analysisLoading, setAnalysisLoading] = useState(false);
-    const [creators, setCreators] = useState([]);
+export function useVideoDetail(videoId, userId) {
+  const [video, setVideo] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [analysis, setAnalysis] = useState(null);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [creators, setCreators] = useState([]);
 
-    useEffect(() => {
-        async function fetchData() {
-            setLoading(true);
-            try {
-                // Fetch creators
-                const creatorsRes = await fetch('/api/creators');
-                let formattedCreators = [];
-                if (creatorsRes.ok) {
-                    const creatorsData = await creatorsRes.json();
-                    formattedCreators = creatorsData.map(c => ({
-                        id: c.id,
-                        name: c.name,
-                        platform: c.platform,
-                        subscriberCount: c.subscriber_count,
-                        avatar: c.avatar_url,
-                        description: c.description
-                    }));
-                    setCreators(formattedCreators);
-                }
+  const fetchAnalysis = useCallback(async (videoData) => {
+    setAnalysisLoading(true);
 
-                // Fetch video
-                const videoRes = await fetch(`/api/video?id=${videoId}`);
-                if (videoRes.ok) {
-                    const videoData = await videoRes.json();
-                    if (videoData && videoData.length > 0) {
-                        const v = videoData[0];
+    try {
+      const platform = videoData.platform || "youtube";
+      let identifier = videoData.id;
 
-                        // Detect if YouTube video is a Short
-                        const isShort = v.platform === 'youtube' ? await YouTube.isShort(v.id) : false;
+      if (platform !== "youtube") {
+        const videoUrl =
+          videoData.videoUrl ||
+          (platform === "tiktok"
+            ? `https://www.tiktok.com/video/${videoData.id}`
+            : platform === "instagram"
+              ? `https://www.instagram.com/reels/${videoData.id}`
+              : videoData.id);
 
-                        // Map snake_case to camelCase and restore analysis_data
-                        const mappedVideo = {
-                            ...v,
-                            isShort,
-                            embeddable: v.embeddable !== false, // Default to true if missing
-                            creatorId: v.creator_id,
-                            publishedAt: v.published_at,
-                            thumbnail: v.thumbnail_url,
-                            stats: v.analysis_data?.stats || {},
-                            metrics: v.analysis_data?.metrics || {
-                                engagement: v.likes && v.views ? (v.likes / v.views) : 0
-                            },
-                            outlier: v.analysis_data?.outlier || {},
-                        };
+        identifier = encodeURIComponent(videoUrl);
+      }
 
-                        // Attach creator info
-                        const creator = formattedCreators.find(c => c.id === mappedVideo.creatorId);
-                        if (creator) {
-                            mappedVideo.channelTitle = creator.name;
-                            mappedVideo.authorAvatar = creator.avatar;
-                        }
+      const res = await fetch(`/api/analyze/${platform}/${identifier}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          description: videoData.description || "",
+          platform,
+        }),
+      });
 
-                        setVideo(mappedVideo);
-                        fetchAnalysis(mappedVideo);
-                    } else {
-                        console.error("Video not found:", videoId);
-                    }
-                }
-            } catch (error) {
-                console.error("Error fetching video detail:", error);
-            } finally {
-                setLoading(false);
-            }
+      if (!res.ok) {
+        setAnalysis(null);
+        return;
+      }
+
+      const data = await res.json();
+      setAnalysis(data?.error ? null : data);
+    } catch (e) {
+      console.error("Analysis error:", e);
+      setAnalysis(null);
+    } finally {
+      setAnalysisLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    async function fetchData() {
+      if (!videoId || !userId) {
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+
+      try {
+        const creatorsRes = await fetch(`/api/creators?userId=${encodeURIComponent(userId)}`);
+        let formattedCreators = [];
+
+        if (creatorsRes.ok) {
+          const creatorsData = await creatorsRes.json();
+          formattedCreators = (creatorsData || []).map((c) => ({
+            id: c.id,
+            name: c.name,
+            platform: c.platform,
+            subscriberCount: c.subscriber_count,
+            avatar: c.avatar_url,
+            description: c.description,
+          }));
+          setCreators(formattedCreators);
         }
 
-        if (videoId) {
-            fetchData();
+        // ✅ this is now the correct endpoint
+        const videoRes = await fetch(
+          `/api/video/detail?videoId=${encodeURIComponent(videoId)}&userId=${encodeURIComponent(userId)}`
+        );
+
+        if (!videoRes.ok) {
+          console.error("Video detail fetch failed:", await videoRes.text());
+          setVideo(null);
+          return;
         }
-    }, [videoId]);
 
-    const fetchAnalysis = async (videoData) => {
-        setAnalysisLoading(true);
-        try {
-            const platform = videoData.platform || 'youtube';
-            let identifier = videoData.id;
+        const v = await videoRes.json();
+        const isShort = v.platform === 'youtube' ? await YouTube.isShort(v.id) : false;
 
-            if (platform !== 'youtube') {
-                const videoUrl = videoData.videoUrl ||
-                    (platform === 'tiktok' ? `https://www.tiktok.com/video/${videoData.id}` :
-                        platform === 'instagram' ? `https://www.instagram.com/reels/${videoData.id}` :
-                            videoData.id);
-                identifier = encodeURIComponent(videoUrl);
-            }
-
-            const res = await fetch(`/api/analyze/${platform}/${identifier}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    description: videoData.description || '',
-                    platform: platform
-                })
-            });
-
-            if (!res.ok) {
-                setAnalysis(null);
-                return;
-            }
-
-            const data = await res.json();
-            if (!data.error) {
-                setAnalysis(data);
-            } else {
-                setAnalysis(null);
-            }
-        } catch (e) {
-            console.error('Analysis error:', e);
-            setAnalysis(null);
-        } finally {
-            setAnalysisLoading(false);
+        if (!v?.id) {
+          console.error("Video not found:", videoId);
+          setVideo(null);
+          return;
         }
-    };
 
-    return {
-        video,
-        loading,
-        analysis,
-        analysisLoading,
-        creators
-    };
+        const mappedVideo = {
+          ...v,
+          isShort,
+          embeddable: v.embeddable !== false, // Default to true if missing
+          creatorId: v.creator_id,
+          publishedAt: v.published_at,
+          thumbnail: v.thumbnail_url,
+          stats: v.analysis_data?.stats || {},
+          metrics: v.analysis_data?.metrics || {
+            engagement: v.likes && v.views ? v.likes / v.views : 0,
+          },
+          outlier: v.analysis_data?.outlier || {},
+          has_content: Boolean(v.has_content),
+        };
+
+        const creator = formattedCreators.find((c) => c.id === mappedVideo.creatorId);
+        if (creator) {
+          mappedVideo.channelTitle = creator.name;
+          mappedVideo.authorAvatar = creator.avatar;
+        }
+
+        setVideo(mappedVideo);
+
+        fetchAnalysis(mappedVideo);
+      } catch (error) {
+        console.error("Error fetching video detail:", error);
+        setVideo(null);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+  }, [videoId, userId, fetchAnalysis]);
+
+  return {
+    video,
+    loading,
+    analysis,
+    analysisLoading,
+    creators,
+    userId,
+  };
 }

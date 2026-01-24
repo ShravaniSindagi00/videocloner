@@ -2,56 +2,131 @@ import { supabase } from '@/lib/supabase';
 import { NextResponse } from 'next/server';
 
 export async function GET(request) {
-    if (!supabase) {
-        return NextResponse.json({ error: 'Supabase client not initialized' }, { status: 500 });
-    }
-
+  try {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
-    const creator_id = searchParams.get('creator_id');
-    const id = searchParams.get('id');
 
-    let query = supabase
-        .from('videos')
-        .select('*');
-
-    if (id) {
-        query = query.eq('id', id);
-    } else if (creator_id) {
-        query = query.eq('creator_id', creator_id);
-    } else if (userId) {
-        // Fetch creator IDs that the user follows
-        const { data: userCreators, error: creatorError } = await supabase
-            .from('creators')
-            .select('id')
-            .contains('users', [userId]);
-
-        if (creatorError) {
-            console.error('Error fetching user creators:', creatorError);
-            return NextResponse.json({ error: creatorError.message }, { status: 500 });
-        }
-
-        if (userCreators && userCreators.length > 0) {
-            const creatorIds = userCreators.map(c => c.id);
-            query = query.in('creator_id', creatorIds);
-        } else {
-            // If user follows no creators, return empty array
-            return NextResponse.json([]);
-        }
+    if (!userId) {
+      return NextResponse.json({ error: 'userId is required' }, { status: 400 });
     }
 
-    // Default order
-    query = query.order('published_at', { ascending: false });
+    const limitParam = Number(searchParams.get('limit'));
+    const limit = Number.isFinite(limitParam) && limitParam > 0 ? limitParam : 20;
 
-    const { data, error } = await query;
+    const cursorPublishedAt = searchParams.get('cursorPublishedAt');
+    const cursorVideoId = searchParams.get('cursorVideoId');
 
-    if (error) {
-        console.error('Error fetching videos:', error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+
+
+    const { data: mapping, error: mapErr } = await supabase
+      .from('user_creators')
+      .select('creator_id')
+      .eq('user_id', Number(userId));
+
+    if (mapErr) {
+      return NextResponse.json({ error: mapErr.message }, { status: 500 });
     }
 
-    return NextResponse.json(data);
+    const creatorIds = (mapping || []).map((m) => m.creator_id).filter(Boolean);
+
+    if (!creatorIds.length) {
+      return NextResponse.json({
+        data: [],
+        limit,
+        cursor: null,
+        nextCursor: null,
+        hasMore: false
+      });
+    }
+
+    let metricsQuery = supabase
+      .from('video_metrics')
+      .select('id, creator_id, platform, published_at, views, likes, comments')
+      .in('creator_id', creatorIds)
+      .order('published_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(limit);
+
+    if (cursorPublishedAt && cursorVideoId) {
+      metricsQuery = metricsQuery.or(
+        `published_at.lt.${cursorPublishedAt},and(published_at.eq.${cursorPublishedAt},id.lt.${cursorVideoId})`
+      );
+    }
+
+    const { data: metricsRows, error: metricsErr } = await metricsQuery;
+
+    if (metricsErr) {
+      return NextResponse.json({ error: metricsErr.message }, { status: 500 });
+    }
+
+    const videoIds = (metricsRows || []).map((v) => v.id).filter(Boolean);
+
+    if (!videoIds.length) {
+      return NextResponse.json({
+        data: [],
+        limit,
+        cursor: cursorPublishedAt ? { cursorPublishedAt, cursorVideoId } : null,
+        nextCursor: null,
+        hasMore: false
+      });
+    }
+
+    const { data: contentRows, error: contentErr } = await supabase
+      .from('video_content')
+      .select('video_id, title, description, thumbnail_url, analysis_data')
+      .in('video_id', videoIds);
+
+    if (contentErr) {
+      return NextResponse.json({ error: contentErr.message }, { status: 500 });
+    }
+
+    const contentMap = new Map();
+    for (const row of contentRows || []) {
+      contentMap.set(row.video_id, row);
+    }
+
+    const merged = (metricsRows || []).map((m) => {
+      const content = contentMap.get(m.id);
+
+      return {
+        id: m.id,
+        creator_id: m.creator_id,
+        platform: m.platform,
+        published_at: m.published_at,
+
+        views: m.views || 0,
+        likes: m.likes || 0,
+        comments: m.comments || 0,
+
+        title: content?.title || null,
+        description: content?.description || null,
+        thumbnail_url: content?.thumbnail_url || null,
+        analysis_data: content?.analysis_data || {},
+        has_content: !!content
+      };
+    });
+
+    const last = merged[merged.length - 1];
+    const nextCursor = last
+      ? { cursorPublishedAt: last.published_at, cursorVideoId: last.id }
+      : null;
+
+    return NextResponse.json({
+      data: merged,
+      limit,
+      cursor: cursorPublishedAt ? { cursorPublishedAt, cursorVideoId } : null,
+      nextCursor,
+      hasMore: merged.length === limit
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err.message || 'Failed to fetch videos' },
+      { status: 500 }
+    );
+  }
 }
+
+
 
 export async function POST(request) {
     if (!supabase) {

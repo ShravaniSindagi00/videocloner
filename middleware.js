@@ -2,44 +2,56 @@ import { NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 
 export async function middleware(request) {
-    const { pathname } = request.nextUrl;
+  const { pathname } = request.nextUrl;
 
-    // Define paths that are public and don't require authentication
-    const publicPaths = ['/sign-in', '/register'];
-    const isPublicPath = publicPaths.includes(pathname);
+  const publicPages = ['/sign-in', '/register'];
 
-    // Get the token from the cookies
-    const token = request.cookies.get('session')?.value;
+  const publicApiRoutes = [
+    '/api/auth/login',
+    '/api/auth/signup',
+    '/api/auth/logout',
+    '/api/auth/me',
+    '/api/health'
+  ];
 
-    // Verify the token
-    const payload = await verifyToken(token);
-    const isAuthenticated = !!payload;
+  const isPublicPage = publicPages.includes(pathname);
+  const isPublicApi = publicApiRoutes.includes(pathname);
 
-    // Redirect logic
-    if (isPublicPath && isAuthenticated) {
-        // If user is authenticated and tries to access public paths, redirect to home
-        return NextResponse.redirect(new URL('/', request.url));
-    }
+  const isStaticFile =
+    pathname.startsWith('/_next') ||
+    pathname === '/favicon.ico' ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml' ||
+    pathname.match(/\.(png|jpg|jpeg|gif|webp|svg|ico|css|js|map)$/);
 
-    if (!isPublicPath && !isAuthenticated) {
-        // If user is not authenticated and tries to access protected paths, redirect to sign-in
-        return NextResponse.redirect(new URL('/sign-in', request.url));
-    }
+  if (isStaticFile) return NextResponse.next();
 
-    // Allow the request to proceed
-    return NextResponse.next();
+  if (isPublicApi) return NextResponse.next();
+
+  const token = request.cookies.get('session')?.value;
+  const payload = token ? await verifyToken(token) : null;
+  const isAuthenticated = !!payload;
+
+  if (isPublicPage && isAuthenticated) {
+    return NextResponse.redirect(new URL('/', request.url));
+  }
+
+  const isApiRoute = pathname.startsWith('/api/');
+
+  if (!isPublicPage && !isApiRoute && !isAuthenticated) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/sign-in';
+    url.searchParams.set('next', pathname);
+    return NextResponse.redirect(url);
+  }
+
+  if (isApiRoute && !isAuthenticated) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {
-    matcher: [
-        /*
-         * Match all request paths except for the ones starting with:
-         * - api (API routes)
-         * - _next/static (static files)
-         * - _next/image (image optimization files)
-         * - favicon.ico (favicon file)
-         * - public folder content if any
-         */
-        '/((?!api|_next/static|_next/image|favicon.ico).*)',
-    ],
+  matcher: ['/((?!_next/static|_next/image).*)'],
 };

@@ -1,131 +1,186 @@
-import { supabase } from '@/lib/supabase';
 import { NextResponse } from 'next/server';
+import { supabase } from '@/lib/supabase';
+import { creatorSyncQueue } from '@/lib/queue';
 
 export async function GET(request) {
-    if (!supabase) {
-        return NextResponse.json({ error: 'Supabase client not initialized' }, { status: 500 });
-    }
-
+  try {
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
+
     const id = searchParams.get('id');
+    const userId = searchParams.get('userId');
 
-    let query = supabase
-        .from('creators')
-        .select('*');
-
+    // 1) single creator
     if (id) {
-        query = query.eq('id', id);
-    } else if (userId) {
-        query = query.contains('users', [userId]);
+      const { data, error } = await supabase
+        .from('creators')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json(data);
     }
 
-    const { data, error } = await query.order('created_at', { ascending: false });
+    // 2) creators subscribed by user
+    if (userId) {
+      const { data, error } = await supabase
+        .from('user_creators')
+        .select('creator_id, creators(*)')
+        .eq('user_id', Number(userId))
+        .order('created_at', { ascending: false });
 
-    if (error) {
-        console.error('Error fetching creators:', error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+      const creators = (data || [])
+        .map((row) => row.creators)
+        .filter(Boolean);
+
+      return NextResponse.json(creators);
     }
 
+    // 3) fallback list (optional)
+    const { data, error } = await supabase
+      .from('creators')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json(data);
+  } catch (err) {
+    return NextResponse.json({ error: err.message || 'Invalid request' }, { status: 500 });
+  }
 }
 
 export async function POST(request) {
-    if (!supabase) {
-        return NextResponse.json({ error: 'Supabase client not initialized' }, { status: 500 });
+  try {
+    const body = await request.json();
+
+    const creatorId = body.creatorId || body.creator_id;
+    const platform = body.platform;
+    const user_id = body.user_id !== undefined ? Number(body.user_id) : null;
+
+    const name = body.name || null; // ✅ no fallback to creatorId
+    const avatar_url = body.avatar_url || null;
+    const subscriber_count =
+      body.subscriber_count !== undefined && body.subscriber_count !== null
+        ? Number(body.subscriber_count)
+        : 0;
+
+    if (!creatorId || !platform || !user_id) {
+      return NextResponse.json(
+        { error: 'creator_id (or creatorId), platform and user_id are required' },
+        { status: 400 }
+      );
     }
 
-    try {
-        const body = await request.json();
-        const { creator_id, platform, name, subscriber_count, avatar_url, users } = body;
+    // 1) upsert creator (preserve existing name/avatar if FE sends null)
+    const { data: existing, error: existErr } = await supabase
+      .from('creators')
+      .select('id,name,avatar_url')
+      .eq('id', creatorId)
+      .maybeSingle();
 
-        if (!creator_id || !platform || !name) {
-            return NextResponse.json({ error: 'Creator ID, Platform and Name are required' }, { status: 400 });
-        }
+    if (existErr) return NextResponse.json({ error: existErr.message }, { status: 500 });
 
-        const { data, error } = await supabase
-            .from('creators')
-            .insert([
-                {
-                    id: creator_id,
-                    platform,
-                    name,
-                    subscriber_count: subscriber_count || 0,
-                    avatar_url,
-                    users: users || [],
-                    created_at: new Date().toISOString(),
-                    updated_at: new Date().toISOString(),
-                },
-            ])
-            .select();
+    const creatorPayload = {
+      id: creatorId,
+      platform,
+      subscriber_count,
+      updated_at: new Date().toISOString(),
+    };
 
-        if (error) {
-            console.error('Error creating creator:', error);
-            return NextResponse.json({ error: error.message }, { status: 500 });
-        }
+    // update only if provided
+    if (name) creatorPayload.name = name;
+    else if (!existing?.name) creatorPayload.name = creatorId; // only if brand new without name
 
-        return NextResponse.json(data[0], { status: 201 });
-    } catch (err) {
-        console.error('Error processing request:', err);
-        return NextResponse.json({ error: 'Invalid request' }, { status: 500 });
-    }
-}
+    if (avatar_url) creatorPayload.avatar_url = avatar_url;
 
-export async function PUT(request) {
-    if (!supabase) {
-        return NextResponse.json({ error: 'Supabase client not initialized' }, { status: 500 });
+    const { error: creatorErr } = await supabase
+      .from('creators')
+      .upsert([creatorPayload], { onConflict: 'id' });
+
+    if (creatorErr) {
+      return NextResponse.json({ error: creatorErr.message }, { status: 500 });
     }
 
-    try {
-        const body = await request.json();
-        const { id, ...updates } = body;
+    // 2) mapping table (source of truth)
+    const { error: mapErr } = await supabase
+      .from('user_creators')
+      .upsert([{ user_id, creator_id: creatorId }], {
+        onConflict: 'user_id,creator_id',
+      });
 
-        if (!id) {
-            return NextResponse.json({ error: 'ID is required' }, { status: 400 });
-        }
-
-        const { data, error } = await supabase
-            .from('creators')
-            .update({
-                ...updates,
-                updated_at: new Date().toISOString(),
-            })
-            .eq('id', id)
-            .select();
-
-        if (error) {
-            console.error('Error updating creator:', error);
-            return NextResponse.json({ error: error.message }, { status: 500 });
-        }
-
-        return NextResponse.json(data[0]);
-    } catch (err) {
-        console.error('Error processing request:', err);
-        return NextResponse.json({ error: 'Invalid request' }, { status: 500 });
+    if (mapErr) {
+      return NextResponse.json({ error: mapErr.message }, { status: 500 });
     }
+
+    // 3) mark queued
+    await supabase
+      .from('creators')
+      .update({
+        sync_status: 'queued',
+        sync_in_progress: false,
+        sync_error: null,
+        last_sync_status: 'queued',
+        last_sync_at: new Date().toISOString(),
+      })
+      .eq('id', creatorId);
+
+    // 4) enqueue sync job (NO DUPLICATES)
+    const job = await creatorSyncQueue.add(
+      'sync_creator',
+      { creatorId, platform, name },
+      {
+        jobId: `sync:${platform}:${creatorId}`, // ✅ stable, prevents duplicates
+        removeOnComplete: true,
+        attempts: 2,
+        backoff: 5000,
+      }
+    );
+
+    return NextResponse.json(
+      { success: true, creatorId, platform, jobId: job.id },
+      { status: 201 }
+    );
+  } catch (err) {
+    return NextResponse.json({ error: err.message || 'Invalid request' }, { status: 500 });
+  }
 }
 
 export async function DELETE(request) {
-    if (!supabase) {
-        return NextResponse.json({ error: 'Supabase client not initialized' }, { status: 500 });
-    }
-
+  try {
     const { searchParams } = new URL(request.url);
-    const id = searchParams.get('id');
 
-    if (!id) {
-        return NextResponse.json({ error: 'ID is required' }, { status: 400 });
+    const creatorId = searchParams.get('id');
+    const userId = searchParams.get('userId');
+
+    if (!creatorId) {
+      return NextResponse.json({ error: 'id (creatorId) is required' }, { status: 400 });
     }
 
-    const { error } = await supabase
-        .from('creators')
+    // unsubscribe flow
+    if (userId) {
+      const { error } = await supabase
+        .from('user_creators')
         .delete()
-        .eq('id', id);
+        .eq('user_id', Number(userId))
+        .eq('creator_id', creatorId);
 
-    if (error) {
-        console.error('Error deleting creator:', error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+      return NextResponse.json({ success: true, unsubscribed: true });
     }
 
-    return NextResponse.json({ success: true });
+    // admin delete creator
+    const { error } = await supabase
+      .from('creators')
+      .delete()
+      .eq('id', creatorId);
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+    return NextResponse.json({ success: true, deletedCreator: true });
+  } catch (err) {
+    return NextResponse.json({ error: err.message || 'Invalid request' }, { status: 500 });
+  }
 }
