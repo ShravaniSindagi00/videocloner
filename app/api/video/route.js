@@ -155,3 +155,73 @@ export async function DELETE(request) {
 
     return NextResponse.json({ success: true });
 }
+
+export async function PATCH(request) {
+    if (!supabase) {
+        return NextResponse.json({ error: 'Supabase client not initialized' }, { status: 500 });
+    }
+
+    try {
+        const body = await request.json();
+        const { videos } = body; // Array of { id, analysis_data }
+
+        if (!videos || !Array.isArray(videos)) {
+            return NextResponse.json({ error: 'Videos array is required' }, { status: 400 });
+        }
+
+        // Bulk update analysis_data for multiple videos
+        const updates = await Promise.all(
+            videos.map(async (video) => {
+                if (!video.id || !video.analysis_data) {
+                    console.error('Missing data for video:', video.id);
+                    return { id: video.id, success: false, error: 'Missing id or analysis_data' };
+                }
+
+                const { data, error } = await supabase
+                    .from('videos')
+                    .update({
+                        analysis_data: video.analysis_data,
+                        updated_at: new Date().toISOString()
+                    })
+                    .eq('id', video.id)
+                    .select();
+
+                if (error) {
+                    console.error(`Failed to update video ${video.id}:`, error.message);
+                    return { id: video.id, success: false, error: error.message };
+                }
+
+                if (!data || data.length === 0) {
+                    console.error(`Video ${video.id} not found in database`);
+                    return { id: video.id, success: false, error: 'Video not found in database' };
+                }
+
+                return { id: video.id, success: true, data: data[0] };
+            })
+        );
+
+        const successCount = updates.filter(u => u.success).length;
+        const failedCount = updates.filter(u => !u.success).length;
+        const failedVideos = updates.filter(u => !u.success);
+
+        // Log summary
+        console.log(`Bulk update complete: ${successCount} succeeded, ${failedCount} failed`);
+        if (failedVideos.length > 0) {
+            console.log('Failed video IDs:', failedVideos.map(f => f.id).join(', '));
+            console.log('Sample errors:', failedVideos.slice(0, 5).map(f => ({ id: f.id, error: f.error })));
+        }
+
+        return NextResponse.json({
+            success: true,
+            total: videos.length,
+            updated: successCount,
+            failed: failedCount,
+            failedVideos: failedVideos.slice(0, 10), // Return first 10 failed for debugging
+            results: updates
+        });
+    } catch (err) {
+        console.error('Error bulk updating videos:', err);
+        return NextResponse.json({ error: 'Invalid request' }, { status: 500 });
+    }
+}
+

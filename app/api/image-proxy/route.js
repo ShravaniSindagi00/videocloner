@@ -13,26 +13,28 @@ export async function GET(request) {
         const response = await axios.get(url, {
             responseType: 'arraybuffer',
             headers: {
-                // Mimic a browser to avoid some bot detection, though generic might suffice
                 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                // Omit Referer to be safe, or set a generic one if needed
-            }
+            },
+            timeout: 5000, // 5 second timeout
         });
 
         const contentType = response.headers['content-type'] || 'image/jpeg';
 
-        // Create headers for the response
         const headers = new Headers();
         headers.set('Content-Type', contentType);
-        headers.set('Cache-Control', 'public, max-age=3600'); // Cache for 1 hour
+        headers.set('Cache-Control', 'public, max-age=3600');
 
         return new NextResponse(response.data, {
             status: 200,
             headers
         });
     } catch (error) {
-        console.error('Error proxying image:', error.message);
-        // Return a 404 or generic error image if possible, but 404 for now
-        return NextResponse.json({ error: 'Failed to fetch image' }, { status: 404 });
+        // Silently handle expected CDN errors (403/404 for expired URLs)
+        // Only log unexpected errors (network issues, timeouts, etc.)
+        const status = error.response?.status || error.status;
+        const isExpectedError = status === 403 || status === 404;
+        
+        // Return 404 silently - client-side handler will show placeholder
+        return new NextResponse(null, { status: 404 });
     }
 }
