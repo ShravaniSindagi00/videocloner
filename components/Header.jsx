@@ -37,24 +37,24 @@ export default function Header({ video, daysAgo }) {
     };
 
     return (
-        <div style={containerStyle}>
-            <h1 style={titleStyle}>
-                {video.title.length > 80 
+      <div style={containerStyle}>
+        <h1 style={titleStyle} title={video.title}>
+          {video.title.length > 80
                     ? (video.title.lastIndexOf(' ', 80) > 0 
                         ? video.title.substring(0, video.title.lastIndexOf(' ', 80)) 
                         : video.title.substring(0, 80)) + '...'
-                    : video.title}
-            </h1>
-            <div style={metaStyle}>
-                <span style={channelNameStyle}>@{video.channelTitle}</span>
+            : video.title}
+        </h1>
+        <div style={metaStyle}>
+          <span style={channelNameStyle}>@{video.channelTitle}</span>
                 {video.platform === 'tiktok' ? <i className="fa-brands fa-tiktok"></i> :
                     video.platform === 'instagram' ? <i className="fa-brands fa-instagram"></i> :
                         <i className="fa-brands fa-youtube" style={{ color: 'red' }}></i>}
-                <span>{daysAgo}d ago</span>
-                <Link href="/" style={linkStyle}>
-                    <i className="fa-solid fa-arrow-left"></i> Back
-                </Link>
-            </div>
+          <span>{daysAgo}d ago</span>
+          <Link href="/" style={linkStyle}>
+            <i className="fa-solid fa-arrow-left"></i> Back
+          </Link>
         </div>
+      </div>
     );
 }
