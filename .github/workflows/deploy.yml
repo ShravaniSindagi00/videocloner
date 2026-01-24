@@ -16,11 +16,20 @@ jobs:
           host: ${{ secrets.SERVER_IP }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
+          envs: ENV_PRODUCTION
+          debug: true
           script: |
             set -e
 
             BASE=/var/www/next-app
-            ACTIVE=$(cat $BASE/active_color)
+            ACTIVE_FILE=$BASE/active_color
+            NGINX_CONF=/etc/nginx/conf.d/next-active.conf
+
+            if [ ! -f "$ACTIVE_FILE" ]; then
+              echo "blue" > "$ACTIVE_FILE"
+            fi
+
+            ACTIVE=$(cat "$ACTIVE_FILE")
 
             if [ "$ACTIVE" = "blue" ]; then
               NEW=green
@@ -32,14 +41,21 @@ jobs:
               OLD_PORT=3002
             fi
 
-            echo "Active: $ACTIVE → Deploying to: $NEW on port $PORT"
+            echo "ACTIVE_COLOR=$ACTIVE"
+            echo "DEPLOYING_TO=$NEW PORT=$PORT"
 
+            mkdir -p $BASE/shared
+            echo "$ENV_PRODUCTION" > $BASE/shared/.env.production
+            chmod 600 $BASE/shared/.env.production
+
+            mkdir -p $BASE/$NEW
             cd $BASE/$NEW
 
             if [ ! -d ".git" ]; then
               git clone -b deploy git@github.com:DarthMuzammil/videocloner.git .
             else
-              git pull origin deploy
+              git fetch origin deploy
+              git reset --hard origin/deploy
             fi
 
             ln -sfn $BASE/shared/.env.production .env.production
@@ -50,16 +66,15 @@ jobs:
             APP_DIR=$BASE/$NEW PORT=$PORT \
               pm2 startOrReload $BASE/ecosystem.config.js --only next-app
 
-            echo "Waiting for app to boot..."
-            sleep 5
+            sleep 6
+            curl -f http://localhost:$PORT/api/health >/dev/null
 
-            echo "Running health check..."
-            curl -f http://localhost:$PORT/api/health
-
-            echo "Health OK. Switching traffic..."
-
-            echo $NEW > $BASE/active_color
-            sudo sed -i "s/$OLD_PORT/$PORT/" /etc/nginx/conf.d/next-active.conf
+            sudo sed -i "s/server 127.0.0.1:[0-9]\+;/server 127.0.0.1:$PORT;/" $NGINX_CONF
+            sudo nginx -t >/dev/null
             sudo nginx -s reload
 
-            pm2 save
+            echo "$NEW" > "$ACTIVE_FILE"
+
+            echo "DEPLOY_SUCCESS SWITCHED_TO=$(cat $ACTIVE_FILE) LIVE_PORT=$PORT"
+        env:
+          ENV_PRODUCTION: ${{ secrets.ENV_PRODUCTION }}
