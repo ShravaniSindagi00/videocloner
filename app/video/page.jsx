@@ -16,75 +16,170 @@ import { VideoGridSkeleton } from '@/components/VideoGridSkeleton';
 
 
 function VideosContent() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
+    const searchParams = useSearchParams();
+    const router = useRouter();
 
-  const [videos, setVideos] = useState([]);
-  const [creators, setCreators] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [activeDropdown, setActiveDropdown] = useState(null);
+    const [videos, setVideos] = useState([]);
+    const [creators, setCreators] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [search, setSearch] = useState('');
+    const [activeDropdown, setActiveDropdown] = useState(null);
 
-  // Initial Filters State extracted from URL
-  const [filters, setFilters] = useState({
-    search: searchParams.get('search') || '',
-    sort: searchParams.get('sort') || 'date',
-    outliersOnly:
-      searchParams.get('outliersOnly') === 'true'
-        ? true
-        : searchParams.get('outliersOnly')
-        ? parseFloat(searchParams.get('outliersOnly'))
-        : false,
-    platform: searchParams.get('platform') || null,
-    genre: searchParams.get('genre') || null,
-    channel: searchParams.get('channel') || null,
-    dateRange: searchParams.get('dateRange') || null,
-    sortDirection: searchParams.get('sortDirection') || 'desc'
-  });
+    // Initial Filters State extracted from URL
+    const [filters, setFilters] = useState({
+        search: searchParams.get('search') || '',
+        sort: searchParams.get('sort') || 'date',
+        outliersOnly: searchParams.get('outliersOnly') === 'true'
+            ? true
+            : (searchParams.get('outliersOnly') ? parseFloat(searchParams.get('outliersOnly')) : false),
+        platform: searchParams.get('platform') || null,
+        genre: searchParams.get('genre') || null,
+        channel: searchParams.get('channel') || null,
+        dateRange: searchParams.get('dateRange') || null,
+        sortDirection: searchParams.get('sortDirection') || 'desc'
+    });
 
-  const [settings, setSettings] = useState({
-    viralThreshold: 3.0,
-    viralMinViews: 2000
-  });
+    const [settings, setSettings] = useState({
+        viralThreshold: 3.0,
+        viralMinViews: 2000
+    });
 
-  const GENRES = ['All', 'Tech', 'Food', 'Lifestyle', 'Gaming'];
-  const DATE_RANGES = [
-    { label: 'All time', value: 'All' },
-    { label: 'Last 24 hours', value: '24h' },
-    { label: 'Last 7 days', value: '7d' },
-    { label: 'Last 30 days', value: '30d' },
-    { label: 'Last 3 months', value: '3m' }
-  ];
-  const OUTLIER_OPTIONS = [
-    { label: 'All Videos', value: false },
-    { label: '🟢 Organic Viral', value: 'viral' },
-    { label: '🟡 Boosted', value: 'boosted' },
-    { label: '🟠 Engagement Bait', value: 'engagement_bait' }
-  ];
-  const SAVED_FILTERS = [
-    { id: 'viral', label: 'Viral Candidates' },
-    { id: 'underrated', label: 'Underrated Gems' },
-    { id: 'recent-hits', label: 'Recent Hits (7d)' }
-  ];
-  const WATCHLISTS = [
-    { id: 'favorites', label: 'Favorites' },
-    { id: 'competitors', label: 'Direct Competitors' },
-    { id: 'inspiration', label: 'Inspiration' }
-  ];
+    const GENRES = ['All', 'Tech', 'Food', 'Lifestyle', 'Gaming'];
+    const DATE_RANGES = [
+        { label: 'All time', value: 'All' },
+        { label: 'Last 24 hours', value: '24h' },
+        { label: 'Last 7 days', value: '7d' },
+        { label: 'Last 30 days', value: '30d' },
+        { label: 'Last 3 months', value: '3m' },
+    ];
+    const OUTLIER_OPTIONS = [
+        { label: 'All Videos', value: false },
+        { label: '🟢 Organic Viral', value: 'viral' },
+        { label: '🟡 Boosted', value: 'boosted' },
+        { label: '🟠 Engagement Bait', value: 'engagement_bait' },
+    ];
+    const SAVED_FILTERS = [
+        { id: 'viral', label: 'Viral Candidates' },
+        { id: 'underrated', label: 'Underrated Gems' },
+        { id: 'recent-hits', label: 'Recent Hits (7d)' }
+    ];
+    const WATCHLISTS = [
+        { id: 'favorites', label: 'Favorites' },
+        { id: 'competitors', label: 'Direct Competitors' },
+        { id: 'inspiration', label: 'Inspiration' }
+    ];
 
-  const { user, loading: authLoading } = useAuth();
+    const { user, loading: authLoading } = useAuth();
 
-  // Initialize Data
-  useEffect(() => {
-    const loadData = async (userId) => {
-      if (!userId) return;
-      try {
-        setLoading(true);
 
-        // Load Settings
-        const savedSettings = Storage.get('sa_settings', {
-          viralThreshold: 3.0,
-          viralMinViews: 2000
+    // Initialize Data
+    useEffect(() => {
+        const loadData = async (userId) => {
+            if (!userId) return;
+            try {
+                // Load Settings
+                const savedSettings = Storage.get('sa_settings', {
+                    viralThreshold: 3.0,
+                    viralMinViews: 2000
+                });
+                setSettings(savedSettings);
+
+                // Load Creators
+                const res = await fetch(`/api/creators?userId=${userId}`);
+                let filteredCreators = [];
+                if (res.ok) {
+                    const data = await res.json();
+                    filteredCreators = data.map(c => ({
+                        id: c.id,
+                        name: c.name,
+                        platform: c.platform,
+                        subscriberCount: c.subscriber_count,
+                        avatar: c.avatar_url,
+                        description: c.description
+                    }));
+                    setCreators(filteredCreators);
+                }
+
+                // Load Videos
+                const videoRes = await fetch('/api/video');
+                let savedVideos = [];
+                if (videoRes.ok) {
+                    const videoData = await videoRes.json();
+                    const followedCreatorIds = new Set(filteredCreators.map(c => c.id));
+
+                    savedVideos = videoData
+                        .filter(v => followedCreatorIds.has(v.creator_id)) // FILTER: Only user's channels
+                        .map(v => ({
+                            id: v.id,
+                            creatorId: v.creator_id,
+                            title: v.title,
+                            description: v.description,
+                            platform: v.platform,
+                            publishedAt: v.published_at,
+                            thumbnail: v.thumbnail_url,
+                            views: v.views,
+                            likes: v.likes,
+                            comments: v.comments,
+                            channelTitle: filteredCreators.find(c => c.id === v.creator_id)?.name || '',
+                            stats: v.analysis_data?.stats || {},
+                            metrics: v.analysis_data?.metrics || {},
+                            outlier: v.analysis_data?.outlier || null,
+                            outlierDetails: v.analysis_data?.outlierDetails || {}
+                        }));
+                }
+                setVideos(savedVideos);
+
+                if (filteredCreators.length > 0 && savedVideos.length === 0) {
+                    await refreshAllData(filteredCreators, savedSettings);
+                }
+            } catch (error) {
+                console.error('Error loading data:', error);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        if (!authLoading && user) {
+            loadData(user.id);
+        } else if (!authLoading && !user) {
+            setLoading(false);
+        }
+    }, [user, authLoading]);
+
+    // Sync URL with Search Input
+    useEffect(() => {
+        setSearch(filters.search || '');
+    }, [filters.search]);
+
+    const refreshAllData = async (creatorsList = creators, settingsData = settings) => {
+        let allVideos = [];
+        for (const creator of creatorsList) {
+            try {
+                const vids = await YouTube.fetchVideos(creator.id);
+                allVideos = [...allVideos, ...vids];
+            } catch (e) {
+                console.error(`Failed to fetch videos for ${creator.name}`, e);
+            }
+        }
+
+        if (allVideos.length > 0) {
+            const analyzed = Analytics.analyze(
+                allVideos,
+                settingsData.viralThreshold,
+                settingsData.viralMinViews,
+                creatorsList
+            );
+            setVideos(analyzed);
+            Storage.set('sa_videos', analyzed);
+        }
+    };
+
+    const updateFilterRoutes = (newFilters) => {
+        const params = new URLSearchParams();
+        Object.entries(newFilters).forEach(([key, value]) => {
+            if (value !== null && value !== '' && value !== false) {
+                params.set(key, value);
+            }
         });
         setSettings(savedSettings);
 
@@ -574,7 +669,20 @@ function VideosContent() {
                     >
                       {d.label}
                     </div>
-                  ))}
+                )}
+
+                <div className="grid-videos">
+                    {filteredVideos.length === 0 ? (
+                        <div className="col-span-full py-20 text-center text-gray-400">
+                            <i className="fa-regular fa-folder-open text-4xl mb-4"></i>
+                            <p>No videos match your filters.</p>
+                        </div>
+                    ) : filteredVideos.map((v, index) => (
+                        <VideoCard 
+                            key={`${v.id}-${v.platform || 'unknown'}-${index}`} 
+                            video={v}
+                        />
+                    ))}
                 </div>
               )}
             </div>

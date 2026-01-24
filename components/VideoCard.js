@@ -8,11 +8,26 @@ import { formatNumber, formatDate } from '@/lib/utils';
 // Global cache for failed image URLs to prevent retrying
 const failedImageCache = new Set();
 
-export default function VideoCard({ video, onClick, badge }) {
+export default function VideoCard({ video, onClick }) {
   const [imageError, setImageError] = useState(false);
   const metrics = video.metrics || { engagement: 0, multiplier: 1 };
   const engPercent = (metrics.engagement * 100).toFixed(0);
   const timeLabel = formatDate(video.publishedAt);
+  
+  // Get outlier classification label and color
+  const getOutlierDisplay = () => {
+    if (!video.outlier || video.outlier === 'normal') return null;
+    
+    const displays = {
+      'viral': { text: 'Viral', color: '#10b981', bgColor: '#10b98115' },
+      'boosted': { text: 'Boosted', color: '#f59e0b', bgColor: '#f59e0b15' },
+      'engagement_bait': { text: 'Engagement Bait', color: '#f97316', bgColor: '#f9731615' }
+    };
+    
+    return displays[video.outlier] || null;
+  };
+  
+  const outlierDisplay = getOutlierDisplay();
 
   // Validate thumbnail URL
   const isValidUrl = (url) => {
@@ -101,25 +116,13 @@ export default function VideoCard({ video, onClick, badge }) {
             onError={handleImageError}
           />
         )}
+        
+        {/* Platform Badge - top right */}
         <div className="platform-badge-overlay">
           {video.platform === 'tiktok' ? <i className="fa-brands fa-tiktok"></i> :
             video.platform === 'instagram' ? <i className="fa-brands fa-instagram"></i> :
               <i className="fa-brands fa-youtube"></i>}
         </div>
-        
-        {/* Outlier Type Badge */}
-        {badge && (
-          <div style={{
-            position: 'absolute',
-            top: '8px',
-            right: '8px',
-            fontSize: '24px',
-            filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
-            zIndex: 10
-          }}>
-            {badge}
-          </div>
-        )}
 
       </div>
 
@@ -140,6 +143,20 @@ export default function VideoCard({ video, onClick, badge }) {
           <div className="stat-pill pill-orange">
             <i className="fa-solid fa-sun"></i> {engPercent}%
           </div>
+          
+          {/* Outlier Classification Pill */}
+          {outlierDisplay && (
+            <div 
+              className="stat-pill"
+              style={{
+                backgroundColor: outlierDisplay.bgColor,
+                color: outlierDisplay.color,
+                border: `1px solid ${outlierDisplay.color}40`
+              }}
+            >
+              {outlierDisplay.text}
+            </div>
+          )}
         </div>
       </div>
     </Link>

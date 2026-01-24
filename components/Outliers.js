@@ -30,10 +30,14 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
   const handleRefreshStats = async () => {
     setIsRefreshing(true);
     try {
+      // Extract user's creator IDs from creators prop
+      const creatorIds = creators.map(c => c.id);
+      
       const response = await fetch('/api/outliers/refresh', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          creatorIds: creatorIds, // Only analyze user's channels
           viralThreshold: settings.viralThreshold,
           viralMinViews: settings.viralMinViews
         })
@@ -567,7 +571,6 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
                   key={`${v.id}-${v.platform || 'unknown'}-${index}`} 
                   video={v} 
                   onClick={onVideoClick}
-                  badge={v.outlier === 'viral' ? '🟢' : v.outlier === 'boosted' ? '🟡' : v.outlier === 'engagement_bait' ? '🟠' : null}
                 />
               ))}
             </div>
