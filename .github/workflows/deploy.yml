@@ -16,12 +16,8 @@ jobs:
           host: ${{ secrets.SERVER_IP }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-
-          # pass secret env into ssh session
           envs: ENV_PRODUCTION
-        env:
-          ENV_PRODUCTION: ${{ secrets.ENV_PRODUCTION }}
-
+          debug: true
           script: |
             set -e
 
@@ -29,14 +25,6 @@ jobs:
             ACTIVE_FILE=$BASE/active_color
             NGINX_CONF=/etc/nginx/conf.d/next-active.conf
 
-            echo "=================================================="
-            echo "🚀 Blue-Green Deploy Started"
-            echo "BASE         : $BASE"
-            echo "ACTIVE_FILE  : $ACTIVE_FILE"
-            echo "NGINX_CONF   : $NGINX_CONF"
-            echo "=================================================="
-
-            # If first time, default to blue
             if [ ! -f "$ACTIVE_FILE" ]; then
               echo "blue" > "$ACTIVE_FILE"
             fi
@@ -53,28 +41,15 @@ jobs:
               OLD_PORT=3002
             fi
 
-            echo "--------------------------------------------------"
-            echo "🔁 Active Color : $ACTIVE"
-            echo "📦 Deploying To : $NEW"
-            echo "🆕 New Port     : $PORT"
-            echo "🟨 Old Port     : $OLD_PORT"
-            echo "--------------------------------------------------"
+            echo "ACTIVE_COLOR=$ACTIVE"
+            echo "DEPLOYING_TO=$NEW PORT=$PORT"
 
-            # ✅ Create shared env file from GitHub Secret (Option A)
-            echo "🔐 Updating shared env from GitHub Secrets..."
             mkdir -p $BASE/shared
             echo "$ENV_PRODUCTION" > $BASE/shared/.env.production
             chmod 600 $BASE/shared/.env.production
-            echo "✅ Env written: $BASE/shared/.env.production"
 
-            # Ensure target dir exists
             mkdir -p $BASE/$NEW
             cd $BASE/$NEW
-
-            echo "--------------------------------------------------"
-            echo "📥 Repo sync (branch: deploy)"
-            echo "Path: $(pwd)"
-            echo "--------------------------------------------------"
 
             if [ ! -d ".git" ]; then
               git clone -b deploy git@github.com:DarthMuzammil/videocloner.git .
@@ -83,63 +58,23 @@ jobs:
               git reset --hard origin/deploy
             fi
 
-            # Link env
             ln -sfn $BASE/shared/.env.production .env.production
 
-            echo "--------------------------------------------------"
-            echo "📦 npm install"
-            echo "--------------------------------------------------"
             npm install
-
-            echo "--------------------------------------------------"
-            echo "🏗️ npm run build"
-            echo "--------------------------------------------------"
             npm run build
-
-            echo "--------------------------------------------------"
-            echo "🟢 PM2 reload (APP_DIR=$BASE/$NEW, PORT=$PORT)"
-            echo "--------------------------------------------------"
 
             APP_DIR=$BASE/$NEW PORT=$PORT \
               pm2 startOrReload $BASE/ecosystem.config.js --only next-app
 
-            echo "⏳ Waiting for app to boot..."
             sleep 6
+            curl -f http://localhost:$PORT/api/health >/dev/null
 
-            echo "--------------------------------------------------"
-            echo "🩺 Health check: http://localhost:$PORT/api/health"
-            echo "--------------------------------------------------"
-            curl -f http://localhost:$PORT/api/health
-            echo ""
-            echo "✅ Health OK on port $PORT"
-
-            echo "--------------------------------------------------"
-            echo "🌐 Switching Nginx upstream to port $PORT"
-            echo "--------------------------------------------------"
-
-            # ✅ Update ONLY the upstream server port line
             sudo sed -i "s/server 127.0.0.1:[0-9]\+;/server 127.0.0.1:$PORT;/" $NGINX_CONF
-
-            echo "🔎 Nginx upstream after update:"
-            sudo grep -n "server 127.0.0.1:" $NGINX_CONF || true
-
-            sudo nginx -t
+            sudo nginx -t >/dev/null
             sudo nginx -s reload
 
             echo "$NEW" > "$ACTIVE_FILE"
 
-            echo "--------------------------------------------------"
-            echo "✅ SWITCH COMPLETE"
-            echo "Active color now: $(cat $ACTIVE_FILE)"
-            echo "Live port now    : $PORT"
-            echo "--------------------------------------------------"
-
-            echo ""
-            echo "PM2 list:"
-            pm2 list
-
-            pm2 save
-
-            echo "=================================================="
-            echo "✅ Deploy Completed Successfully"
-            echo "=================================================="
+            echo "DEPLOY_SUCCESS SWITCHED_TO=$(cat $ACTIVE_FILE) LIVE_PORT=$PORT"
+        env:
+          ENV_PRODUCTION: ${{ secrets.ENV_PRODUCTION }}
