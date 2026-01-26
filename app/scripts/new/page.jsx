@@ -1,0 +1,626 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import Layout from '@/components/Layout';
+
+export default function NewScriptPage() {
+    const router = useRouter();
+
+    // Step states
+    const [topic, setTopic] = useState('');
+    const [prompt, setPrompt] = useState(''); // NEW: Prompt/Instruction state
+    const [research, setResearch] = useState(null);
+    const [hooks, setHooks] = useState([]);
+    const [selectedHook, setSelectedHook] = useState(null);
+    const [style, setStyle] = useState('');
+    const [scriptId, setScriptId] = useState(null);
+    const [finalScript, setFinalScript] = useState('');
+
+    // UI states
+    const [loading, setLoading] = useState({ research: false, hooks: false, script: false });
+    const [error, setError] = useState('');
+    const [completedSteps, setCompletedSteps] = useState({ topic: false, research: false, hook: false, style: false, script: false });
+
+    // Handle Remix Data
+    useEffect(() => {
+        const remixScript = localStorage.getItem('remix_script');
+        const remixPrompt = localStorage.getItem('remix_prompt');
+        const remixTopic = localStorage.getItem('remix_topic');
+        
+        console.log('NewScriptPage: Checking for remix data:', { hasScript: !!remixScript, hasPrompt: !!remixPrompt, hasTopic: !!remixTopic });
+
+        if (remixTopic) {
+            setTopic(remixTopic);
+        }
+
+        if (remixScript || remixPrompt) {
+            let combinedPrompt = '';
+            if (remixPrompt) combinedPrompt += `Instruction: ${remixPrompt}\n\n`;
+            if (remixScript) combinedPrompt += `Transcript: ${remixScript}`;
+
+            console.log('NewScriptPage: Pre-filling prompt');
+            setPrompt(combinedPrompt.trim());
+
+            // Clear to avoid re-triggering
+            localStorage.removeItem('remix_script');
+            localStorage.removeItem('remix_prompt');
+            localStorage.removeItem('remix_topic');
+        }
+    }, []);
+
+    const styles = ['Conversational', 'Professional', 'Educational', 'Hype', 'Storytelling'];
+
+    // ═══════════════════════════════════════════════════════════════
+    // STEP 1: Save Topic & Research
+    // ═══════════════════════════════════════════════════════════════
+    const handleSaveTopic = async () => {
+        if (!topic.trim()) {
+            setError('Please enter a topic');
+            return;
+        }
+
+        setLoading(prev => ({ ...prev, research: true }));
+        setError('');
+
+        try {
+            // Create script draft
+            const createResponse = await fetch('/api/scripts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ topic: topic.trim(), status: 'draft' })
+            });
+            const createData = await createResponse.json();
+            console.log("Create Script Response:", createData); // DEBUG LOG
+
+            if (createData.success) {
+                console.log("Setting Script ID:", createData.script.id); // DEBUG LOG
+                setScriptId(createData.script.id);
+            } else {
+                throw new Error(createData.error || 'Failed to create script');
+            }
+
+            // Research the topic using Perplexity or extract from prompt using Gemini
+            const researchResponse = await fetch('/api/ai/research', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    topic: topic.trim(),
+                    prompt: prompt.trim() 
+                })
+            });
+
+            const researchData = await researchResponse.json();
+
+            if (researchData.success) {
+                setResearch(researchData.data);
+                setCompletedSteps(prev => ({ ...prev, topic: true }));
+            } else {
+                throw new Error(researchData.error || 'Failed to research topic');
+            }
+        } catch (err) {
+            console.error(err);
+            setError(err.message || 'Something went wrong. Please try again.');
+        } finally {
+            setLoading(prev => ({ ...prev, research: false }));
+        }
+    };
+
+    // ═══════════════════════════════════════════════════════════════
+    // STEP 2: Approve Research & Generate Hooks
+    // ═══════════════════════════════════════════════════════════════
+    const handleApproveResearch = async () => {
+        setLoading(prev => ({ ...prev, hooks: true }));
+        setError('');
+
+        try {
+            // Save research to script
+            await fetch('/api/scripts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    id: scriptId,
+                    research_data: research
+                })
+            });
+
+            // Generate hooks
+            const hooksResponse = await fetch('/api/ai/hooks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ topic, research: research.summary })
+            });
+
+            const hooksData = await hooksResponse.json();
+
+            if (hooksData.success) {
+                setHooks(hooksData.hooks);
+                setCompletedSteps(prev => ({ ...prev, research: true }));
+            } else {
+                throw new Error(hooksData.error || 'Failed to generate hooks');
+            }
+        } catch (err) {
+            console.error(err);
+            setError(err.message || 'Something went wrong. Please try again.');
+        } finally {
+            setLoading(prev => ({ ...prev, hooks: false }));
+        }
+    };
+
+    // ═══════════════════════════════════════════════════════════════
+    // STEP 3: Select Hook
+    // ═══════════════════════════════════════════════════════════════
+    const handleSelectHook = async (hook) => {
+        setSelectedHook(hook);
+
+        try {
+            await fetch('/api/scripts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    id: scriptId,
+                    selected_hook: hook.text,
+                    hooks_generated: hooks
+                })
+            });
+            setCompletedSteps(prev => ({ ...prev, hook: true }));
+        } catch (err) {
+            console.error(err);
+        }
+    };
+
+    // ═══════════════════════════════════════════════════════════════
+    // STEP 4: Select Style
+    // ═══════════════════════════════════════════════════════════════
+    const handleSelectStyle = (s) => {
+        setStyle(s);
+        setCompletedSteps(prev => ({ ...prev, style: true }));
+    };
+
+    // ═══════════════════════════════════════════════════════════════
+    // STEP 5: Generate Script
+    // ═══════════════════════════════════════════════════════════════
+    const handleGenerateScript = async () => {
+        if (!scriptId) {
+            setError('Script ID not found. Please start over.');
+            return;
+        }
+
+        setLoading(prev => ({ ...prev, script: true }));
+        setError('');
+
+        try {
+            const response = await fetch(`/api/scripts/${scriptId}/generate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ style, length: 'Medium', format: 'Story' })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                setFinalScript(data.script.script_content);
+                setCompletedSteps(prev => ({ ...prev, script: true }));
+            } else {
+                throw new Error(data.error || 'Failed to generate script');
+            }
+        } catch (err) {
+            console.error(err);
+            setError(err.message || 'Something went wrong. Please try again.');
+        } finally {
+            setLoading(prev => ({ ...prev, script: false }));
+        }
+    };
+
+    const handleFinish = () => {
+        router.push(`/scripts/${scriptId}`);
+    };
+
+    // ═══════════════════════════════════════════════════════════════
+    // RENDER
+    // ═══════════════════════════════════════════════════════════════
+    return (
+        <Layout currentView="scripts">
+            <div style={{ minHeight: '100vh', background: '#f9fafb' }}>
+                {/* Header */}
+                <div style={{
+                    background: 'white',
+                    borderBottom: '1px solid #e5e7eb',
+                    padding: '16px 32px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center'
+                }}>
+                    <h1 style={{ fontSize: '20px', fontWeight: '600', color: '#111827', margin: 0 }}>
+                        New script
+                    </h1>
+                    <button
+                        onClick={() => router.push('/scripts')}
+                        style={{
+                            padding: '8px 16px',
+                            fontSize: '14px',
+                            color: '#6b7280',
+                            background: 'transparent',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '6px',
+                            cursor: 'pointer'
+                        }}
+                    >
+                        Cancel
+                    </button>
+                </div>
+
+                {/* Step Indicators */}
+                <div style={{
+                    background: 'white',
+                    borderBottom: '1px solid #e5e7eb',
+                    padding: '16px 32px'
+                }}>
+                    <div style={{ display: 'flex', gap: '8px', maxWidth: '800px', margin: '0 auto', justifyContent: 'center' }}>
+                        {['Topic', 'Research', 'Hook', 'Style', 'Script'].map((step, i) => {
+                            const stepKey = step.toLowerCase();
+                            const isCompleted = completedSteps[stepKey];
+                            return (
+                                <div key={step} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <div style={{
+                                        padding: '6px 12px',
+                                        fontSize: '13px',
+                                        fontWeight: '500',
+                                        background: isCompleted ? '#dbeafe' : '#f3f4f6',
+                                        color: isCompleted ? '#1d4ed8' : '#6b7280',
+                                        borderRadius: '16px',
+                                        border: isCompleted ? '1px solid #93c5fd' : '1px solid #e5e7eb'
+                                    }}>
+                                        {isCompleted ? '✓' : ''} {step}
+                                    </div>
+                                    {i < 4 && <span style={{ color: '#d1d5db' }}>→</span>}
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* Main Content */}
+                <div style={{ maxWidth: '800px', margin: '0 auto', padding: '24px 20px' }}>
+                    {error && (
+                        <div style={{
+                            padding: '12px 16px',
+                            background: '#fef2f2',
+                            border: '1px solid #fecaca',
+                            borderRadius: '8px',
+                            color: '#dc2626',
+                            marginBottom: '24px'
+                        }}>
+                            {error}
+                        </div>
+                    )}
+
+                    {/* ═══════════════════════════════════════════════════════════════ */}
+                    {/* STEP 1: Topic */}
+                    {/* ═══════════════════════════════════════════════════════════════ */}
+                    <Section
+                        icon="✏️"
+                        title="Topic"
+                        subtitle="What do you want to make a video about?"
+                        isCompleted={completedSteps.topic}
+                    >
+                        <div style={{ marginBottom: '16px' }}>
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
+                                Video Title / Topic
+                            </label>
+                            <input
+                                type="text"
+                                value={topic}
+                                onChange={(e) => setTopic(e.target.value)}
+                                placeholder="E.g., The psychology behind why people procrastinate"
+                                disabled={completedSteps.topic}
+                                style={{
+                                    width: '100%',
+                                    padding: '12px',
+                                    fontSize: '14px',
+                                    border: '1px solid #e5e7eb',
+                                    borderRadius: '8px',
+                                    outline: 'none',
+                                    background: completedSteps.topic ? '#f9fafb' : 'white'
+                                }}
+                            />
+                        </div>
+
+                        <div style={{ marginBottom: '16px' }}>
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
+                                Script Source / AI Instructions (Optional)
+                            </label>
+                            <textarea
+                                value={prompt}
+                                onChange={(e) => setPrompt(e.target.value)}
+                                placeholder="Paste a transcript or specific instructions for Gemini here..."
+                                disabled={completedSteps.topic}
+                                style={{
+                                    width: '100%',
+                                    minHeight: '150px',
+                                    padding: '12px',
+                                    fontSize: '14px',
+                                    border: '1px solid #e5e7eb',
+                                    borderRadius: '8px',
+                                    resize: 'vertical',
+                                    outline: 'none',
+                                    fontFamily: 'inherit',
+                                    background: completedSteps.topic ? '#f9fafb' : 'white'
+                                }}
+                            />
+                        </div>
+                        {!completedSteps.topic && (
+                            <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
+                                <button
+                                    onClick={handleSaveTopic}
+                                    disabled={loading.research || !topic.trim()}
+                                    style={{
+                                        padding: '10px 20px',
+                                        fontSize: '14px',
+                                        fontWeight: '600',
+                                        color: 'white',
+                                        background: loading.research || !topic.trim() ? '#9ca3af' : '#2563eb',
+                                        border: 'none',
+                                        borderRadius: '6px',
+                                        cursor: loading.research || !topic.trim() ? 'not-allowed' : 'pointer'
+                                    }}
+                                >
+                                    {loading.research ? 'Researching...' : 'Save & Continue'}
+                                </button>
+                            </div>
+                        )}
+                    </Section>
+
+                    {/* ═══════════════════════════════════════════════════════════════ */}
+                    {/* STEP 2: Research */}
+                    {/* ═══════════════════════════════════════════════════════════════ */}
+                    {completedSteps.topic && (
+                        <Section
+                            icon="🔬"
+                            title="Review the research"
+                            subtitle="AI-generated research based on your topic"
+                            isCompleted={completedSteps.research}
+                        >
+                            {research && (
+                                <>
+                                    <div
+                                        style={{
+                                            background: '#f9fafb',
+                                            border: '1px solid #e5e7eb',
+                                            borderRadius: '8px',
+                                            padding: '20px',
+                                            maxHeight: '400px',
+                                            overflowY: 'auto',
+                                            fontSize: '14px',
+                                            lineHeight: '1.6'
+                                        }}
+                                        dangerouslySetInnerHTML={{ __html: research.summary }}
+                                    />
+                                    {!completedSteps.research && (
+                                        <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
+                                            <button
+                                                onClick={handleApproveResearch}
+                                                disabled={loading.hooks}
+                                                style={{
+                                                    padding: '10px 20px',
+                                                    fontSize: '14px',
+                                                    fontWeight: '600',
+                                                    color: 'white',
+                                                    background: loading.hooks ? '#9ca3af' : '#2563eb',
+                                                    border: 'none',
+                                                    borderRadius: '6px',
+                                                    cursor: loading.hooks ? 'not-allowed' : 'pointer'
+                                                }}
+                                            >
+                                                {loading.hooks ? 'Generating Hooks...' : 'Continue'}
+                                            </button>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </Section>
+                    )}
+
+                    {/* ═══════════════════════════════════════════════════════════════ */}
+                    {/* STEP 3: Pick Hook */}
+                    {/* ═══════════════════════════════════════════════════════════════ */}
+                    {completedSteps.research && hooks.length > 0 && (
+                        <Section
+                            icon="🎣"
+                            title="Pick your favorite hook"
+                            subtitle="Select the hook that best captures attention"
+                            isCompleted={completedSteps.hook}
+                        >
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>
+                                {hooks.map((hook) => (
+                                    <div
+                                        key={hook.id}
+                                        onClick={() => !completedSteps.hook && handleSelectHook(hook)}
+                                        style={{
+                                            padding: '16px',
+                                            background: selectedHook?.id === hook.id ? '#eff6ff' : 'white',
+                                            border: '2px solid',
+                                            borderColor: selectedHook?.id === hook.id ? '#2563eb' : '#e5e7eb',
+                                            borderRadius: '8px',
+                                            cursor: completedSteps.hook ? 'default' : 'pointer',
+                                            transition: 'all 0.2s'
+                                        }}
+                                    >
+                                        <div style={{ fontSize: '14px', fontWeight: '500', color: '#111827', marginBottom: '8px' }}>
+                                            "{hook.text}"
+                                        </div>
+                                        <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>
+                                            <strong>{hook.type}</strong>
+                                        </div>
+                                        <div style={{ fontSize: '11px', color: '#9ca3af' }}>
+                                            {hook.reasoning}
+                                        </div>
+                                        {hook.retention_score && (
+                                            <div style={{ marginTop: '8px', fontSize: '11px', color: '#059669' }}>
+                                                📈 {hook.retention_score}% retention
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </Section>
+                    )}
+
+                    {/* ═══════════════════════════════════════════════════════════════ */}
+                    {/* STEP 4: Choose Style */}
+                    {/* ═══════════════════════════════════════════════════════════════ */}
+                    {completedSteps.hook && (
+                        <Section
+                            icon="🎨"
+                            title="Choose a style"
+                            subtitle="Select the writing style for your script"
+                            isCompleted={completedSteps.style}
+                        >
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                {styles.map((s) => (
+                                    <button
+                                        key={s}
+                                        onClick={() => !completedSteps.style && handleSelectStyle(s)}
+                                        disabled={completedSteps.style}
+                                        style={{
+                                            padding: '10px 20px',
+                                            fontSize: '14px',
+                                            fontWeight: '500',
+                                            border: '2px solid',
+                                            borderColor: style === s ? '#2563eb' : '#e5e7eb',
+                                            background: style === s ? '#eff6ff' : 'white',
+                                            color: style === s ? '#2563eb' : '#374151',
+                                            borderRadius: '8px',
+                                            cursor: completedSteps.style ? 'default' : 'pointer'
+                                        }}
+                                    >
+                                        {s}
+                                    </button>
+                                ))}
+                            </div>
+                        </Section>
+                    )}
+
+                    {/* ═══════════════════════════════════════════════════════════════ */}
+                    {/* STEP 5: Write Script */}
+                    {/* ═══════════════════════════════════════════════════════════════ */}
+                    {completedSteps.style && (
+                        <Section
+                            icon="📝"
+                            title="Write the script"
+                            subtitle="Generate your viral video script"
+                            isCompleted={completedSteps.script}
+                        >
+                            {!finalScript && !loading.script && (
+                                <div style={{ textAlign: 'center', padding: '40px' }}>
+                                    <button
+                                        onClick={handleGenerateScript}
+                                        style={{
+                                            padding: '14px 28px',
+                                            fontSize: '16px',
+                                            fontWeight: '600',
+                                            color: 'white',
+                                            background: '#2563eb',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        Get first draft
+                                    </button>
+                                </div>
+                            )}
+
+                            {loading.script && (
+                                <div style={{ textAlign: 'center', padding: '60px', color: '#6b7280' }}>
+                                    <div style={{ fontSize: '32px', marginBottom: '16px' }}>✨</div>
+                                    <div style={{ fontSize: '16px', fontWeight: '500' }}>AI is crafting your script...</div>
+                                    <div style={{ fontSize: '14px', marginTop: '8px', color: '#9ca3af' }}>This may take 30-60 seconds</div>
+                                </div>
+                            )}
+
+                            {finalScript && (
+                                <>
+                                    <div style={{
+                                        background: 'white',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '8px',
+                                        padding: '24px',
+                                        whiteSpace: 'pre-wrap',
+                                        fontSize: '14px',
+                                        lineHeight: '1.8',
+                                        color: '#111827',
+                                        maxHeight: '500px',
+                                        overflowY: 'auto'
+                                    }}>
+                                        {finalScript}
+                                    </div>
+                                    <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
+                                        <button
+                                            onClick={handleFinish}
+                                            style={{
+                                                padding: '12px 24px',
+                                                fontSize: '14px',
+                                                fontWeight: '600',
+                                                color: 'white',
+                                                background: '#16a34a',
+                                                border: 'none',
+                                                borderRadius: '6px',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            View Script
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </Section>
+                    )}
+                </div>
+            </div>
+        </Layout>
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Section Component
+// ═══════════════════════════════════════════════════════════════
+function Section({ icon, title, subtitle, isCompleted, children }) {
+    return (
+        <div style={{
+            background: 'white',
+            border: '1px solid #e5e7eb',
+            borderRadius: '12px',
+            marginBottom: '16px',
+            overflow: 'hidden'
+        }}>
+            <div style={{
+                padding: '16px 20px',
+                borderBottom: '1px solid #e5e7eb',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: isCompleted ? '#f0fdf4' : '#fafafa'
+            }}>
+                <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '18px' }}>{icon}</span>
+                        <h3 style={{ fontSize: '16px', fontWeight: '600', color: '#111827', margin: 0 }}>
+                            {title}
+                        </h3>
+                        {isCompleted && <span style={{ color: '#16a34a', fontSize: '14px' }}>✓</span>}
+                    </div>
+                    {subtitle && (
+                        <p style={{ fontSize: '13px', color: '#6b7280', margin: '4px 0 0 26px' }}>
+                            {subtitle}
+                        </p>
+                    )}
+                </div>
+            </div>
+            <div style={{ padding: '20px' }}>
+                {children}
+            </div>
+        </div>
+
+    );
+}

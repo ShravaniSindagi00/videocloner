@@ -32,6 +32,7 @@
     "mustache": "^4.2.0",
     "next": "16.1.0",
     "openai": "^6.15.0",
+    "perplexity": "^1.0.1",
     "posthog-js": "^1.313.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",

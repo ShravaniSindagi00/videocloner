@@ -1,19 +1,25 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export default function Actions({ analysis, analysisLoading, onGenerateBrief }) {
+export default function Actions({ video, analysis, analysisLoading, transcriptText, transcriptLoading, fetchTranscript, onGenerateBrief }) {
     const router = useRouter();
     const [showRemixModal, setShowRemixModal] = useState(false);
     const [remixPrompt, setRemixPrompt] = useState('');
 
-    const handleRemix = () => {
-        if (analysis?.fullText) {
-            localStorage.setItem('remix_script', analysis.fullText);
-            router.push('/screens');
+    const handleRemix = (targetTranscript) => {
+        const finalTranscript = targetTranscript || transcriptText || analysis?.fullText;
+        console.log('Actions: handleRemix called with transcript:', !!finalTranscript);
+        
+        // Save video title as topic
+        const videoTitle = video?.title || video?.snippet?.title || 'Untitled Script';
+        localStorage.setItem('remix_topic', videoTitle);
+
+        if (finalTranscript) {
+            localStorage.setItem('remix_script', finalTranscript);
+            router.push('/scripts/new');
         } else {
-            // Fallback or alert if no analysis
             console.warn('No analysis text available to remix');
-            router.push('/screens');
+            router.push('/scripts/new');
         }
     };
 
@@ -32,7 +38,7 @@ export default function Actions({ analysis, analysisLoading, onGenerateBrief }) 
         setShowRemixModal(true);
     };
 
-    const confirmRemix = () => {
+    const confirmRemix = async () => {
         let finalPrompt = remixPrompt;
         if (selectedStyleId) {
             const style = savedStyles.find(s => s.id === selectedStyleId);
@@ -40,8 +46,24 @@ export default function Actions({ analysis, analysisLoading, onGenerateBrief }) 
                 finalPrompt += `\n\nStyle/Tone Instruction:\n${style.prompt}`;
             }
         }
+        console.log('Actions: confirmRemix saving remix_prompt:', !!finalPrompt);
         localStorage.setItem('remix_prompt', finalPrompt);
-        handleRemix();
+
+        // Ensure transcript is fetched if missing
+        let targetTranscript = transcriptText;
+        console.log('Actions: confirmRemix checking transcript status:', { hasProp: !!transcriptText });
+        
+        if (!targetTranscript || targetTranscript.includes("could not be loaded") || targetTranscript.includes("Error loading transcript")) {
+            if (fetchTranscript) {
+                console.log('Actions: calling fetchTranscript...');
+                const fetched = await fetchTranscript();
+                console.log('Actions: fetchTranscript returned:', !!fetched);
+                if (fetched) targetTranscript = fetched;
+            }
+        }
+        
+        console.log('Actions: proceeding to handleRemix with transcript:', !!targetTranscript);
+        handleRemix(targetTranscript);
         setShowRemixModal(false);
     };
 
@@ -199,21 +221,26 @@ export default function Actions({ analysis, analysisLoading, onGenerateBrief }) 
                                 </button>
                                 <button
                                     onClick={confirmRemix}
+                                    disabled={transcriptLoading}
                                     style={{
                                         padding: '10px 20px',
                                         borderRadius: '12px',
-                                        backgroundColor: '#2563eb',
+                                        backgroundColor: transcriptLoading ? '#9ca3af' : '#2563eb',
                                         color: 'white',
                                         fontWeight: '500',
                                         border: 'none',
-                                        cursor: 'pointer',
+                                        cursor: transcriptLoading ? 'not-allowed' : 'pointer',
                                         boxShadow: '0 10px 15px -3px rgba(37, 99, 235, 0.2)',
-                                        transition: 'background-color 0.2s'
+                                        transition: 'background-color 0.2s',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px'
                                     }}
-                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1d4ed8'}
-                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#2563eb'}
+                                    onMouseEnter={(e) => !transcriptLoading && (e.currentTarget.style.backgroundColor = '#1d4ed8')}
+                                    onMouseLeave={(e) => !transcriptLoading && (e.currentTarget.style.backgroundColor = '#2563eb')}
                                 >
-                                    Remix
+                                    {transcriptLoading && <i className="fa-solid fa-circle-notch fa-spin"></i>}
+                                    {transcriptLoading ? 'Fetching transcript...' : 'Remix'}
                                 </button>
                             </div>
                         </div>
