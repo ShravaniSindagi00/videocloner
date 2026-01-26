@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { cookies } from 'next/headers';
+import { verifyToken } from '@/lib/auth';
 
 const supabase = createClient(
     process.env.SUPABASE_URL,
@@ -12,9 +14,15 @@ const supabase = createClient(
  */
 export async function GET(req) {
     try {
-        // TODO: Extract user_id from auth session
-        // For now, we'll use a placeholder
-        const userId = 'temp_user_id'; // Replace with actual auth
+        const cookieStore = await cookies();
+        const token = cookieStore.get('session')?.value;
+        const payload = await verifyToken(token);
+
+        if (!payload || !payload.id) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        const userId = payload.id;
 
         const { data, error } = await supabase
             .from('scripts')
@@ -46,6 +54,15 @@ export async function GET(req) {
  */
 export async function POST(req) {
     try {
+        const cookieStore = await cookies();
+        const token = cookieStore.get('session')?.value;
+        const payload = await verifyToken(token);
+
+        if (!payload || !payload.id) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        const userId = payload.id;
         const body = await req.json();
         const {
             id,
@@ -59,9 +76,6 @@ export async function POST(req) {
             script_content,
             metadata
         } = body;
-
-        // TODO: Extract user_id from auth session
-        const userId = 'temp_user_id';
 
         // If ID provided, update existing script
         if (id) {

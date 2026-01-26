@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 
@@ -9,6 +9,7 @@ export default function NewScriptPage() {
 
     // Step states
     const [topic, setTopic] = useState('');
+    const [prompt, setPrompt] = useState(''); // NEW: Prompt/Instruction state
     const [research, setResearch] = useState(null);
     const [hooks, setHooks] = useState([]);
     const [selectedHook, setSelectedHook] = useState(null);
@@ -20,6 +21,33 @@ export default function NewScriptPage() {
     const [loading, setLoading] = useState({ research: false, hooks: false, script: false });
     const [error, setError] = useState('');
     const [completedSteps, setCompletedSteps] = useState({ topic: false, research: false, hook: false, style: false, script: false });
+
+    // Handle Remix Data
+    useEffect(() => {
+        const remixScript = localStorage.getItem('remix_script');
+        const remixPrompt = localStorage.getItem('remix_prompt');
+        const remixTopic = localStorage.getItem('remix_topic');
+        
+        console.log('NewScriptPage: Checking for remix data:', { hasScript: !!remixScript, hasPrompt: !!remixPrompt, hasTopic: !!remixTopic });
+
+        if (remixTopic) {
+            setTopic(remixTopic);
+        }
+
+        if (remixScript || remixPrompt) {
+            let combinedPrompt = '';
+            if (remixPrompt) combinedPrompt += `Instruction: ${remixPrompt}\n\n`;
+            if (remixScript) combinedPrompt += `Transcript: ${remixScript}`;
+
+            console.log('NewScriptPage: Pre-filling prompt');
+            setPrompt(combinedPrompt.trim());
+
+            // Clear to avoid re-triggering
+            localStorage.removeItem('remix_script');
+            localStorage.removeItem('remix_prompt');
+            localStorage.removeItem('remix_topic');
+        }
+    }, []);
 
     const styles = ['Conversational', 'Professional', 'Educational', 'Hype', 'Storytelling'];
 
@@ -52,11 +80,14 @@ export default function NewScriptPage() {
                 throw new Error(createData.error || 'Failed to create script');
             }
 
-            // Research the topic using Perplexity
+            // Research the topic using Perplexity or extract from prompt using Gemini
             const researchResponse = await fetch('/api/ai/research', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topic: topic.trim() })
+                body: JSON.stringify({ 
+                    topic: topic.trim(),
+                    prompt: prompt.trim() 
+                })
             });
 
             const researchData = await researchResponse.json();
@@ -273,24 +304,51 @@ export default function NewScriptPage() {
                         subtitle="What do you want to make a video about?"
                         isCompleted={completedSteps.topic}
                     >
-                        <textarea
-                            value={topic}
-                            onChange={(e) => setTopic(e.target.value)}
-                            placeholder="E.g., The psychology behind why people procrastinate and proven strategies to overcome it"
-                            disabled={completedSteps.topic}
-                            style={{
-                                width: '100%',
-                                minHeight: '100px',
-                                padding: '12px',
-                                fontSize: '14px',
-                                border: '1px solid #e5e7eb',
-                                borderRadius: '8px',
-                                resize: 'vertical',
-                                outline: 'none',
-                                fontFamily: 'inherit',
-                                background: completedSteps.topic ? '#f9fafb' : 'white'
-                            }}
-                        />
+                        <div style={{ marginBottom: '16px' }}>
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
+                                Video Title / Topic
+                            </label>
+                            <input
+                                type="text"
+                                value={topic}
+                                onChange={(e) => setTopic(e.target.value)}
+                                placeholder="E.g., The psychology behind why people procrastinate"
+                                disabled={completedSteps.topic}
+                                style={{
+                                    width: '100%',
+                                    padding: '12px',
+                                    fontSize: '14px',
+                                    border: '1px solid #e5e7eb',
+                                    borderRadius: '8px',
+                                    outline: 'none',
+                                    background: completedSteps.topic ? '#f9fafb' : 'white'
+                                }}
+                            />
+                        </div>
+
+                        <div style={{ marginBottom: '16px' }}>
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
+                                Script Source / AI Instructions (Optional)
+                            </label>
+                            <textarea
+                                value={prompt}
+                                onChange={(e) => setPrompt(e.target.value)}
+                                placeholder="Paste a transcript or specific instructions for Gemini here..."
+                                disabled={completedSteps.topic}
+                                style={{
+                                    width: '100%',
+                                    minHeight: '150px',
+                                    padding: '12px',
+                                    fontSize: '14px',
+                                    border: '1px solid #e5e7eb',
+                                    borderRadius: '8px',
+                                    resize: 'vertical',
+                                    outline: 'none',
+                                    fontFamily: 'inherit',
+                                    background: completedSteps.topic ? '#f9fafb' : 'white'
+                                }}
+                            />
+                        </div>
                         {!completedSteps.topic && (
                             <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
                                 <button

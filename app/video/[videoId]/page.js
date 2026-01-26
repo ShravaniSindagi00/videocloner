@@ -35,50 +35,70 @@ export default function VideoDetailPage({ params }) {
     // Custom hook encapsulates data fetching logic
     const { video, loading, analysis, analysisLoading } = useVideoDetail(videoId);
 
+    const fetchTranscript = async () => {
+        console.log('fetchTranscript: state check', { transcriptFetched, transcriptLoading, hasVideo: !!video });
+        if (transcriptFetched) {
+            console.log('fetchTranscript: already fetched, returning existing');
+            return transcriptText;
+        }
+        if (transcriptLoading) {
+            console.warn('fetchTranscript: already loading, returning undefined');
+            return;
+        }
+        if (!video) {
+            console.error('fetchTranscript: no video object');
+            return null;
+        }
+        setTranscriptLoading(true);
+        try {
+            console.log('fetchTranscript: starting fetch for video:', video.id);
+            const platform = video.platform || 'youtube';
+            let url = video.videoUrl;
+
+            if (!url) {
+                if (platform === 'youtube') {
+                    url = `https://youtube.com/watch?v=${video.id}`;
+                } else if (platform === 'tiktok') {
+                    // Construct TikTok URL if missing
+                    const handle = video.authorHandle || video.channelTitle; // Fallback to channelTitle if handle missing
+                    url = `https://www.tiktok.com/@${handle}/video/${video.id}`;
+                } else {
+                    url = video.id;
+                }
+            }
+
+            const res = await fetch('/api/social/transcript', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ videoId: video.id, url, platform })
+            });
+            const data = await res.json();
+            console.log('fetchTranscript: API response:', data.success ? 'Success' : 'Failed');
+            if (data.success && data.transcript) {
+                setTranscriptText(data.transcript);
+                console.log('fetchTranscript: data return success');
+                return data.transcript;
+            } else {
+                setTranscriptText("Transcript could not be loaded.");
+                console.warn('fetchTranscript: data return null (no transcript)');
+                return null;
+            }
+        } catch (e) {
+            console.error('fetchTranscript: error:', e);
+            setTranscriptText("Error loading transcript.");
+            return null;
+        } finally {
+            setTranscriptLoading(false);
+            setTranscriptFetched(true);
+        }
+    };
+
     // Lazy load transcript ONLY when user clicks on the Transcript tab
     useEffect(() => {
-        if (activeSection === 'transcript' && video && !transcriptFetched) {
-            const fetchTranscript = async () => {
-                setTranscriptLoading(true);
-                try {
-                    console.log('Fetching transcript for video:', video);
-                    const platform = video.platform || 'youtube';
-                    let url = video.videoUrl;
-
-                    if (!url) {
-                        if (platform === 'youtube') {
-                            url = `https://youtube.com/watch?v=${video.id}`;
-                        } else if (platform === 'tiktok') {
-                            // Construct TikTok URL if missing
-                            const handle = video.authorHandle || video.channelTitle; // Fallback to channelTitle if handle missing
-                            url = `https://www.tiktok.com/@${handle}/video/${video.id}`;
-                        } else {
-                            url = video.id;
-                        }
-                    }
-
-                    const res = await fetch('/api/social/transcript', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ videoId: video.id, url, platform })
-                    });
-                    const data = await res.json();
-                    if (data.success && data.transcript) {
-                        setTranscriptText(data.transcript);
-                    } else {
-                        setTranscriptText("Transcript could not be loaded.");
-                    }
-                } catch (e) {
-                    console.error('Transcript fetch error:', e);
-                    setTranscriptText("Error loading transcript.");
-                } finally {
-                    setTranscriptLoading(false);
-                    setTranscriptFetched(true);
-                }
-            };
+        if (activeSection === 'transcript' && !transcriptFetched) {
             fetchTranscript();
         }
-    }, [activeSection, video, transcriptFetched]);
+    }, [activeSection, transcriptFetched]);
 
     const handleNavigate = (view) => {
         router.push('/');
@@ -128,8 +148,12 @@ export default function VideoDetailPage({ params }) {
                         {activeSection === 'actions' && (
                             <>
                                 <Actions
+                                    video={video}
                                     analysis={analysis}
                                     analysisLoading={analysisLoading}
+                                    transcriptText={transcriptText}
+                                    transcriptLoading={transcriptLoading}
+                                    fetchTranscript={fetchTranscript}
                                     onGenerateBrief={() => setShowBrief(true)}
                                 />
 
