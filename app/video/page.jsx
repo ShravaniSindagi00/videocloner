@@ -101,7 +101,7 @@ function VideosContent() {
         }
 
         // Load Videos
-        const videoRes = await fetch('/api/video');
+        const videoRes = await fetch(`/api/video?userId=${userId}`);
         let savedVideos = [];
         if (videoRes.ok) {
           const videoData = await videoRes.json();

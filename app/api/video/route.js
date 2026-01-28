@@ -7,8 +7,11 @@ export async function GET(request) {
     }
 
     const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('userId');
     const creator_id = searchParams.get('creator_id');
     const id = searchParams.get('id');
+
+    console.log("LOGS ----->", creator_id, id, userId)
 
     let query = supabase
         .from('videos')
@@ -18,6 +21,25 @@ export async function GET(request) {
         query = query.eq('id', id);
     } else if (creator_id) {
         query = query.eq('creator_id', creator_id);
+    } else if (userId) {
+        // Fetch creator IDs that the user follows
+        const { data: userCreators, error: creatorError } = await supabase
+            .from('creators')
+            .select('id')
+            .contains('users', [userId]);
+
+        if (creatorError) {
+            console.error('Error fetching user creators:', creatorError);
+            return NextResponse.json({ error: creatorError.message }, { status: 500 });
+        }
+
+        if (userCreators && userCreators.length > 0) {
+            const creatorIds = userCreators.map(c => c.id);
+            query = query.in('creator_id', creatorIds);
+        } else {
+            // If user follows no creators, return empty array
+            return NextResponse.json([]);
+        }
     }
 
     // Default order
