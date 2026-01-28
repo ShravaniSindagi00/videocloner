@@ -16,7 +16,7 @@ export default function VideoPlayer({ video, useStandardImg, analysis, analysisL
         overflow: 'hidden',
         boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
         position: 'relative',
-        aspectRatio: video.platform === 'tiktok' || video.platform === 'instagram' ? '9/16' : '16/9',
+        aspectRatio: video.platform === 'tiktok' || video.platform === 'instagram' || video.isShort ? '9/16' : '16/9',
     };
 
     const overlayStyle = {
@@ -73,7 +73,46 @@ export default function VideoPlayer({ video, useStandardImg, analysis, analysisL
     return (
         <div style={containerStyle}>
             <div style={playerWrapperStyle}>
-                {video.platform === 'youtube' || video.platform === 'instagram' ? (
+                {video.platform === 'youtube' && video.embeddable === false ? (
+                    <div style={{
+                        width: '100%',
+                        height: '100%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '16px',
+                        background: '#1a1a1a',
+                        color: 'white',
+                        padding: '24px',
+                        textAlign: 'center'
+                    }}>
+                        <i className="fa-solid fa-triangle-exclamation" style={{ fontSize: '48px', color: '#f59e0b' }}></i>
+                        <div>
+                            <h3 style={{ margin: '0 0 8px 0', fontSize: '18px' }}>Video Unavailable for Embedding</h3>
+                            <p style={{ margin: 0, fontSize: '14px', color: '#9ca3af' }}>
+                                The video owner has disabled playback on other websites.
+                            </p>
+                        </div>
+                        <button
+                            onClick={() => window.open(`https://youtube.com/watch?v=${video.id}`, '_blank')}
+                            style={{
+                                padding: '10px 20px',
+                                background: '#ff0000',
+                                color: 'white',
+                                border: 'none',
+                                borderRadius: '6px',
+                                fontWeight: '600',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px'
+                            }}
+                        >
+                            <i className="fa-brands fa-youtube"></i> Watch on YouTube
+                        </button>
+                    </div>
+                ) : video.platform === 'youtube' || video.platform === 'instagram' ? (
                     <iframe
                         width="100%"
                         height="100%"

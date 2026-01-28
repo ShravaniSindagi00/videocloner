@@ -96,6 +96,7 @@ export default function Actions({ video, analysis, analysisLoading, transcriptTe
                         text="Remix idea"
                         onClick={onRemixClick}
                     />
+                    {/* Hiding buttons for now per user request
                     <ActionButton
                         icon="fa-regular fa-folder"
                         text="Add to project"
@@ -113,6 +114,7 @@ export default function Actions({ video, analysis, analysisLoading, transcriptTe
                         icon="fa-solid fa-align-left"
                         text="Create prompt"
                     />
+                    */}
                 </div>
             </div>
 

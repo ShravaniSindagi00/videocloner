@@ -3,6 +3,9 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import DOMPurify from 'dompurify';
 
 export default function ScriptEditorPage({ params }) {
     const router = useRouter();
@@ -10,6 +13,7 @@ export default function ScriptEditorPage({ params }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [editableContent, setEditableContent] = useState('');
+    const [viewMode, setViewMode] = useState('edit'); // 'edit' or 'preview'
 
     useEffect(() => {
         const unwrapParams = async () => {
@@ -218,39 +222,110 @@ export default function ScriptEditorPage({ params }) {
                         )}
                     </div>
 
-                    {/* Script Editor */}
+                    {/* Script Editor / Preview */}
                     <div style={{
                         background: 'white',
                         border: '1px solid #e5e7eb',
                         borderRadius: '12px',
-                        overflow: 'hidden'
+                        overflow: 'hidden',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
                     }}>
                         <div style={{
-                            padding: '16px 24px',
+                            padding: '0 24px',
                             background: '#f9fafb',
-                            borderBottom: '1px solid #e5e7eb'
+                            borderBottom: '1px solid #e5e7eb',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            height: '48px'
                         }}>
-                            <h3 style={{ fontSize: '14px', fontWeight: '600', color: '#111827' }}>
-                                Script Content
-                            </h3>
+                            <div style={{ display: 'flex', gap: '24px', height: '100%' }}>
+                                <button
+                                    onClick={() => setViewMode('edit')}
+                                    style={{
+                                        fontSize: '13px',
+                                        fontWeight: '600',
+                                        color: viewMode === 'edit' ? '#2563eb' : '#6b7280',
+                                        background: 'transparent',
+                                        border: 'none',
+                                        borderBottom: viewMode === 'edit' ? '2px solid #2563eb' : '2px solid transparent',
+                                        cursor: 'pointer',
+                                        padding: '0 4px',
+                                        transition: 'all 0.2s'
+                                    }}
+                                >
+                                    Editor
+                                </button>
+                                <button
+                                    onClick={() => setViewMode('preview')}
+                                    style={{
+                                        fontSize: '13px',
+                                        fontWeight: '600',
+                                        color: viewMode === 'preview' ? '#2563eb' : '#6b7280',
+                                        background: 'transparent',
+                                        border: 'none',
+                                        borderBottom: viewMode === 'preview' ? '2px solid #2563eb' : '2px solid transparent',
+                                        cursor: 'pointer',
+                                        padding: '0 4px',
+                                        transition: 'all 0.2s'
+                                    }}
+                                >
+                                    Preview
+                                </button>
+                            </div>
+                            <div style={{ fontSize: '11px', color: '#9ca3af', fontWeight: '500' }}>
+                                {viewMode === 'edit' ? 'Markdown Supported' : 'Live Preview'}
+                            </div>
                         </div>
-                        <textarea
-                            value={editableContent}
-                            onChange={(e) => setEditableContent(e.target.value)}
-                            placeholder="Start writing your script..."
-                            style={{
-                                width: '100%',
+
+                        {viewMode === 'edit' ? (
+                            <textarea
+                                value={editableContent}
+                                onChange={(e) => setEditableContent(e.target.value)}
+                                placeholder="Start writing your script..."
+                                style={{
+                                    width: '100%',
+                                    minHeight: '600px',
+                                    padding: '24px',
+                                    fontSize: '15px',
+                                    lineHeight: '1.8',
+                                    border: 'none',
+                                    outline: 'none',
+                                    resize: 'vertical',                                    fontFamily: 'inherit',
+                                    color: '#111827'
+                                }}
+                            />
+                        ) : (
+                            <div style={{
+                                padding: '32px',
                                 minHeight: '600px',
-                                padding: '24px',
-                                fontSize: '15px',
-                                lineHeight: '1.8',
-                                border: 'none',
-                                outline: 'none',
-                                resize: 'vertical',
-                                fontFamily: 'inherit',
-                                color: '#111827'
-                            }}
-                        />
+                                color: '#374151',
+                                fontSize: '16px',
+                                lineHeight: '1.7'
+                            }} className="markdown-preview">
+                                <style jsx global>{`
+                                    .markdown-preview h1, .research-html-output h1 { font-size: 2em; font-weight: 700; margin: 0.8em 0 0.4em; color: #111827; }
+                                    .markdown-preview h2, .research-html-output h2 { font-size: 1.5em; font-weight: 600; margin: 1em 0 0.5em; color: #1f2937; border-bottom: 1px solid #f3f4f6; padding-bottom: 0.3em; }
+                                    .markdown-preview h3, .research-html-output h3 { font-size: 1.25em; font-weight: 600; margin: 1em 0 0.5em; color: #374151; }
+                                    .markdown-preview p, .research-html-output p { margin: 1em 0; }
+                                    .markdown-preview ul, .research-html-output ul { margin: 1em 0; padding-left: 1.5em; }
+                                    .markdown-preview li, .research-html-output li { margin: 0.5em 0; }
+                                    .markdown-preview blockquote, .research-html-output blockquote { border-left: 4px solid #e5e7eb; padding-left: 1em; color: #6b7280; font-style: italic; margin: 1.5em 0; }
+                                    .markdown-preview code, .research-html-output code { background: #f3f4f6; padding: 0.2em 0.4em; borderRadius: 4px; font-size: 0.9em; font-family: monospace; }
+                                    .markdown-preview pre, .research-html-output pre { background: #f9fafb; padding: 1em; border-radius: 8px; overflow-x: auto; margin: 1.5em 0; border: 1px solid #e5e7eb; }
+                                    .markdown-preview strong, .research-html-output strong { font-weight: 600; color: #111827; }
+                                    .markdown-preview hr, .research-html-output hr { border: 0; border-top: 1px solid #e5e7eb; margin: 2em 0; }
+                                    
+                                    .research-html-output section { margin-bottom: 2rem; background: #fff; padding: 16px; border-radius: 8px; border: 1px solid #f3f4f6; }
+                                    .research-html-output .summary { border-left: 4px solid #2563eb; }
+                                    .research-html-output .facts { border-left: 4px solid #d97706; }
+                                    .research-html-output .misconceptions { border-left: 4px solid #ef4444; }
+                                `}</style>
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                    {editableContent || '*No content to preview*'}
+                                </ReactMarkdown>
+                            </div>
+                        )}
                     </div>
 
                     {/* Research Panel (if available) */}
@@ -278,11 +353,32 @@ export default function ScriptEditorPage({ params }) {
                                 fontSize: '14px',
                                 lineHeight: '1.7',
                                 color: '#374151',
-                                whiteSpace: 'pre-wrap'
                             }}>
-                                {typeof script.research_data === 'string'
-                                    ? script.research_data
-                                    : script.research_data.summary || JSON.stringify(script.research_data, null, 2)}
+                                {(() => {
+                                    const content = typeof script.research_data === 'string'
+                                        ? script.research_data
+                                        : script.research_data.summary || JSON.stringify(script.research_data, null, 2);
+
+                                    // Simple check if it's HTML
+                                    const isHTML = content.trim().startsWith('<') && content.trim().includes('>');
+
+                                    if (isHTML) {
+                                        return (
+                                            <div 
+                                                className="research-html-output"
+                                                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(content) }} 
+                                            />
+                                        );
+                                    }
+
+                                    return (
+                                        <div className="markdown-preview">
+                                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                                {content}
+                                            </ReactMarkdown>
+                                        </div>
+                                    );
+                                })()}
                             </div>
                         </details>
                     )}

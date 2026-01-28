@@ -157,7 +157,7 @@ export default function VideoDetailPage({ params }) {
                                     onGenerateBrief={() => setShowBrief(true)}
                                 />
 
-                                {/* Quick Action Buttons */}
+                                {/* Hiding Repurpose button for now per user request
                                 <div style={{
                                     display: 'flex',
                                     gap: '12px',
@@ -188,6 +188,7 @@ export default function VideoDetailPage({ params }) {
                                         Repurpose Content
                                     </button>
                                 </div>
+                                */}
                             </>
                         )}
 
