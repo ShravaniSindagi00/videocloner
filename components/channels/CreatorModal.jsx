@@ -5,6 +5,8 @@ import { useState, useEffect } from 'react';
 
 export default function CreatorModal({ isOpen, onClose, creator, watchlists = [], onAddToWatchlist, onExplore }) {
     const [selectedWatchlist, setSelectedWatchlist] = useState('');
+    const [isCreatingNew, setIsCreatingNew] = useState(false);
+    const [newWatchlistName, setNewWatchlistName] = useState('');
 
     // Close on escape key
     useEffect(() => {
@@ -113,9 +115,18 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
                         <select
                             style={styles.select}
                             value={selectedWatchlist}
-                            onChange={(e) => setSelectedWatchlist(e.target.value)}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setSelectedWatchlist(val);
+                                if (val === 'NEW_WATCHLIST') {
+                                    setIsCreatingNew(true);
+                                } else {
+                                    setIsCreatingNew(false);
+                                }
+                            }}
                         >
                             <option value="" disabled>Select a watchlist</option>
+                            <option value="NEW_WATCHLIST" style={{ fontWeight: '600', color: '#4f46e5' }}>+ Create New Watchlist</option>
                             {watchlists.map((wl, idx) => (
                                 <option key={idx} value={wl.id || wl}>{wl.name || wl}</option>
                             ))}
@@ -124,6 +135,24 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
                             <i className="fa-solid fa-chevron-down" style={{ fontSize: '10px', color: '#6b7280' }}></i>
                         </div>
                     </div>
+
+                    {isCreatingNew && (
+                        <div style={{ marginTop: '12px', animation: 'fadeIn 0.2s ease-out' }}>
+                            <input
+                                type="text"
+                                placeholder="Enter watchlist name..."
+                                value={newWatchlistName}
+                                onChange={(e) => setNewWatchlistName(e.target.value)}
+                                style={{
+                                    ...styles.select,
+                                    padding: '10px 12px',
+                                    border: '1px solid #818cf8',
+                                    boxShadow: '0 0 0 2px rgba(129, 140, 248, 0.1)'
+                                }}
+                                autoFocus
+                            />
+                        </div>
+                    )}
                 </div>
 
                 {/* Footer Buttons */}
@@ -135,7 +164,24 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
                         Explore videos
                     </button>
 
-                    <button style={styles.addBtn} onClick={() => onAddToWatchlist && onAddToWatchlist(c, selectedWatchlist)}>
+                    <button 
+                        style={{
+                            ...styles.addBtn,
+                            opacity: (!selectedWatchlist || (selectedWatchlist === 'NEW_WATCHLIST' && !newWatchlistName.trim())) ? 0.6 : 1,
+                            cursor: (!selectedWatchlist || (selectedWatchlist === 'NEW_WATCHLIST' && !newWatchlistName.trim())) ? 'not-allowed' : 'pointer'
+                        }} 
+                        disabled={!selectedWatchlist || (selectedWatchlist === 'NEW_WATCHLIST' && !newWatchlistName.trim())}
+                        onClick={() => {
+                            const finalWatchlist = selectedWatchlist === 'NEW_WATCHLIST' ? newWatchlistName.trim() : selectedWatchlist;
+                            if (onAddToWatchlist && finalWatchlist) {
+                                onAddToWatchlist(c, finalWatchlist);
+                                // Reset state
+                                setSelectedWatchlist('');
+                                setIsCreatingNew(false);
+                                setNewWatchlistName('');
+                            }
+                        }}
+                    >
                         Add
                     </button>
                 </div>

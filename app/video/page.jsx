@@ -29,12 +29,9 @@ function VideosContent() {
   const [filters, setFilters] = useState({
     search: searchParams.get('search') || '',
     sort: searchParams.get('sort') || 'date',
-    outliersOnly:
-      searchParams.get('outliersOnly') === 'true'
-        ? true
-        : searchParams.get('outliersOnly')
-        ? parseFloat(searchParams.get('outliersOnly'))
-        : false,
+    outliersOnly: searchParams.get('outliersOnly') === 'true'
+      ? true
+      : (searchParams.get('outliersOnly') ? parseFloat(searchParams.get('outliersOnly')) : false),
     platform: searchParams.get('platform') || null,
     genre: searchParams.get('genre') || null,
     channel: searchParams.get('channel') || null,
@@ -53,13 +50,13 @@ function VideosContent() {
     { label: 'Last 24 hours', value: '24h' },
     { label: 'Last 7 days', value: '7d' },
     { label: 'Last 30 days', value: '30d' },
-    { label: 'Last 3 months', value: '3m' }
+    { label: 'Last 3 months', value: '3m' },
   ];
   const OUTLIER_OPTIONS = [
     { label: 'All Videos', value: false },
     { label: '🟢 Organic Viral', value: 'viral' },
     { label: '🟡 Boosted', value: 'boosted' },
-    { label: '🟠 Engagement Bait', value: 'engagement_bait' }
+    { label: '🟠 Engagement Bait', value: 'engagement_bait' },
   ];
   const SAVED_FILTERS = [
     { id: 'viral', label: 'Viral Candidates' },
@@ -74,13 +71,12 @@ function VideosContent() {
 
   const { user, loading: authLoading } = useAuth();
 
+
   // Initialize Data
   useEffect(() => {
     const loadData = async (userId) => {
       if (!userId) return;
       try {
-        setLoading(true);
-
         // Load Settings
         const savedSettings = Storage.get('sa_settings', {
           viralThreshold: 3.0,
@@ -93,7 +89,7 @@ function VideosContent() {
         let filteredCreators = [];
         if (res.ok) {
           const data = await res.json();
-          filteredCreators = data.map((c) => ({
+          filteredCreators = data.map(c => ({
             id: c.id,
             name: c.name,
             platform: c.platform,
@@ -109,29 +105,30 @@ function VideosContent() {
         let savedVideos = [];
         if (videoRes.ok) {
           const videoData = await videoRes.json();
-          savedVideos = videoData.map((v) => ({
-            id: v.id,
-            creatorId: v.creator_id,
-            title: v.title,
-            description: v.description,
-            platform: v.platform,
-            publishedAt: v.published_at,
-            thumbnail: v.thumbnail_url,
-            views: v.views,
-            likes: v.likes,
-            comments: v.comments,
-            channelTitle:
-              filteredCreators.find((c) => c.id === v.creator_id)?.name || '',
-            stats: v.analysis_data?.stats || {},
-            metrics: v.analysis_data?.metrics || {},
-            outlier: v.analysis_data?.outlier || null,
-            outlierDetails: v.analysis_data?.outlierDetails || {}
-          }));
-        }
+          const followedCreatorIds = new Set(filteredCreators.map(c => c.id));
 
+          savedVideos = videoData
+            .filter(v => followedCreatorIds.has(v.creator_id)) // FILTER: Only user's channels
+            .map(v => ({
+              id: v.id,
+              creatorId: v.creator_id,
+              title: v.title,
+              description: v.description,
+              platform: v.platform,
+              publishedAt: v.published_at,
+              thumbnail: v.thumbnail_url,
+              views: v.views,
+              likes: v.likes,
+              comments: v.comments,
+              channelTitle: filteredCreators.find(c => c.id === v.creator_id)?.name || '',
+              stats: v.analysis_data?.stats || {},
+              metrics: v.analysis_data?.metrics || {},
+              outlier: v.analysis_data?.outlier || null,
+              outlierDetails: v.analysis_data?.outlierDetails || {}
+            }));
+        }
         setVideos(savedVideos);
 
-        // Auto refresh if no videos but creators exist
         if (filteredCreators.length > 0 && savedVideos.length === 0) {
           await refreshAllData(filteredCreators, savedSettings);
         }
@@ -487,9 +484,8 @@ function VideosContent() {
             {/* Genre Filter */}
             <div className="relative">
               <button
-                className={`filter-chip ${
-                  filters.genre && filters.genre !== 'All' ? 'active' : ''
-                }`}
+                className={`filter-chip ${filters.genre && filters.genre !== 'All' ? 'active' : ''
+                  }`}
                 onClick={() =>
                   setActiveDropdown(activeDropdown === 'genre' ? null : 'genre')
                 }
@@ -534,9 +530,8 @@ function VideosContent() {
             {/* Date Filter */}
             <div className="relative">
               <button
-                className={`filter-chip ${
-                  filters.dateRange && filters.dateRange !== 'All' ? 'active' : ''
-                }`}
+                className={`filter-chip ${filters.dateRange && filters.dateRange !== 'All' ? 'active' : ''
+                  }`}
                 onClick={() =>
                   setActiveDropdown(activeDropdown === 'date' ? null : 'date')
                 }
@@ -735,7 +730,7 @@ function VideosContent() {
           </div>
         )}
 
-       
+
         {loading ? (
           <VideoGridSkeleton count={12} />
         ) : (
