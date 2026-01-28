@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { YouTube } from '@/lib/youtube';
 
 export function useVideoDetail(videoId, platform) {
     const [video, setVideo] = useState(null);
@@ -34,9 +35,14 @@ export function useVideoDetail(videoId, platform) {
                     if (videoData && videoData.length > 0) {
                         const v = videoData[0];
 
+                        // Detect if YouTube video is a Short
+                        const isShort = v.platform === 'youtube' ? await YouTube.isShort(v.id) : false;
+
                         // Map snake_case to camelCase and restore analysis_data
                         const mappedVideo = {
                             ...v,
+                            isShort,
+                            embeddable: v.embeddable !== false, // Default to true if missing
                             creatorId: v.creator_id,
                             publishedAt: v.published_at,
                             thumbnail: v.thumbnail_url,

@@ -21,7 +21,7 @@ export async function GET(request) {
     const videoIds = data.items.map(i => i.id.videoId).join(',');
 
     // Get video details
-    const videosUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${API_KEY}`;
+    const videosUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails,status&id=${videoIds}&key=${API_KEY}`;
     const statsRes = await fetch(videosUrl);
     const statsData = await statsRes.json();
 
@@ -46,7 +46,8 @@ export async function GET(request) {
         creatorId: channelId,
         platform: 'youtube',
         channelTitle: v.snippet.channelTitle,
-        description: v.snippet.description
+        description: v.snippet.description,
+        embeddable: v.status?.embeddable
       };
     });
 

@@ -43,13 +43,16 @@ export async function GET(request) {
         // Get video statistics
         const videoIds = videosData.items.map(item => item.snippet.resourceId.videoId).join(',');
         const statsResponse = await fetch(
-            `https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${videoIds}&key=${apiKey}`
+            `https://www.googleapis.com/youtube/v3/videos?part=statistics,status&id=${videoIds}&key=${apiKey}`
         );
 
         const statsData = await statsResponse.json();
         const statsMap = {};
         statsData.items?.forEach(item => {
-            statsMap[item.id] = item.statistics;
+            statsMap[item.id] = {
+                ...item.statistics,
+                embeddable: item.status?.embeddable
+            };
         });
 
         const videos = videosData.items.map(item => {
@@ -62,7 +65,8 @@ export async function GET(request) {
                 publishedAt: item.snippet.publishedAt,
                 viewCount: statsMap[item.snippet.resourceId.videoId]?.viewCount || '0',
                 likeCount: statsMap[item.snippet.resourceId.videoId]?.likeCount || '0',
-                commentCount: statsMap[item.snippet.resourceId.videoId]?.commentCount || '0'
+                commentCount: statsMap[item.snippet.resourceId.videoId]?.commentCount || '0',
+                embeddable: statsMap[item.snippet.resourceId.videoId]?.embeddable
             };
         });
 
