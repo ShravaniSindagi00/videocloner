@@ -189,6 +189,7 @@ export default function HomeClient() {
           name: vids?.[0]?.channelTitle,
           subscriberCount: vids?.[0]?.authorFollowers || 0,
           avatar: vids?.[0]?.authorAvatar || vids?.[0]?.thumbnail,
+          handle: vids?.[0]?.authorHandle,
           platform
         };
       }
@@ -211,6 +212,7 @@ export default function HomeClient() {
         name: creator.name || resolvedCreatorId,
         subscriber_count: creator.subscriberCount || 0,
         avatar_url: creator.avatar || null,
+        handle: creator.handle || null,
         user_id: user?.id
       };
 

@@ -87,7 +87,7 @@ export function registerCreatorSyncWorker() {
 
     try {
       // 3) Fetch creator stats
-      const syncId = platform === 'instagram' ? (creatorRow?.handle || creatorRow?.name || name || creatorId) : creatorId;
+      const syncId = (platform === 'instagram' || platform === 'tiktok') ? (creatorRow?.handle || creatorRow?.name || name || creatorId) : creatorId;
 
       console.log(`[worker] [${platform}] sync started using identifier: ${syncId}`);
 
@@ -120,7 +120,7 @@ export function registerCreatorSyncWorker() {
           break;
         }
 
-        const syncId = platform === 'instagram' ? (creatorRow?.handle || creatorRow?.name || name || creatorId) : creatorId;
+        const syncId = (platform === 'instagram' || platform === 'tiktok') ? (creatorRow?.handle || creatorRow?.name || name || creatorId) : creatorId;
         const page = await fetchCreatorVideoPage(platform, syncId, pageToken);
 
         const pageVideoIds = (page?.videos || [])
@@ -181,8 +181,8 @@ export function registerCreatorSyncWorker() {
 
           if (!metricIdSet.has(m.id)) continue; // ✅ FK SAFE
           
-          // For Instagram, we always store content if we have it, as the media API is unreliable for hot loads
-          if (platform !== 'instagram' && !shouldStoreContent(processed + i, stats.videoCount)) continue;
+          // For Instagram and TikTok, we always store content if we have it, as the media/post API is unreliable for hot loads
+          if (platform !== 'instagram' && platform !== 'tiktok' && !shouldStoreContent(processed + i, stats.videoCount)) continue;
 
           contentUpsertRows.push({
             video_id: m.id,

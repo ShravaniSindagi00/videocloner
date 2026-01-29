@@ -93,10 +93,15 @@ export async function POST(request) {
     if (name) {
       creatorPayload.name = name;
       if (platform === 'instagram') {
-        creatorPayload.handle = name; // handle stored in name column for IG
+        creatorPayload.handle = name; // handle stored in name column for IG (legacy behavior)
       }
     } else if (!existing?.name) {
       creatorPayload.name = creatorId; // only if brand new without name
+    }
+
+    // Explicitly handle 'handle' field if provided in body (e.g. from TikTok frontend)
+    if (body.handle) {
+         creatorPayload.handle = body.handle;
     }
 
     if (avatar_url) creatorPayload.avatar_url = avatar_url;
