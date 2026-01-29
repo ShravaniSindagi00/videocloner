@@ -96,6 +96,19 @@ export async function GET(request) {
       return NextResponse.json({ error: upsertErr.message }, { status: 500 });
     }
 
+    // ✅ Refresh metrics if provided by the platform fetch
+    if (fetched?.views !== undefined) {
+      await supabase
+        .from('video_metrics')
+        .update({
+          views: fetched.views,
+          likes: fetched.likes || 0,
+          comments: fetched.comments || 0,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', videoId);
+    }
+
     // 5) ✅ compute analysis_data backend real
     const { data: creatorRow } = await supabase
       .from('creators')

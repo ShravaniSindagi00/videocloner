@@ -120,7 +120,7 @@ export default function HomeClient() {
 
     const fetchVideosFromDB = async (creatorsList) => {
       try {
-        const res = await fetch('/api/video');
+        const res = await fetch(`/api/video?userId=${user.id}`);
         if (!res.ok) {
           console.error('Failed to fetch videos from database');
           return;
@@ -128,7 +128,7 @@ export default function HomeClient() {
 
         const dbVideos = await res.json();
 
-        const formattedVideos = (dbVideos || []).map((v) => ({
+        const formattedVideos = (dbVideos?.data || []).map((v) => ({
           id: v.id,
           title: v.title,
           description: v.description,

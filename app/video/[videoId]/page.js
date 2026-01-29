@@ -19,6 +19,7 @@ import ViralDNA from '@/components/video/ViralDNA';
 import CreativeBrief from '@/components/video/CreativeBrief';
 import RepurposeButton from '@/components/RepurposeButton';
 import useAuth from '@/hooks/useAuth';
+import VideoDetailSkeleton from '@/components/video/VideoDetailSkeleton';
 
 export default function VideoDetailPage({ params }) {
   const { videoId } = use(params);
@@ -31,8 +32,10 @@ export default function VideoDetailPage({ params }) {
   const [transcriptLoading, setTranscriptLoading] = useState(false);
   const [transcriptFetched, setTranscriptFetched] = useState(false);
 
-const { user } = useAuth();
-const { video, loading, analysis, analysisLoading, userId } = useVideoDetail(videoId, user?.id);
+const { user, loading: authLoading } = useAuth();
+const { video, loading: videoLoading, analysis, analysisLoading, userId } = useVideoDetail(videoId, user?.id);
+
+const pageLoading = authLoading || videoLoading;
 
   const [enrichedVideo, setEnrichedVideo] = useState(null);
   const [contentLoading, setContentLoading] = useState(false);
@@ -105,49 +108,51 @@ const { video, loading, analysis, analysisLoading, userId } = useVideoDetail(vid
     fetchMissingContent();
   }, [video, fetchMissingContent]);
 
-  useEffect(() => {
-    if (activeSection === 'transcript' && (enrichedVideo || video) && !transcriptFetched) {
-      const fetchTranscript = async () => {
-        setTranscriptLoading(true);
-        try {
-          const vv = enrichedVideo || video;
-          const platform = vv.platform || 'youtube';
-          let url = vv.videoUrl;
+  const fetchTranscript = useCallback(async () => {
+    if (transcriptFetched || !(enrichedVideo || video)) return;
+    
+    setTranscriptLoading(true);
+    try {
+      const vv = enrichedVideo || video;
+      const platform = vv.platform || 'youtube';
+      let url = vv.videoUrl;
 
-          if (!url) {
-            if (platform === 'youtube') {
-              url = `https://youtube.com/watch?v=${vv.id}`;
-            } else if (platform === 'tiktok') {
-              const handle = vv.authorHandle || vv.channelTitle;
-              url = `https://www.tiktok.com/@${handle}/video/${vv.id}`;
-            } else {
-              url = vv.id;
-            }
-          }
-
-          const res = await fetch('/api/social/transcript', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ videoId: vv.id, url, platform })
-          });
-
-          const data = await res.json();
-          if (data.success && data.transcript) {
-            setTranscriptText(data.transcript);
-          } else {
-            setTranscriptText('Transcript could not be loaded.');
-          }
-        } catch (e) {
-          setTranscriptText('Error loading transcript.');
-        } finally {
-          setTranscriptLoading(false);
-          setTranscriptFetched(true);
+      if (!url) {
+        if (platform === 'youtube') {
+          url = `https://youtube.com/watch?v=${vv.id}`;
+        } else if (platform === 'tiktok') {
+          const handle = vv.authorHandle || vv.channelTitle;
+          url = `https://www.tiktok.com/@${handle}/video/${vv.id}`;
+        } else {
+          url = vv.id;
         }
-      };
+      }
 
+      const res = await fetch('/api/social/transcript', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ videoId: vv.id, url, platform })
+      });
+
+      const data = await res.json();
+      if (data.success && data.transcript) {
+        setTranscriptText(data.transcript);
+      } else {
+        setTranscriptText('Transcript could not be loaded.');
+      }
+    } catch (e) {
+      setTranscriptText('Error loading transcript.');
+    } finally {
+      setTranscriptLoading(false);
+      setTranscriptFetched(true);
+    }
+  }, [enrichedVideo, video, transcriptFetched]);
+
+  useEffect(() => {
+    if (activeSection === 'transcript' && !transcriptFetched) {
       fetchTranscript();
     }
-  }, [activeSection, enrichedVideo, video, transcriptFetched]);
+  }, [activeSection, transcriptFetched, fetchTranscript]);
 
   const handleNavigate = (view) => {
     router.push('/');
@@ -155,10 +160,10 @@ const { video, loading, analysis, analysisLoading, userId } = useVideoDetail(vid
 
   const displayVideo = enrichedVideo || video;
 
-  if (loading) {
+  if (pageLoading) {
     return (
       <Layout currentView="videos" onNavigate={handleNavigate}>
-        <div className="p-8 text-center">Loading video details...</div>
+        <VideoDetailSkeleton />
       </Layout>
     );
   }
@@ -166,9 +171,47 @@ const { video, loading, analysis, analysisLoading, userId } = useVideoDetail(vid
   if (!displayVideo) {
     return (
       <Layout currentView="videos" onNavigate={handleNavigate}>
-        <div className="p-8 text-center">
-          <h2>Video not found</h2>
-          <Link href="/" className="text-blue-600 hover:underline">
+        <div 
+          className="flex flex-col items-center justify-center p-20 text-center"
+          style={{ minHeight: '60vh' }}
+        >
+          <div 
+            style={{ 
+              backgroundColor: '#fee2e2', 
+              color: '#dc2626', 
+              width: '80px', 
+              height: '80px', 
+              borderRadius: '50%', 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center',
+              fontSize: '40px',
+              marginBottom: '24px'
+            }}
+          >
+            <i className="fa-solid fa-video-slash"></i>
+          </div>
+          <h2 style={{ fontSize: '28px', fontWeight: '800', color: '#111827', marginBottom: '12px' }}>
+            Video Not Found
+          </h2>
+          <p style={{ color: '#4b5563', fontSize: '16px', maxWidth: '400px', marginBottom: '32px' }}>
+            We couldn't find the video you're looking for. It might have been deleted, or the ID is incorrect.
+          </p>
+          <Link 
+            href="/" 
+            style={{
+              padding: '12px 24px',
+              backgroundColor: '#111827',
+              color: 'white',
+              borderRadius: '8px',
+              fontWeight: '600',
+              textDecoration: 'none',
+              transition: 'background-color 0.2s'
+            }}
+            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#374151'}
+            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#111827'}
+          >
+            <i className="fa-solid fa-home" style={{ marginRight: '8px' }}></i>
             Return to Dashboard
           </Link>
         </div>

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import Skeleton from '@mui/material/Skeleton';
 import { formatNumber, formatDate } from '@/lib/utils';
 
 const failedImageCache = new Set();
@@ -10,7 +11,17 @@ const failedImageCache = new Set();
 export default function VideoCard({ video, onClick, badge, onVisible }) {
   const [imageError, setImageError] = useState(false);
   const metrics = video.metrics || { engagement: 0, multiplier: 1 };
-  const engPercent = (metrics.engagement * 100).toFixed(0);
+  
+  const multiplier = metrics.multiplier;
+  const isMultiplierValid = multiplier !== undefined && multiplier !== null && !isNaN(Number(multiplier)) && video.has_content;
+  
+  const engagement = metrics.engagement;
+  const isEngagementValid = engagement !== undefined && engagement !== null && !isNaN(Number(engagement)) && video.has_content;
+  const engPercent = isEngagementValid ? (Number(engagement) * 100).toFixed(0) : null;
+
+  const views = video.views;
+  const isViewsValid = views !== undefined && views !== null && !isNaN(Number(views));
+
   const timeLabel = formatDate(video.publishedAt);
   
   // Get outlier classification label and color
@@ -88,27 +99,13 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
     >
       <div className="video-thumbnail">
         {!hasValidThumbnail ? (
-          <div
-            style={{
-              width: '100%',
-              height: '100%',
-              backgroundColor: '#1f2937',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#6b7280',
-              gap: '8px'
-            }}
-          >
-            <i
-              className="fa-solid fa-image-slash"
-              style={{ fontSize: '40px', color: '#4b5563' }}
-            ></i>
-            <span style={{ fontSize: '12px', fontWeight: '500', textAlign: 'center' }}>
-              Thumbnail Missing
-            </span>
-          </div>
+          <Skeleton 
+            variant="rectangular" 
+            width="100%" 
+            height="100%" 
+            sx={{ bgcolor: '#f3f4f6' }}
+            animation="wave"
+          />
         ) : useStandardImg ? (
           <>
             <img
@@ -170,22 +167,34 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
 
       <div className="video-info">
         <h4 className="video-title" title={video.title}>
-          {video.title}
+          {video.has_content ? video.title : (
+            <Skeleton variant="text" width="90%" animation="wave" />
+          )}
         </h4>
         <div className="video-meta-line">
           <span>@{video.channelTitle}</span>
-          <span>{timeLabel}</span>
+          <span>
+            {video.has_content ? timeLabel : (
+              <Skeleton variant="text" width="60px" animation="wave" />
+            )}
+          </span>
         </div>
 
         <div className="video-stats-pills">
           <div className="stat-pill pill-green">
-            <i className="fa-solid fa-arrow-trend-up"></i> {metrics.multiplier}x
+            <i className="fa-solid fa-arrow-trend-up"></i> {isMultiplierValid ? `${multiplier}x` : (
+              <Skeleton variant="text" width="24px" animation="wave" sx={{ ml: 0.5 }} />
+            )}
           </div>
           <div className="stat-pill pill-blue">
-            <i className="fa-regular fa-eye"></i> {formatNumber(video.views)}
+            <i className="fa-regular fa-eye"></i> {isViewsValid ? formatNumber(views) : (
+              <Skeleton variant="text" width="40px" animation="wave" sx={{ ml: 0.5 }} />
+            )}
           </div>
           <div className="stat-pill pill-orange">
-            <i className="fa-solid fa-sun"></i> {engPercent}%
+            <i className="fa-solid fa-sun"></i> {isEngagementValid ? `${engPercent}%` : (
+              <Skeleton variant="text" width="28px" animation="wave" sx={{ ml: 0.5 }} />
+            )}
           </div>
           
           {/* Outlier Classification Pill */}

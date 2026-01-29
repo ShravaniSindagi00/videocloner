@@ -8,6 +8,16 @@ export function useVideoDetail(videoId, userId) {
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [creators, setCreators] = useState([]);
 
+  // ✅ PREVENT FLASH: Reset states immediately during render when inputs change
+  const [prevIds, setPrevIds] = useState({ videoId, userId });
+  if (prevIds.videoId !== videoId || prevIds.userId !== userId) {
+    setPrevIds({ videoId, userId });
+    setVideo(null);
+    if (videoId && userId) {
+      setLoading(true);
+    }
+  }
+
   const fetchAnalysis = useCallback(async (videoData) => {
     setAnalysisLoading(true);
 

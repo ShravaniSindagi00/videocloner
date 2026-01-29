@@ -90,8 +90,14 @@ export async function POST(request) {
     };
 
     // update only if provided
-    if (name) creatorPayload.name = name;
-    else if (!existing?.name) creatorPayload.name = creatorId; // only if brand new without name
+    if (name) {
+      creatorPayload.name = name;
+      if (platform === 'instagram') {
+        creatorPayload.handle = name; // handle stored in name column for IG
+      }
+    } else if (!existing?.name) {
+      creatorPayload.name = creatorId; // only if brand new without name
+    }
 
     if (avatar_url) creatorPayload.avatar_url = avatar_url;
 

@@ -9,6 +9,7 @@ import {
 import { analyzeVideosForCreator } from '../lib/backendAnalytics.js';
 
 console.log('[worker] YOUTUBE_API_KEY?', !!process.env.YOUTUBE_API_KEY);
+console.log('[worker] SCRAPECREATORS_API_KEY?', !!process.env.SCRAPECREATORS_API_KEY);
 
 // ✅ global settings for now
 const VIRAL_THRESHOLD = 3.0;
@@ -35,7 +36,7 @@ export function registerCreatorSyncWorker() {
     // 0) Guard: skip duplicate parallel sync
     const { data: creatorRow, error: creatorRowErr } = await supabase
       .from('creators')
-      .select('sync_in_progress, subscriber_count')
+      .select('sync_in_progress, subscriber_count, name, handle')
       .eq('id', creatorId)
       .maybeSingle();
 
@@ -86,7 +87,11 @@ export function registerCreatorSyncWorker() {
 
     try {
       // 3) Fetch creator stats
-      const stats = await fetchCreatorStats(platform, creatorId);
+      const syncId = platform === 'instagram' ? (creatorRow?.handle || creatorRow?.name || name || creatorId) : creatorId;
+
+      console.log(`[worker] [${platform}] sync started using identifier: ${syncId}`);
+
+      const stats = await fetchCreatorStats(platform, syncId);
 
       console.log('[worker] stats fetched', {
         creatorId,
@@ -115,7 +120,8 @@ export function registerCreatorSyncWorker() {
           break;
         }
 
-        const page = await fetchCreatorVideoPage(platform, creatorId, pageToken);
+        const syncId = platform === 'instagram' ? (creatorRow?.handle || creatorRow?.name || name || creatorId) : creatorId;
+        const page = await fetchCreatorVideoPage(platform, syncId, pageToken);
 
         const pageVideoIds = (page?.videos || [])
           .map((v) => v?.id)
@@ -134,11 +140,13 @@ export function registerCreatorSyncWorker() {
         const metrics = await fetchVideoMetrics(platform, pageVideoIds);
 
         if (!metrics?.length) {
-          console.log('[worker] no metrics returned for page, moving next');
+          console.log(`[worker] [${platform}] no metrics returned for page, moving next`);
           if (!page?.nextPageToken) break;
           pageToken = page.nextPageToken;
           continue;
         }
+
+        console.log(`[worker] [${platform}] metrics count:`, metrics.length);
 
         // 6) Upsert metrics first (this is FK parent now)
         const metricsRows = metrics.map((m) => ({
@@ -157,10 +165,11 @@ export function registerCreatorSyncWorker() {
           .upsert(metricsRows, { onConflict: 'id' });
 
         if (metricsErr) {
+          console.error(`[worker] [${platform}] video_metrics upsert ERROR:`, metricsErr);
           throw new Error(`video_metrics upsert failed: ${metricsErr.message}`);
         }
 
-        console.log('[worker] metrics upserted', metricsRows.length);
+        console.log(`[worker] [${platform}] metrics upserted successfully: ${metricsRows.length}`);
 
         // 7) FK-safe content insert ONLY for ids that exist in metricsRows
         const metricIdSet = new Set(metricsRows.map((r) => r.id));
@@ -171,7 +180,9 @@ export function registerCreatorSyncWorker() {
           if (!m?.id) continue;
 
           if (!metricIdSet.has(m.id)) continue; // ✅ FK SAFE
-          if (!shouldStoreContent(processed + i, stats.videoCount)) continue;
+          
+          // For Instagram, we always store content if we have it, as the media API is unreliable for hot loads
+          if (platform !== 'instagram' && !shouldStoreContent(processed + i, stats.videoCount)) continue;
 
           contentUpsertRows.push({
             video_id: m.id,

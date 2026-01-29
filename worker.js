@@ -1,3 +1,3 @@
-const { registerCreatorSyncWorker } = require("./workers/creatorSync.worker");
+import { registerCreatorSyncWorker } from "./workers/creatorSync.worker.js";
 
 registerCreatorSyncWorker();
