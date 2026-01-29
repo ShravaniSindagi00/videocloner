@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getGeminiModel } from "@/lib/gemini";
+import { OpenAI } from "openai";
 import { getTranscriptFromInput } from "@/lib/transcript";
 import { AI_BEHAVIOR_PRINCIPLES } from "@/lib/ai/guidelines";
 
@@ -110,7 +110,9 @@ export async function POST(req) {
       return NextResponse.json({ suggestions: [] });
     }
 
-    const model = getGeminiModel("gemini-flash-latest");
+    const openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY
+    });
     const videoContext = await buildVideoContext(videoUrl);
 
     const prompt = `
@@ -130,21 +132,26 @@ User input:
 "${inputText || "(none)"}"
 `;
 
-    const result = await model.generateContent({
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: prompt }],
-        },
+    const result = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [
+        { role: "system", content: "You are a helpful assistant that generates suggestions." },
+        { role: "user", content: prompt }
       ],
-      generationConfig: {
-        responseMimeType: "application/json",
-      }
+      response_format: { type: "json_object" }
     });
 
-    const suggestions = Array.isArray(result.response)
-      ? result.response
-      : JSON.parse(result.response.text());
+    const content = result.choices[0].message.content;
+    const json = JSON.parse(content);
+    
+    let suggestions = [];
+    if (Array.isArray(json)) {
+      suggestions = json;
+    } else if (json.suggestions && Array.isArray(json.suggestions)) {
+      suggestions = json.suggestions;
+    } else {
+      suggestions = Object.values(json).flat();
+    }
 
     return NextResponse.json({
       suggestions: suggestions.slice(0, MAX_SUGGESTIONS),

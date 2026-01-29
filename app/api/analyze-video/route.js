@@ -1,47 +1,102 @@
-import { NextResponse } from 'next/server'
-import fs from 'fs'
-import path from 'path'
-import { VideoAnalyzer } from '@/lib/ai/VideoAnalyzer'
+import { NextResponse } from 'next/server';
+import { VideoAnalyzer } from '@/lib/ai/VideoAnalyzer';
+import { supabase } from '@/lib/supabase';
+import { extractVideoInfo } from '@/lib/utils';
+import fs from 'fs';
+import path from 'path';
 
-const LOGS_ROOT = path.join(process.cwd(), 'logs', 'video-analysis')
+// Helper to log consistent format
+const log = (msg) => console.log(`[AnalyzeAPI] ${msg}`);
 
 export async function POST(req) {
-  const body = await req.json()
-  const videoUrl = body?.url
+  try {
+    const { url } = await req.json();
 
-  if (!videoUrl) {
+    if (!url) {
+      return NextResponse.json({ error: 'URL is required' }, { status: 400 });
+    }
+
+    log(`Received request for: ${url}`);
+
+    // 1. Extract Video Info
+    const info = extractVideoInfo(url);
+    if (!info || !info.id) {
+        return NextResponse.json({ error: 'Could not extract valid video ID' }, { status: 400 });
+    }
+
+    const videoId = info.id;
+    const platform = info.platform;
+    log(`Identified: ${platform} | ID: ${videoId}`);
+
+    // 2. Check Cache (Supabase)
+    const { data: existing, error: fetchError } = await supabase
+        .from('video_analysis')
+        .select('*')
+        .eq('video_id', videoId)
+        .single();
+    
+    if (fetchError && fetchError.code !== 'PGRST116') {
+        console.error('Supabase fetch error:', fetchError);
+    }
+
+    if (existing) {
+        log('Cache HIT - Returning stored analysis');
+        return NextResponse.json({
+            success: true,
+            source: 'cache',
+            data: {
+                videoId: existing.video_id,
+                platform: existing.platform,
+                visual_summary: existing.visual_summary,
+                transcript: existing.transcript,
+                audio_summary: existing.audio_summary,
+                comprehensive_analysis: existing.comprehensive_analysis
+            }
+        });
+    }
+
+    // 3. Perform Analysis (if cache miss)
+    log('Cache MISS - Starting generic analysis');
+    const analyzer = new VideoAnalyzer(log);
+    
+    // VideoAnalyzer now returns structured object: { visual_summary, transcript, audio_summary, comprehensive_analysis }
+    const results = await analyzer.analyze(url); 
+
+    // 4. Save to Supabase
+    const { error: insertError } = await supabase
+        .from('video_analysis')
+        .insert({
+            video_id: videoId,
+            platform: platform,
+            video_url: url,
+            visual_summary: results.visual_summary,
+            transcript: results.transcript,
+            audio_summary: results.audio_summary,
+            comprehensive_analysis: results.comprehensive_analysis
+        });
+
+    if (insertError) {
+        console.error('Supabase insert error:', insertError);
+        // We continue anyway to return result to user
+    } else {
+        log('Analysis saved to database');
+    }
+
+    return NextResponse.json({
+      success: true,
+      source: 'fresh',
+      data: {
+        videoId: videoId,
+        platform: platform,
+        ...results
+      }
+    });
+
+  } catch (error) {
+    console.error('API Error:', error);
     return NextResponse.json(
-      {
-        success: false,
-        error: 'Missing "url" in request body',
-      },
-      { status: 400 }
-    )
+      { error: error.message || 'Internal Server Error' },
+      { status: 500 }
+    );
   }
-
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
-  fs.mkdirSync(LOGS_ROOT, { recursive: true })
-  const logFile = path.join(LOGS_ROOT, `${timestamp}.log`)
-
-  const log = (msg) => {
-    const line = `[${new Date().toISOString()}] ${msg}`
-    console.log(line)
-    fs.appendFileSync(logFile, line + '\n')
-  }
-
-  log(`Received video URL: ${videoUrl}`)
-
-  const analyzer = new VideoAnalyzer(log)
-  const description = await analyzer.analyze(videoUrl)
-
-  const response = {
-    success: true,
-    url: videoUrl,
-    description,
-  }
-
-  log('Final API response:')
-  log(JSON.stringify(response, null, 2))
-
-  return NextResponse.json(response)
 }
