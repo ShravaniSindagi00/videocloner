@@ -374,7 +374,7 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
             {[
               { id: 'all', label: 'All Outliers', icon: 'fa-layer-group', color: '#6b7280', count: counts.all },
               { id: 'viral', label: 'Organic Viral', icon: 'fa-fire', color: '#10b981', badge: '🟢', count: counts.viral },
-              { id: 'boosted', label: 'Boosted', icon: 'fa-rocket', color: '#f59e0b', badge: '🟡', count: counts.boosted },
+              { id: 'boosted', label: 'Potentially Boosted', icon: 'fa-rocket', color: '#f59e0b', badge: '🟡', count: counts.boosted },
               { id: 'engagement_bait', label: 'Engagement Bait', icon: 'fa-comments', color: '#f97316', badge: '🟠', count: counts.engagement_bait }
             ].map(filter => (
               <button
@@ -447,7 +447,7 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
                 <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>
                   {classificationFilter === 'all' ? 'Total Outliers' : 
                    classificationFilter === 'viral' ? 'Organic Viral' :
-                   classificationFilter === 'boosted' ? 'Boosted' : 'Engagement Bait'}
+                   classificationFilter === 'boosted' ? 'Potentially Boosted' : 'Engagement Bait'}
                 </div>
                 <div style={{ fontSize: '24px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{filteredVideos.length}</div>
                 <div style={{ fontSize: '12px', color: '#6b7280' }}>
@@ -558,7 +558,7 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
               }}></i>
               {classificationFilter === 'all' ? 'All Outliers' : 
                classificationFilter === 'viral' ? 'Organic Viral Content' : 
-               classificationFilter === 'boosted' ? 'Boosted Content' : 
+               classificationFilter === 'boosted' ? 'Potentially Boosted Content' : 
                'Engagement Bait Content'} ({filteredVideos.length})
             </h3>
             <div style={{
