@@ -55,7 +55,7 @@ function VideosContent() {
   const OUTLIER_OPTIONS = [
     { label: 'All Videos', value: false },
     { label: '🟢 Organic Viral', value: 'viral' },
-    { label: '🟡 Boosted', value: 'boosted' },
+    { label: '🟡 Potentially Boosted', value: 'boosted' },
     { label: '🟠 Engagement Bait', value: 'engagement_bait' },
   ];
   const SAVED_FILTERS = [
