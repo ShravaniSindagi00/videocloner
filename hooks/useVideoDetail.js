@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { YouTube } from '@/lib/youtube';
 
 export function useVideoDetail(videoId, userId) {
