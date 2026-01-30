@@ -138,7 +138,7 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
         
         {/* Platform Badge - top right */}
 
-        <div className="platform-badge-overlay">
+        <div className="platform-badge-overlay ${video.platform}">
           {video.platform === 'tiktok' ? (
             <i className="fa-brands fa-tiktok"></i>
           ) : video.platform === 'instagram' ? (

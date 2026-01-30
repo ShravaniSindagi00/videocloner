@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState, useEffect, useCallback, useRef } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import Layout from "@/components/Layout";
 import VideoCard from "@/components/VideoCard";
 import { Storage } from "@/lib/storage";
@@ -12,6 +12,7 @@ import { VideoGridSkeleton } from "@/components/VideoGridSkeleton";
 function VideosContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const pathname = usePathname();
 
   const [videos, setVideos] = useState([]);
   const [creators, setCreators] = useState([]);
@@ -28,6 +29,7 @@ function VideosContent() {
 
   const requestedContentIdsRef = useRef(new Set());
   const contentCacheRef = useRef(new Map());
+  const abortControllerRef = useRef(null);
 
   const [search, setSearch] = useState("");
   const [activeDropdown, setActiveDropdown] = useState(null);
@@ -38,9 +40,7 @@ function VideosContent() {
     outliersOnly:
       searchParams.get("outliersOnly") === "true"
         ? true
-        : searchParams.get("outliersOnly")
-          ? parseFloat(searchParams.get("outliersOnly"))
-          : false,
+        : searchParams.get("outliersOnly") || false,
     platform: searchParams.get("platform") || null,
     genre: searchParams.get("genre") || null,
     channel: searchParams.get("channel") || null,
@@ -62,21 +62,12 @@ function VideosContent() {
     { label: "Last 7 days", value: "7d" },
     { label: "Last 30 days", value: "30d" },
     { label: "Last 3 months", value: "3m" },
-    { label: 'All time', value: 'All' },
-    { label: 'Last 24 hours', value: '24h' },
-    { label: 'Last 7 days', value: '7d' },
-    { label: 'Last 30 days', value: '30d' },
-    { label: 'Last 3 months', value: '3m' },
   ];
   const OUTLIER_OPTIONS = [
     { label: "All Videos", value: false },
     { label: "🟢 Organic Viral", value: "viral" },
-    { label: "🟡 Boosted", value: "boosted" },
+    { label: "🟡 Potentially Boosted", value: "boosted" },
     { label: "🟠 Engagement Bait", value: "engagement_bait" },
-    { label: 'All Videos', value: false },
-    { label: '🟢 Organic Viral', value: 'viral' },
-    { label: '🟡 Potentially Boosted', value: 'boosted' },
-    { label: '🟠 Engagement Bait', value: 'engagement_bait' },
   ];
   const SAVED_FILTERS = [
     { id: "viral", label: "Viral Candidates" },
@@ -110,8 +101,21 @@ function VideosContent() {
   const fetchVideosPage = useCallback(
     async ({ reset = false } = {}) => {
       if (!user?.id) return;
-      if (isFetchingRef.current) return;
+
+      // If resetting, abort any previous fetch
+      if (reset && abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+
+      // If not resetting, don't allow overlapping fetches
+      if (!reset && isFetchingRef.current) return;
       if (!reset && !hasMoreRef.current) return;
+
+      let controller = null;
+      if (reset) {
+        controller = new AbortController();
+        abortControllerRef.current = controller;
+      }
 
       isFetchingRef.current = true;
 
@@ -132,13 +136,30 @@ function VideosContent() {
         params.set("userId", String(user.id));
         params.set("limit", "20");
 
+        // Server-side filters
+        if (filters.platform) params.set("platform", filters.platform);
+        if (filters.dateRange) params.set("dateRange", filters.dateRange);
+        if (filters.search) params.set("search", filters.search);
+        if (filters.channel) params.set("channel", filters.channel);
+        if (filters.sort) params.set("sort", filters.sort);
+        if (filters.sortDirection)
+          params.set("sortDirection", filters.sortDirection);
+        if (filters.outliersOnly)
+          params.set("outliersOnly", String(filters.outliersOnly));
+
         const cursor = nextCursorRef.current;
         if (!reset && cursor?.cursorPublishedAt && cursor?.cursorVideoId) {
           params.set("cursorPublishedAt", cursor.cursorPublishedAt);
           params.set("cursorVideoId", String(cursor.cursorVideoId));
+
+          if (cursor.cursorViews) {
+            params.set("cursorViews", String(cursor.cursorViews));
+          }
         }
 
-        const res = await fetch(`/api/video?${params.toString()}`);
+        const res = await fetch(`/api/video?${params.toString()}`, {
+          signal: controller?.signal
+        });
         if (!res.ok) throw new Error("Failed to fetch videos");
 
         const json = await res.json();
@@ -170,14 +191,17 @@ function VideosContent() {
         setHasMore(hm);
         hasMoreRef.current = hm;
       } catch (err) {
+        if (err.name === 'AbortError') return;
         console.error("fetchVideosPage error:", err);
       } finally {
+        if (reset && abortControllerRef.current !== controller) return;
+
+        isFetchingRef.current = false;
         setLoading(false);
         setLoadingMore(false);
-        isFetchingRef.current = false;
       }
     },
-    [user],
+    [user, filters],
   );
 
   const fetchVideoContent = useCallback(async (videoId, platform) => {
@@ -237,6 +261,25 @@ function VideosContent() {
     }
   }, []);
 
+  // Synchronize state with URL searchParams (handles back/forward and direct navigation)
+  useEffect(() => {
+    const newFilters = {
+      search: searchParams.get("search") || "",
+      sort: searchParams.get("sort") || "date",
+      outliersOnly: searchParams.get("outliersOnly") === "true"
+        ? true
+        : (searchParams.get("outliersOnly") || false),
+      platform: searchParams.get("platform") || null,
+      genre: searchParams.get("genre") || null,
+      channel: searchParams.get("channel") || null,
+      dateRange: searchParams.get("dateRange") || "All",
+      sortDirection: searchParams.get("sortDirection") || "desc",
+      savedFilter: searchParams.get("savedFilter") || null,
+      watchlist: searchParams.get("watchlist") || null,
+    };
+    setFilters(newFilters);
+  }, [searchParams]);
+
   useEffect(() => {
     const init = async () => {
       if (authLoading) return;
@@ -259,8 +302,6 @@ function VideosContent() {
 
         const creatorList = await loadCreators(user.id);
         setCreators(creatorList);
-
-        await fetchVideosPage({ reset: true });
       } catch (error) {
         console.error("Error loading data:", error);
       } finally {
@@ -269,11 +310,29 @@ function VideosContent() {
     };
 
     init();
-  }, [user, authLoading, loadCreators, fetchVideosPage]);
+  }, [user, authLoading, loadCreators]);
 
+  // Handle re-fetch when filters change (including initial fetch)
   useEffect(() => {
-    setSearch(filters.search || "");
-  }, [filters.search]);
+    if (!user?.id) return;
+    fetchVideosPage({ reset: true });
+  }, [
+    user?.id,
+    filters.platform,
+    filters.dateRange,
+    filters.channel,
+    filters.sort,
+    filters.sortDirection,
+    filters.outliersOnly,
+    filters.search, // Search is now included here, debouncing is handled by user typing -> URL update
+  ]);
+
+  // Handle re-fetch when mapping data is loaded
+  useEffect(() => {
+    if (user?.id && creators.length > 0 && !videos.length && !isFetchingRef.current) {
+      fetchVideosPage({ reset: true });
+    }
+  }, [creators.length]);
 
   const updateFilterRoutes = (newFilters) => {
     const params = new URLSearchParams();
@@ -292,11 +351,25 @@ function VideosContent() {
 
   const handleSearch = (value) => {
     setSearch(value);
-    handleFilterChange({ ...filters, search: value });
   };
 
+  // Debounced URL search param update
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (search === (searchParams.get("search") || "")) return;
+
+      const params = new URLSearchParams(searchParams);
+      if (search) params.set("search", search);
+      else params.delete("search");
+      router.push(`${pathname}?${params.toString()}`);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [search, pathname, router, searchParams]);
+
   const updateFilter = (key, value) => {
-    handleFilterChange({ ...filters, [key]: value });
+    const newFilters = { ...filters, [key]: value };
+    setFilters(newFilters);
+    updateFilterRoutes(newFilters);
     setActiveDropdown(null);
   };
 
@@ -324,19 +397,6 @@ function VideosContent() {
   const getFilteredVideos = () => {
     let vids = [...mergedVideos];
 
-    if (filters.search) {
-      const q = filters.search.toLowerCase();
-      vids = vids.filter((v) => v.title.toLowerCase().includes(q));
-    }
-
-    if (filters.platform) {
-      vids = vids.filter((v) => v.platform === filters.platform);
-    }
-
-    if (filters.outliersOnly) {
-      vids = vids.filter((v) => v.outlier === filters.outliersOnly);
-    }
-
     if (filters.genre && filters.genre !== "All") {
       const creatorMap = new Map(creators.map((c) => [c.id, c]));
       vids = vids.filter((v) => {
@@ -345,44 +405,6 @@ function VideosContent() {
         const genre = determineGenre(creator.name, creator.description);
         return genre === filters.genre;
       });
-    }
-
-    if (filters.channel) {
-      vids = vids.filter((v) => v.creatorId === filters.channel);
-    }
-
-    if (filters.dateRange && filters.dateRange !== "All") {
-      const now = new Date();
-      const ranges = {
-        "24h": 24 * 60 * 60 * 1000,
-        "7d": 7 * 24 * 60 * 60 * 1000,
-        "30d": 30 * 24 * 60 * 60 * 1000,
-        "3m": 90 * 24 * 60 * 60 * 1000,
-      };
-
-      const ms = ranges[filters.dateRange];
-      if (ms) {
-        const cutoff = new Date(now.getTime() - ms);
-        vids = vids.filter((v) => new Date(v.publishedAt) >= cutoff);
-      }
-    }
-
-    if (filters.sort === "views") {
-      vids.sort((a, b) =>
-        filters.sortDirection === "asc" ? a.views - b.views : b.views - a.views,
-      );
-    } else if (filters.sort === "engagement") {
-      vids.sort((a, b) =>
-        filters.sortDirection === "asc"
-          ? (a.metrics.engagement || 0) - (b.metrics.engagement || 0)
-          : (b.metrics.engagement || 0) - (a.metrics.engagement || 0),
-      );
-    } else {
-      vids.sort((a, b) =>
-        filters.sortDirection === "asc"
-          ? new Date(a.publishedAt) - new Date(b.publishedAt)
-          : new Date(b.publishedAt) - new Date(a.publishedAt),
-      );
     }
 
     return vids;
@@ -451,7 +473,7 @@ function VideosContent() {
               >
                 {filters.savedFilter
                   ? SAVED_FILTERS.find((f) => f.id === filters.savedFilter)
-                      ?.label
+                    ?.label
                   : "Saved filters"}
                 <i
                   className="fa-solid fa-chevron-down"
@@ -560,7 +582,7 @@ function VideosContent() {
               >
                 {filters.channel
                   ? creators.find((c) => c.id === filters.channel)?.name ||
-                    "Channel"
+                  "Channel"
                   : "All Channels"}
                 <i
                   className="fa-solid fa-chevron-down"
@@ -606,9 +628,8 @@ function VideosContent() {
 
             <div className="relative">
               <button
-                className={`filter-chip ${
-                  filters.genre && filters.genre !== "All" ? "active" : ""
-                }`}
+                className={`filter-chip ${filters.genre && filters.genre !== "All" ? "active" : ""
+                  }`}
                 onClick={() =>
                   setActiveDropdown(activeDropdown === "genre" ? null : "genre")
                 }
@@ -652,11 +673,10 @@ function VideosContent() {
 
             <div className="relative">
               <button
-                className={`filter-chip ${
-                  filters.dateRange && filters.dateRange !== "All"
-                    ? "active"
-                    : ""
-                }`}
+                className={`filter-chip ${filters.dateRange && filters.dateRange !== "All"
+                  ? "active"
+                  : ""
+                  }`}
                 onClick={() =>
                   setActiveDropdown(activeDropdown === "date" ? null : "date")
                 }
@@ -808,9 +828,8 @@ function VideosContent() {
               Views
               {filters.sort === "views" && (
                 <i
-                  className={`fa-solid fa-arrow-${
-                    filters.sortDirection === "asc" ? "up" : "down"
-                  }`}
+                  className={`fa-solid fa-arrow-${filters.sortDirection === "asc" ? "up" : "down"
+                    }`}
                   style={{ fontSize: "10px", marginLeft: "6px" }}
                 ></i>
               )}
@@ -823,9 +842,8 @@ function VideosContent() {
               Engagement rate
               {filters.sort === "engagement" && (
                 <i
-                  className={`fa-solid fa-arrow-${
-                    filters.sortDirection === "asc" ? "up" : "down"
-                  }`}
+                  className={`fa-solid fa-arrow-${filters.sortDirection === "asc" ? "up" : "down"
+                    }`}
                   style={{ fontSize: "10px", marginLeft: "6px" }}
                 ></i>
               )}
