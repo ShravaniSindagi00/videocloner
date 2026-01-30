@@ -56,10 +56,9 @@ export async function POST(req) {
     }
 
     // 3. Perform Analysis (if cache miss)
-    log('Cache MISS - Starting generic analysis');
+    log('Cache MISS - Starting analysis');
     const analyzer = new VideoAnalyzer(log);
     
-    // VideoAnalyzer now returns structured object: { visual_summary, transcript, audio_summary, comprehensive_analysis }
     const results = await analyzer.analyze(url); 
 
     // 4. Save to Supabase

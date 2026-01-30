@@ -101,7 +101,7 @@ Output:
 `;
 
 function containsVideoLink(text = '') {
-  const t = text.toLowerCase();
+  const t = (text || '').toLowerCase();
   return [
     'youtube.com',
     'youtu.be',
@@ -125,105 +125,189 @@ function safeParseIntent(text) {
   return INTENT_TYPE.UNDERSTAND_ONLY;
 }
 
+/* -------------------- SIMPLE LOGGER -------------------- */
 
+function createLogger(label = 'ChatAPI') {
+  const stamp = () => new Date().toISOString();
+  const prefix = (lvl) => `[${label}] ${stamp()} [${lvl}]`;
+
+  return {
+    info: (msg, meta) =>
+      console.log(prefix('INFO'), msg, meta ?? ''),
+    warn: (msg, meta) =>
+      console.warn(prefix('WARN'), msg, meta ?? ''),
+    error: (msg, meta) =>
+      console.error(prefix('ERROR'), msg, meta ?? ''),
+  };
+}
 
 /* -------------------- MAIN HANDLER -------------------- */
 
-
 export async function POST(req) {
+  const log = createLogger('ChatAPI');
+
   try {
-    const { messages } = await req.json();
-    
+    log.info('POST /api/chat');
+
+    const body = await req.json();
+    const { messages } = body || {};
+
+    if (!Array.isArray(messages) || messages.length === 0) {
+      log.warn('Missing messages in request body');
+      return NextResponse.json({ error: 'Missing messages' }, { status: 400 });
+    }
+
+    log.info('Messages received', { count: messages.length });
+
     // Initialize OpenAI
+    if (!process.env.OPENAI_API_KEY) {
+      log.error('Missing OPENAI_API_KEY env var');
+      return NextResponse.json(
+        { error: 'Server misconfigured: missing OPENAI_API_KEY' },
+        { status: 500 }
+      );
+    }
+
     const openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY
+      apiKey: process.env.OPENAI_API_KEY,
     });
 
     const lastUserMessage = messages[messages.length - 1]?.content || '';
-    
-    // Check if current message OR any previous message has a video
-    // We prioritize the latest video found in the conversation
-    let videoMessage = messages.slice().reverse().find(m => containsVideoLink(m.content))?.content;
-    
-    // If no video in history, we stay in chat only mode
-    // If there is a video, we assume the user is still discussing it unless they explicitly change context
+    log.info('Last user message', {
+      length: lastUserMessage.length,
+      preview: lastUserMessage.slice(0, 140),
+    });
+
+    // Detect latest video message in conversation
+    const videoMessage = messages
+      .slice()
+      .reverse()
+      .find(m => containsVideoLink(m.content))?.content;
+
     const hasVideo = !!videoMessage;
     const inputType = hasVideo ? INPUT_TYPE.VIDEO : INPUT_TYPE.CHAT_ONLY;
+
+    log.info('Detected input type', { inputType, hasVideo });
 
     let videoAnalysis = null;
     let transcriptText = '';
 
     if (inputType === INPUT_TYPE.VIDEO) {
-      // Extract from the message that ACTUALLY contained the video
+      log.info('Video mode enabled');
+
       const info = extractVideoInfo(videoMessage);
-      
+      log.info('extractVideoInfo result', info);
+
       if (info?.id) {
-        // 1. Check Cache
-        const { data: existing } = await supabase
+        // 1) Check DB cache
+        log.info('Checking Supabase cache for video_analysis', { video_id: info.id });
+
+        const { data: existing, error: selectError } = await supabase
           .from('video_analysis')
           .select('*')
           .eq('video_id', info.id)
           .single();
 
-        if (existing && existing.comprehensive_analysis && existing.comprehensive_analysis.length > 50) {
-           videoAnalysis = existing;
-           transcriptText = existing.transcript || '';
-        } else {
-           try {
-             // Silencing inline analysis logs for cleaner production output
-             const analyzer = new VideoAnalyzer(() => {});
-             
-             // analyzer takes URL
-             let targetUrl = info.id.startsWith('http') ? info.id : null;
-             
-             if (!targetUrl) {
-                if (info.platform === 'youtube') {
-                  targetUrl = `https://www.youtube.com/watch?v=${info.id}`;
-                } else if (info.platform === 'instagram') {
-                   // Ensure we have a valid URL structure
-                   targetUrl = `https://www.instagram.com/reel/${info.id}/`;
-                } else if (info.platform === 'tiktok') {
-                   targetUrl = `https://www.tiktok.com/@${info.handle || 'user'}/video/${info.id}`;
-                } else {
-                   // Fallback: use extracted URL or original message
-                   const match = videoMessage.match(/(https?:\/\/[^\s]+)/);
-                   targetUrl = match ? match[0] : videoMessage;
-                }
-             }
-             
-             const results = await analyzer.analyze(targetUrl); 
-             
-             // Save to DB
-             const { error: insertError } = await supabase.from('video_analysis').insert({
-                video_id: info.id,
-                platform: info.platform,
-                video_url: videoMessage, // generic url used 
-                visual_summary: results.visual_summary,
-                transcript: results.transcript,
-                audio_summary: results.audio_summary,
-                comprehensive_analysis: results.comprehensive_analysis,
-                scene_details: results.scene_details // New structured data
-             });
-
-             if (insertError) console.error('[ChatAPI] Supabase INSERT ERROR:', insertError);
-
-             videoAnalysis = results;
-             transcriptText = results.transcript || '';
-           } catch (e) {
-             console.error('[ChatAPI] Inline analysis CRITICAL_FAILURE:', e);
-             const transcriptResult = await getTranscriptFromInput(videoMessage);
-             transcriptText = transcriptResult?.transcript || '';
-           }
+        if (selectError) {
+          log.warn('Supabase SELECT error (cache miss or other)', {
+            message: selectError.message,
+            code: selectError.code,
+          });
         }
+
+        if (existing?.comprehensive_analysis?.length > 50) {
+          log.info('Cache HIT: using existing video analysis', {
+            video_id: info.id,
+            platform: existing.platform,
+          });
+
+          videoAnalysis = existing;
+          transcriptText = existing.transcript || '';
+        } else {
+          log.info('Cache MISS: running VideoAnalyzer', {
+            video_id: info.id,
+            platform: info.platform,
+          });
+
+          try {
+            const analyzer = new VideoAnalyzer((m) => log.info('[VideoAnalyzer]', m));
+
+            // analyzer takes URL
+            let targetUrl = info.id.startsWith('http') ? info.id : null;
+
+            if (!targetUrl) {
+              if (info.platform === 'youtube') {
+                targetUrl = `https://www.youtube.com/watch?v=${info.id}`;
+              } else if (info.platform === 'instagram') {
+                targetUrl = `https://www.instagram.com/reel/${info.id}/`;
+              } else if (info.platform === 'tiktok') {
+                targetUrl = `https://www.tiktok.com/@${info.handle || 'user'}/video/${info.id}`;
+              } else {
+                const match = videoMessage.match(/(https?:\/\/[^\s]+)/);
+                targetUrl = match ? match[0] : videoMessage;
+              }
+            }
+
+            log.info('VideoAnalyzer targetUrl resolved', { targetUrl });
+
+            const results = await analyzer.analyze(targetUrl);
+
+            log.info('VideoAnalyzer completed', {
+              hasVisualSummary: !!results?.visual_summary,
+              hasTranscript: !!results?.transcript,
+              hasAudioSummary: !!results?.audio_summary,
+              hasComprehensive: !!results?.comprehensive_analysis,
+            });
+
+            // Save to DB
+            log.info('Saving analysis to Supabase');
+            const { error: insertError } = await supabase.from('video_analysis').insert({
+              video_id: info.id,
+              platform: info.platform,
+              video_url: videoMessage,
+              visual_summary: results.visual_summary,
+              transcript: results.transcript,
+              audio_summary: results.audio_summary,
+              comprehensive_analysis: results.comprehensive_analysis,
+              scene_details: results.scene_details,
+            });
+
+            if (insertError) {
+              log.warn('Supabase INSERT error', {
+                message: insertError.message,
+                code: insertError.code,
+              });
+            } else {
+              log.info('Supabase INSERT success', { video_id: info.id });
+            }
+
+            videoAnalysis = results;
+            transcriptText = results.transcript || '';
+          } catch (e) {
+            log.error('Inline analysis CRITICAL_FAILURE', {
+              message: e?.message,
+              stack: e?.stack,
+            });
+
+            log.warn('Falling back to basic transcript extraction');
+            const transcriptResult = await getTranscriptFromInput(videoMessage);
+
+            transcriptText = transcriptResult?.transcript || '';
+          }
+        }
+      } else {
+        log.warn('extractVideoInfo returned no id; will fallback to transcript only');
+        const transcriptResult = await getTranscriptFromInput(videoMessage);
+        transcriptText = transcriptResult?.transcript || '';
       }
     }
 
-    // Determine intent (simplified for OpenAI or keep using specialized call if strictness needed)
-    // For simplicity/speed we'll skip the separate intent classification call and bake it into system instructions
-    // or just assume standard helpful behavior unless explicitly needed. 
-    // To match previous behavior precisely:
-    const intent = await classifyUserIntent(openai, lastUserMessage); // Adjusted helper below
+    // Classify intent
+    log.info('Classifying user intent');
+    const intent = await classifyUserIntent(openai, lastUserMessage);
+    log.info('Intent result', { intent });
 
+    // Build system prompt
     let systemPrompt = '';
 
     if (inputType === INPUT_TYPE.VIDEO) {
@@ -266,26 +350,34 @@ ${CHAT_SYSTEM_PROMPT}
 `;
     }
 
-    // Construct OpenAI messages
-    const openAIMessages = [
-        { role: 'system', content: systemPrompt },
-        ...messages
-    ];
+    log.info('Constructing OpenAI message payload');
+    const openAIMessages = [{ role: 'system', content: systemPrompt }, ...messages];
 
+    log.info('Starting OpenAI streaming completion');
     const response = await openai.chat.completions.create({
-        model: 'gpt-4o', // or gpt-4-turbo
-        messages: openAIMessages,
-        stream: true,
+      model: 'gpt-4o',
+      messages: openAIMessages,
+      stream: true,
     });
 
     const stream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
-        for await (const chunk of response) {
-          const text = chunk.choices[0]?.delta?.content || '';
-          if (text) controller.enqueue(encoder.encode(text));
+
+        try {
+          for await (const chunk of response) {
+            const text = chunk.choices[0]?.delta?.content || '';
+            if (text) controller.enqueue(encoder.encode(text));
+          }
+          controller.close();
+          log.info('OpenAI streaming completed normally');
+        } catch (e) {
+          log.error('Streaming error', {
+            message: e?.message,
+            stack: e?.stack,
+          });
+          controller.close();
         }
-        controller.close();
       },
     });
 
@@ -293,28 +385,27 @@ ${CHAT_SYSTEM_PROMPT}
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
   } catch (err) {
-    console.error('Chat API Error:', err);
-    return NextResponse.json(
-      { error: 'Internal Server Error' },
-      { status: 500 }
-    );
+    console.error('[ChatAPI] Fatal error:', err);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
 
-// Helper to use OpenAI for intent
+/* -------------------- INTENT CLASSIFIER HELPER -------------------- */
+
 async function classifyUserIntent(openai, userMessage) {
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      model: 'gpt-4o-mini',
       messages: [
-        { role: "system", content: INTENT_ASSIST_PROMPT },
-        { role: "user", content: userMessage }
+        { role: 'system', content: INTENT_ASSIST_PROMPT },
+        { role: 'user', content: userMessage },
       ],
-      response_format: { type: "json_object" }
+      response_format: { type: 'json_object' },
     });
-    
+
     return safeParseIntent(completion.choices[0].message.content);
-  } catch {
+  } catch (e) {
+    console.error('[ChatAPI] classifyUserIntent failed, defaulting to UNDERSTAND_ONLY:', e);
     return INTENT_TYPE.UNDERSTAND_ONLY;
   }
 }
