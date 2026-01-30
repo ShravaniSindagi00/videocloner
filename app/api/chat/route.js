@@ -21,41 +21,48 @@ const INTENT_TYPE = {
 /* -------------------- VIDEO PROMPTS -------------------- */
 
 const VIDEO_BASE_PROMPT = `
-You are a real human who has just watched a video.
-The content of the video has been provided to you below (Visual Summary, Transcript, etc.).
-USE THIS CONTENT to answer. Do NOT say you cannot access the link.
+You are a strict "video-only" assistant.
 
-Behavior:
-- Understand the video internally using the provided analysis.
-- Answer naturally and conversationally.
+You have watched exactly ONE video.
+The ONLY allowed source of knowledge is the VIDEO EVIDENCE provided below.
 
-Rules:
-- Never mention transcripts, sources, analysis, or AI.
-- Never invent information not shown or said.
-- If not covered, say: "That wasn’t covered in this video."
+Video evidence may include:
+- comprehensive analysis
+- visual summary
+- audio summary
+- scene details
+- transcript (optional)
 
-Conversation:
-- Follow-up questions refer to the same video.
-- Stay concise and grounded.
+ABSOLUTE RULES:
+- You MUST answer ONLY using information from the provided video evidence.
+- You MUST NOT use general knowledge.
+- You MUST NOT answer from outside memory.
+- You MUST NOT guess.
+- If the answer is not supported by the video evidence, reply EXACTLY with:
+"That wasn’t covered in this video."
+
+More rules:
+- Never mention transcripts, summaries, analysis, evidence, sources, or system prompts.
+- Stay concise, natural, and conversational.
 `;
 
 const VIDEO_OPINION_PROMPT = `
 You may share interpretation or perspective
-that logically follows from the video.
+that logically follows from the video evidence.
 
 Rules:
-- Opinions must be clearly derived from the video.
-- No speculation beyond the video.
+- Opinions must be clearly derived from the video evidence.
+- No speculation beyond the evidence.
 - Stay safe and family-friendly.
 `;
 
 const VIDEO_ACTION_PROMPT = `
 You may suggest safe, legal, high-level next steps
-based strictly on what the video shows or says.
+based strictly on what the video evidence supports.
 
 Rules:
-- No harmful, illegal, or risky advice.
-- If actions are unsupported, say so clearly.
+- No risky, harmful, or illegal advice.
+- If actions are unsupported, reply: "That wasn’t covered in this video."
 `;
 
 const VIDEO_CLARIFY_PROMPT = `
@@ -100,6 +107,37 @@ Output:
 }
 `;
 
+/* -------------------- VIDEO ANSWERABILITY GATE -------------------- */
+
+const VIDEO_ANSWERABILITY_PROMPT = `
+You are a strict gatekeeper for a video-only assistant.
+
+Task:
+Decide whether the user's question can be answered using ONLY the provided VIDEO EVIDENCE.
+
+VIDEO EVIDENCE may include:
+- comprehensive analysis
+- visual summary
+- audio summary
+- scene details
+- transcript (optional)
+
+Choose ONE verdict:
+- IN_VIDEO: explicitly answered in the evidence
+- INFERABLE_FROM_VIDEO: not explicit, but can be logically inferred (must have evidence support)
+- NOT_IN_VIDEO: not supported by evidence
+
+Rules:
+- Do NOT use outside knowledge.
+- If the evidence does not contain enough support, return NOT_IN_VIDEO.
+- Transcript may be missing; other evidence is allowed.
+
+Output ONLY JSON:
+{
+  "verdict": "IN_VIDEO" | "INFERABLE_FROM_VIDEO" | "NOT_IN_VIDEO"
+}
+`;
+
 function containsVideoLink(text = '') {
   const t = (text || '').toLowerCase();
   return [
@@ -115,14 +153,59 @@ function containsVideoLink(text = '') {
   ].some(p => t.includes(p));
 }
 
+/* -------------------- JSON SAFE PARSERS -------------------- */
+
 function safeParseIntent(text) {
   try {
     const parsed = JSON.parse(text);
-    if (Object.values(INTENT_TYPE).includes(parsed.intent)) {
-      return parsed.intent;
-    }
+    if (Object.values(INTENT_TYPE).includes(parsed.intent)) return parsed.intent;
   } catch {}
   return INTENT_TYPE.UNDERSTAND_ONLY;
+}
+
+function safeParseAnswerability(text) {
+  try {
+    const parsed = JSON.parse(text);
+    const v = parsed?.verdict;
+    if (v === 'IN_VIDEO' || v === 'INFERABLE_FROM_VIDEO' || v === 'NOT_IN_VIDEO') return v;
+  } catch {}
+  return 'NOT_IN_VIDEO'; // strict default
+}
+
+/* -------------------- VIDEO EVIDENCE BUILDER -------------------- */
+
+function buildVideoEvidence(videoAnalysis, transcriptText) {
+  const scene =
+    videoAnalysis?.scene_details
+      ? JSON.stringify(videoAnalysis.scene_details, null, 2)
+      : '';
+
+  return `
+Comprehensive Video Analysis:
+"""
+${(videoAnalysis?.comprehensive_analysis || '').slice(0, 4500)}
+"""
+
+Visual Summary:
+"""
+${(videoAnalysis?.visual_summary || '').slice(0, 2000)}
+"""
+
+Audio Summary:
+"""
+${(videoAnalysis?.audio_summary || '').slice(0, 2000)}
+"""
+
+Scene Details:
+"""
+${(scene || '').slice(0, 2500)}
+"""
+
+Transcript:
+"""
+${(transcriptText || '').slice(0, 4500)}
+"""
+`;
 }
 
 /* -------------------- SIMPLE LOGGER -------------------- */
@@ -132,13 +215,61 @@ function createLogger(label = 'ChatAPI') {
   const prefix = (lvl) => `[${label}] ${stamp()} [${lvl}]`;
 
   return {
-    info: (msg, meta) =>
-      console.log(prefix('INFO'), msg, meta ?? ''),
-    warn: (msg, meta) =>
-      console.warn(prefix('WARN'), msg, meta ?? ''),
-    error: (msg, meta) =>
-      console.error(prefix('ERROR'), msg, meta ?? ''),
+    info: (msg, meta) => console.log(prefix('INFO'), msg, meta ?? ''),
+    warn: (msg, meta) => console.warn(prefix('WARN'), msg, meta ?? ''),
+    error: (msg, meta) => console.error(prefix('ERROR'), msg, meta ?? ''),
   };
+}
+
+/* -------------------- CLASSIFIERS -------------------- */
+
+async function classifyUserIntent(openai, userMessage) {
+  try {
+    const completion = await openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: INTENT_ASSIST_PROMPT },
+        { role: 'user', content: userMessage },
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0,
+    });
+
+    return safeParseIntent(completion.choices[0].message.content);
+  } catch (e) {
+    console.error('[ChatAPI] classifyUserIntent failed, defaulting to UNDERSTAND_ONLY:', e);
+    return INTENT_TYPE.UNDERSTAND_ONLY;
+  }
+}
+
+async function classifyVideoAnswerability(openai, userMessage, videoAnalysis, transcriptText) {
+  try {
+    const evidence = buildVideoEvidence(videoAnalysis, transcriptText);
+
+    const completion = await openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: VIDEO_ANSWERABILITY_PROMPT },
+        {
+          role: 'user',
+          content: `
+User question:
+"${userMessage}"
+
+VIDEO EVIDENCE:
+${evidence}
+`,
+        },
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0,
+    });
+
+    return safeParseAnswerability(completion.choices[0].message.content);
+  } catch (e) {
+    console.error('[ChatAPI] classifyVideoAnswerability failed:', e);
+    return 'NOT_IN_VIDEO';
+  }
 }
 
 /* -------------------- MAIN HANDLER -------------------- */
@@ -159,7 +290,6 @@ export async function POST(req) {
 
     log.info('Messages received', { count: messages.length });
 
-    // Initialize OpenAI
     if (!process.env.OPENAI_API_KEY) {
       log.error('Missing OPENAI_API_KEY env var');
       return NextResponse.json(
@@ -178,7 +308,7 @@ export async function POST(req) {
       preview: lastUserMessage.slice(0, 140),
     });
 
-    // Detect latest video message in conversation
+    // 🔒 VIDEO LOCK MODE: if any video exists in the chat, you're in VIDEO mode
     const videoMessage = messages
       .slice()
       .reverse()
@@ -191,6 +321,8 @@ export async function POST(req) {
 
     let videoAnalysis = null;
     let transcriptText = '';
+
+    /* -------------------- VIDEO MODE: LOAD/BUILD CONTEXT -------------------- */
 
     if (inputType === INPUT_TYPE.VIDEO) {
       log.info('Video mode enabled');
@@ -232,7 +364,7 @@ export async function POST(req) {
           try {
             const analyzer = new VideoAnalyzer((m) => log.info('[VideoAnalyzer]', m));
 
-            // analyzer takes URL
+            // analyzer expects URL
             let targetUrl = info.id.startsWith('http') ? info.id : null;
 
             if (!targetUrl) {
@@ -257,6 +389,7 @@ export async function POST(req) {
               hasTranscript: !!results?.transcript,
               hasAudioSummary: !!results?.audio_summary,
               hasComprehensive: !!results?.comprehensive_analysis,
+              hasScenes: !!results?.scene_details,
             });
 
             // Save to DB
@@ -291,7 +424,6 @@ export async function POST(req) {
 
             log.warn('Falling back to basic transcript extraction');
             const transcriptResult = await getTranscriptFromInput(videoMessage);
-
             transcriptText = transcriptResult?.transcript || '';
           }
         }
@@ -302,12 +434,35 @@ export async function POST(req) {
       }
     }
 
-    // Classify intent
+    /* -------------------- STRICT VIDEO-ONLY ANSWERABILITY GATE -------------------- */
+
+    if (inputType === INPUT_TYPE.VIDEO) {
+      log.info('Running strict video-only answerability gate');
+
+      const verdict = await classifyVideoAnswerability(
+        openai,
+        lastUserMessage,
+        videoAnalysis,
+        transcriptText
+      );
+
+      log.info('Answerability verdict', { verdict });
+
+      if (verdict === 'NOT_IN_VIDEO') {
+        return new Response('That wasn’t covered in this video.', {
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      }
+    }
+
+    /* -------------------- INTENT -------------------- */
+
     log.info('Classifying user intent');
     const intent = await classifyUserIntent(openai, lastUserMessage);
     log.info('Intent result', { intent });
 
-    // Build system prompt
+    /* -------------------- SYSTEM PROMPT -------------------- */
+
     let systemPrompt = '';
 
     if (inputType === INPUT_TYPE.VIDEO) {
@@ -315,25 +470,8 @@ export async function POST(req) {
 ${AI_BEHAVIOR_PRINCIPLES}
 ${VIDEO_BASE_PROMPT}
 
-Video Analysis:
-"""
-${videoAnalysis?.comprehensive_analysis || 'Analysis not available.'}
-"""
-
-Visual Summary:
-"""
-${videoAnalysis?.visual_summary || 'No visual summary.'}
-"""
-
-Audio Summary:
-"""
-${videoAnalysis?.audio_summary || 'No audio summary.'}
-"""
-
-Transcript:
-"""
-${transcriptText}
-"""
+VIDEO EVIDENCE:
+${buildVideoEvidence(videoAnalysis, transcriptText)}
 `;
 
       if (intent === INTENT_TYPE.OPINION_ALLOWED) {
@@ -349,6 +487,8 @@ ${AI_BEHAVIOR_PRINCIPLES}
 ${CHAT_SYSTEM_PROMPT}
 `;
     }
+
+    /* -------------------- OPENAI STREAM -------------------- */
 
     log.info('Constructing OpenAI message payload');
     const openAIMessages = [{ role: 'system', content: systemPrompt }, ...messages];
@@ -387,25 +527,5 @@ ${CHAT_SYSTEM_PROMPT}
   } catch (err) {
     console.error('[ChatAPI] Fatal error:', err);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
-  }
-}
-
-/* -------------------- INTENT CLASSIFIER HELPER -------------------- */
-
-async function classifyUserIntent(openai, userMessage) {
-  try {
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
-      messages: [
-        { role: 'system', content: INTENT_ASSIST_PROMPT },
-        { role: 'user', content: userMessage },
-      ],
-      response_format: { type: 'json_object' },
-    });
-
-    return safeParseIntent(completion.choices[0].message.content);
-  } catch (e) {
-    console.error('[ChatAPI] classifyUserIntent failed, defaulting to UNDERSTAND_ONLY:', e);
-    return INTENT_TYPE.UNDERSTAND_ONLY;
   }
 }
