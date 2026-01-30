@@ -195,11 +195,11 @@ export default function HomeClient() {
             }
 
             if (platform === 'instagram') {
-                newVideos = await Instagram.fetchVideos(query);
+                newVideos = await Instagram.fetchVideos(handle);
             }
 
             if (platform === 'tiktok') {
-                newVideos = await TikTok.fetchVideos(query);
+                newVideos = await TikTok.fetchVideos(handle);
             }
 
             if (!creator && newVideos.length > 0) {
