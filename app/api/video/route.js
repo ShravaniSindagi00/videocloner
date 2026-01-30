@@ -11,8 +11,6 @@ export async function GET(request) {
     const creator_id = searchParams.get('creator_id');
     const id = searchParams.get('id');
 
-    console.log("LOGS ----->", creator_id, id, userId)
-
     let query = supabase
         .from('videos')
         .select('*');
