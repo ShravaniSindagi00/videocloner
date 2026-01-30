@@ -140,7 +140,7 @@ export async function POST(request) {
     // 4) enqueue sync job (NO DUPLICATES)
     const job = await creatorSyncQueue.add(
       'sync_creator',
-      { creatorId, platform, name },
+      { creatorId, platform, name: body.handle },
       {
         jobId: `sync:${platform}:${creatorId}`, // ✅ stable, prevents duplicates
         removeOnComplete: true,

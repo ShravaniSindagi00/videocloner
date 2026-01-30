@@ -174,13 +174,15 @@ export default function HomeClient() {
       if (platform === 'youtube') {
         creator = await YouTube.resolveChannel(query);
       } else if (platform === 'instagram') {
-        const vids = await Instagram.fetchVideos(query);
+        const profile = await Instagram.fetchVideos(query);
+
         creator = {
-          id: vids?.[0]?.creatorId,
-          name: vids?.[0]?.channelTitle,
-          subscriberCount: vids?.[0]?.authorFollowers || 0,
-          avatar: vids?.[0]?.authorAvatar || vids?.[0]?.thumbnail,
-          platform
+          id: profile.creatorId,
+          name: profile.fullName || profile.username,
+          subscriberCount: profile.followers || 0,
+          avatar: profile.avatar || null,
+          handle: profile.username,
+          platform,
         };
       } else if (platform === 'tiktok') {
         const vids = await TikTok.fetchVideos(query);

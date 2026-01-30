@@ -60,7 +60,6 @@ export function registerCreatorSyncWorker() {
           {
             id: creatorId,
             platform,
-            name: name || null,
             updated_at: new Date().toISOString(),
           },
         ],
