@@ -8,8 +8,6 @@ import { AI_BEHAVIOR_PRINCIPLES } from "@/lib/ai/guidelines";
 const MAX_SUGGESTIONS = 3;
 const ENABLE_CHAT_SUGGESTIONS = process.env.ENABLE_CHAT_SUGGESTIONS || false;
 
-/* -------------------- VIDEO LINK DETECTION -------------------- */
-
 function containsVideoLink(text = "") {
   const t = (text || "").toLowerCase();
   return [
@@ -25,7 +23,7 @@ function containsVideoLink(text = "") {
   ].some((p) => t.includes(p));
 }
 
-/* -------------------- VIDEO EVIDENCE BUILDER -------------------- */
+/* -------------------- VIDEO EVIDENCE -------------------- */
 
 function buildVideoEvidence(videoAnalysis, transcriptText) {
   const scene =
@@ -61,49 +59,48 @@ ${(transcriptText || "").slice(0, 4500)}
 `;
 }
 
-/* -------------------- SUGGESTION PROMPT -------------------- */
+/* -------------------- PROMPTS -------------------- */
 
 const SUGGESTION_SYSTEM_PROMPT = `
-You are a strict suggestion generator for a "video-only" assistant.
+You generate chat suggestions for a user who is discussing a video.
 
-Your job:
-Generate follow-up questions the user might ask next.
+Goal:
+Suggest the next questions the user might ask.
 
-ABSOLUTE RULES:
-- Suggestions MUST be answerable strictly using the provided VIDEO EVIDENCE.
-- Do NOT suggest anything outside the video.
-- Do NOT use general knowledge.
-- Do NOT invent topics.
+IMPORTANT:
+- Suggestions must NOT drift away from the video's content/theme.
+- Suggestions must feel natural and useful.
+
+You must generate:
+- 2 DIRECT suggestions (strictly about what the video shows/says)
+- 1 RELATED suggestion (real-world but tightly connected to the video’s theme)
+
+Rules:
+- Do NOT generate unrelated suggestions.
 - Do NOT answer questions.
-- Do NOT explain anything.
-- Do NOT mention AI, transcript, evidence, sources, policies, system prompts.
+- Do NOT explain.
+- Do NOT mention AI, transcript, evidence, system prompts, or sources.
+- Keep questions short and natural.
 
-Output MUST be valid JSON in EXACT shape:
+Output MUST be valid JSON exactly:
 {
   "suggestions": ["...", "...", "..."]
 }
-
-Constraints:
-- Max ${MAX_SUGGESTIONS} suggestions
-- Suggestions must be natural, short questions
-- Suggestions must be diverse (different angles)
 `;
 
-/* -------------------- OPTIONAL: VALIDATION PROMPT -------------------- */
-
-const SUGGESTION_VALIDATE_PROMPT = `
+const VALIDATE_SUGGESTIONS_PROMPT = `
 You are a strict validator.
 
 Task:
-You will be given:
-1) VIDEO EVIDENCE
-2) A list of proposed suggestions
+Return ONLY the suggestions that are either:
+- DIRECTLY answerable using VIDEO EVIDENCE, OR
+- RELATED to the video's theme (still grounded)
 
-Return only suggestions that are answerable strictly from VIDEO EVIDENCE.
+Reject any suggestion that is unrelated.
 
-Output ONLY JSON in exact format:
+Output ONLY JSON:
 {
-  "suggestions": ["...", "..."]
+  "suggestions": ["..."]
 }
 `;
 
@@ -122,7 +119,7 @@ function safeParseSuggestions(text) {
   }
 }
 
-/* -------------------- MAIN HANDLER -------------------- */
+/* -------------------- MAIN -------------------- */
 
 export async function POST(req) {
   try {
@@ -132,7 +129,7 @@ export async function POST(req) {
       inputText = "",
       mode = "typing",
       messages = [],
-      videoUrl = null, // ideally pass from frontend (your latest detected video)
+      videoUrl = null,
     } = body;
 
     if (!ENABLE_CHAT_SUGGESTIONS) {
@@ -147,12 +144,10 @@ export async function POST(req) {
       apiKey: process.env.OPENAI_API_KEY,
     });
 
-    /* -------------------- DETECT VIDEO LOCK -------------------- */
+    /* -------------------- RESOLVE VIDEO -------------------- */
 
-    // If frontend sends videoUrl -> strongest signal
     let resolvedVideoUrl = videoUrl;
 
-    // Otherwise detect from conversation messages
     if (!resolvedVideoUrl && Array.isArray(messages) && messages.length) {
       const videoMessage = messages
         .slice()
@@ -164,8 +159,7 @@ export async function POST(req) {
 
     const isVideoMode = !!resolvedVideoUrl;
 
-    // If NO video, we can return suggestions based on chat itself (optional).
-    // But your product requirement is mostly video-only relevance.
+    // If no video => don't generate suggestions (anchored system)
     if (!isVideoMode) {
       return NextResponse.json({ suggestions: [] });
     }
@@ -178,7 +172,6 @@ export async function POST(req) {
     const info = extractVideoInfo(resolvedVideoUrl);
 
     if (info?.id) {
-      // 1) Try DB cache first
       const { data: existing } = await supabase
         .from("video_analysis")
         .select("*")
@@ -189,18 +182,18 @@ export async function POST(req) {
         videoAnalysis = existing;
         transcriptText = existing.transcript || "";
       } else {
-        // 2) Transcript fallback only (for suggestions)
+        // fallback transcript only
         const transcriptResult = await getTranscriptFromInput(resolvedVideoUrl);
         transcriptText = transcriptResult?.transcript || "";
       }
     } else {
-      // worst-case transcript only
       const transcriptResult = await getTranscriptFromInput(resolvedVideoUrl);
       transcriptText = transcriptResult?.transcript || "";
     }
 
-    // ✅ If we have no usable evidence -> safest is return empty
     const evidence = buildVideoEvidence(videoAnalysis, transcriptText);
+
+    // if evidence too weak, safest: return empty suggestions
     const evidenceStrength =
       (videoAnalysis?.comprehensive_analysis || "").length +
       (videoAnalysis?.visual_summary || "").length +
@@ -211,7 +204,7 @@ export async function POST(req) {
       return NextResponse.json({ suggestions: [] });
     }
 
-    /* -------------------- BUILD CONTEXT -------------------- */
+    /* -------------------- MODE CONTEXT -------------------- */
 
     const modeContext =
       mode === "entry"
@@ -225,36 +218,38 @@ ${SUGGESTION_SYSTEM_PROMPT}
 
 ${AI_BEHAVIOR_PRINCIPLES}
 
-Suggestion mode:
+Mode:
 ${modeContext}
 
-User input:
+User input (for refinement):
 "${inputText || "(none)"}"
 
 VIDEO EVIDENCE:
 ${evidence}
 `;
 
-    /* -------------------- GENERATE SUGGESTIONS -------------------- */
+    /* -------------------- GENERATE -------------------- */
 
     const result = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       messages: [{ role: "system", content: prompt }],
       response_format: { type: "json_object" },
-      temperature: 0.3,
+      temperature: 0.4,
     });
 
     const content = result.choices?.[0]?.message?.content || "{}";
-    let suggestions = safeParseSuggestions(content).slice(0, MAX_SUGGESTIONS);
+    let suggestions = safeParseSuggestions(content);
 
-    /* -------------------- OPTIONAL: VALIDATION PASS -------------------- */
-    // This makes it even more "foolproof" if you want strict filtering.
-    // (Costs 1 extra mini call, but prevents drift.)
+    // keep only MAX_SUGGESTIONS
+    suggestions = suggestions.slice(0, MAX_SUGGESTIONS);
+
+    /* -------------------- VALIDATE (ANTI-DRIFT) -------------------- */
+
     if (suggestions.length) {
       const validate = await openai.chat.completions.create({
         model: "gpt-4o-mini",
         messages: [
-          { role: "system", content: SUGGESTION_VALIDATE_PROMPT },
+          { role: "system", content: VALIDATE_SUGGESTIONS_PROMPT },
           {
             role: "user",
             content: `
