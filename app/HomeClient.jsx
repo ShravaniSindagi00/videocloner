@@ -337,6 +337,8 @@ export default function HomeClient() {
           <AddChannelView
             onAddChannel={handleAddChannel}
             onBack={() => setCurrentView('channels')}
+            isAdding={loading}
+            statusMessage={loadingMessage}
           />
         );
 
@@ -447,7 +449,7 @@ export default function HomeClient() {
   return (
     <Layout currentView={currentView} onNavigate={setCurrentView}>
       <div className="view-container">
-        {loading && (
+        {loading && currentView !== 'add-channel' && (
           <div style={{ padding: '10px 14px', margin: '10px 20px', fontSize: '14px' }}>
             {loadingMessage}
           </div>
