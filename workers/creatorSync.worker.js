@@ -8,6 +8,15 @@ import {
 
 import { analyzeVideosForCreator } from '../lib/backendAnalytics.js';
 
+process.on('unhandledRejection', (reason) => {
+  console.error('[worker] UNHANDLED REJECTION:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[worker] UNCAUGHT EXCEPTION:', err);
+});
+
+
 console.log('[worker] YOUTUBE_API_KEY?', !!process.env.YOUTUBE_API_KEY);
 console.log('[worker] SCRAPECREATORS_API_KEY?', !!process.env.SCRAPECREATORS_API_KEY);
 
