@@ -51,9 +51,6 @@ jobs:
             echo "$ENV_PRODUCTION" > $BASE/shared/.env.production
             chmod 600 $BASE/shared/.env.production
 
-            # ----------------------------
-            # ✅ Deploy NEXT APP (blue/green)
-            # ----------------------------
             mkdir -p $BASE/$NEW
             cd $BASE/$NEW
 
@@ -83,9 +80,6 @@ jobs:
 
             echo "DEPLOY_SUCCESS SWITCHED_TO=$(cat $ACTIVE_FILE) LIVE_PORT=$PORT"
 
-            # ----------------------------
-            # ✅ Deploy WORKER (shared stable)
-            # ----------------------------
             echo "DEPLOYING WORKER..."
 
             mkdir -p $WORKER_DIR
