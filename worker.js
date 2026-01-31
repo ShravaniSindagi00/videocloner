@@ -1,3 +1,2 @@
-import { registerCreatorSyncWorker } from "./workers/creatorSync.worker.js";
-
-registerCreatorSyncWorker();
+import "./workers/creatorSync.worker.js";
+console.log("[worker] started");
