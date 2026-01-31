@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase.js';
-import { creatorSyncQueue } from '../lib/queue.js';
+import { creatorSyncQueue } from './queue.js';
 import {
   fetchCreatorStats,
   fetchCreatorVideoPage,
