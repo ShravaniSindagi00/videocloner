@@ -93,6 +93,7 @@ jobs:
             fi
 
             ln -sfn $BASE/shared/.env.production .env.production
+            ln -sfn $BASE/shared/.env.production $WORKER_DIR/.env.production
 
             npm install
 
