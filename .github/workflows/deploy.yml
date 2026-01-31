@@ -24,7 +24,6 @@ jobs:
             BASE=/var/www/next-app
             ACTIVE_FILE=$BASE/active_color
             NGINX_CONF=/etc/nginx/conf.d/next-active.conf
-
             WORKER_DIR=$BASE/shared/worker
 
             if [ ! -f "$ACTIVE_FILE" ]; then
@@ -71,7 +70,7 @@ jobs:
             npm run build
 
             APP_DIR=$BASE/$NEW PORT=$PORT \
-              pm2 startOrReload $BASE/ecosystem.config.cjs --only next-app
+              pm2 startOrReload $BASE/$NEW/ecosystem.config.cjs --only next-app
 
             sleep 6
             curl -f http://localhost:$PORT/api/health >/dev/null
@@ -103,7 +102,7 @@ jobs:
 
             npm install
 
-            pm2 startOrReload $BASE/ecosystem.config.cjs --only worker
+            pm2 startOrReload $WORKER_DIR/ecosystem.config.cjs --only worker
             pm2 save
 
             echo "WORKER_RELOADED ✅"
