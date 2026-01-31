@@ -1,89 +1,111 @@
-script: |
-  set -e
+name: Blue-Green Deploy
 
-  BASE=/var/www/next-app
-  ACTIVE_FILE=$BASE/active_color
-  NGINX_CONF=/etc/nginx/conf.d/next-active.conf
+on:
+  push:
+    branches:
+      - deploy
 
-  WORKER_DIR=$BASE/shared/worker
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
 
-  if [ ! -f "$ACTIVE_FILE" ]; then
-    echo "blue" > "$ACTIVE_FILE"
-  fi
+    steps:
+      - name: Deploy to server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          envs: ENV_PRODUCTION
+          debug: true
+          script: |
+            set -e
 
-  ACTIVE=$(cat "$ACTIVE_FILE")
+            BASE=/var/www/next-app
+            ACTIVE_FILE=$BASE/active_color
+            NGINX_CONF=/etc/nginx/conf.d/next-active.conf
 
-  if [ "$ACTIVE" = "blue" ]; then
-    NEW=green
-    PORT=3002
-    OLD_PORT=3001
-  else
-    NEW=blue
-    PORT=3001
-    OLD_PORT=3002
-  fi
+            WORKER_DIR=$BASE/shared/worker
 
-  echo "ACTIVE_COLOR=$ACTIVE"
-  echo "DEPLOYING_TO=$NEW PORT=$PORT"
+            if [ ! -f "$ACTIVE_FILE" ]; then
+              echo "blue" > "$ACTIVE_FILE"
+            fi
 
-  mkdir -p $BASE/shared
-  mkdir -p $BASE/shared/logs
+            ACTIVE=$(cat "$ACTIVE_FILE")
 
-  echo "$ENV_PRODUCTION" > $BASE/shared/.env.production
-  chmod 600 $BASE/shared/.env.production
+            if [ "$ACTIVE" = "blue" ]; then
+              NEW=green
+              PORT=3002
+              OLD_PORT=3001
+            else
+              NEW=blue
+              PORT=3001
+              OLD_PORT=3002
+            fi
 
-  # ----------------------------
-  # ✅ Deploy NEXT APP (blue/green)
-  # ----------------------------
-  mkdir -p $BASE/$NEW
-  cd $BASE/$NEW
+            echo "ACTIVE_COLOR=$ACTIVE"
+            echo "DEPLOYING_TO=$NEW PORT=$PORT"
 
-  if [ ! -d ".git" ]; then
-    git clone -b deploy git@github.com:DarthMuzammil/videocloner.git .
-  else
-    git fetch origin deploy
-    git reset --hard origin/deploy
-  fi
+            mkdir -p $BASE/shared
+            mkdir -p $BASE/shared/logs
 
-  ln -sfn $BASE/shared/.env.production .env.production
+            echo "$ENV_PRODUCTION" > $BASE/shared/.env.production
+            chmod 600 $BASE/shared/.env.production
 
-  npm install
-  npm run build
+            # ----------------------------
+            # ✅ Deploy NEXT APP (blue/green)
+            # ----------------------------
+            mkdir -p $BASE/$NEW
+            cd $BASE/$NEW
 
-  APP_DIR=$BASE/$NEW PORT=$PORT \
-    pm2 startOrReload $BASE/ecosystem.config.cjs --only next-app
+            if [ ! -d ".git" ]; then
+              git clone -b deploy git@github.com:DarthMuzammil/videocloner.git .
+            else
+              git fetch origin deploy
+              git reset --hard origin/deploy
+            fi
 
-  sleep 6
-  curl -f http://localhost:$PORT/api/health >/dev/null
+            ln -sfn $BASE/shared/.env.production .env.production
 
-  sudo sed -i "s/server 127.0.0.1:[0-9]\+;/server 127.0.0.1:$PORT;/" $NGINX_CONF
-  sudo nginx -t >/dev/null
-  sudo nginx -s reload
+            npm install
+            npm run build
 
-  echo "$NEW" > "$ACTIVE_FILE"
-  echo "DEPLOY_SUCCESS SWITCHED_TO=$(cat $ACTIVE_FILE) LIVE_PORT=$PORT"
+            APP_DIR=$BASE/$NEW PORT=$PORT \
+              pm2 startOrReload $BASE/ecosystem.config.cjs --only next-app
 
-  # ----------------------------
-  # ✅ Deploy WORKER (shared stable)
-  # ----------------------------
-  echo "DEPLOYING WORKER..."
+            sleep 6
+            curl -f http://localhost:$PORT/api/health >/dev/null
 
-  mkdir -p $WORKER_DIR
-  cd $WORKER_DIR
+            sudo sed -i "s/server 127.0.0.1:[0-9]\+;/server 127.0.0.1:$PORT;/" $NGINX_CONF
+            sudo nginx -t >/dev/null
+            sudo nginx -s reload
 
-  if [ ! -d ".git" ]; then
-    git clone -b deploy git@github.com:DarthMuzammil/videocloner.git .
-  else
-    git fetch origin deploy
-    git reset --hard origin/deploy
-  fi
+            echo "$NEW" > "$ACTIVE_FILE"
 
-  ln -sfn $BASE/shared/.env.production .env.production
+            echo "DEPLOY_SUCCESS SWITCHED_TO=$(cat $ACTIVE_FILE) LIVE_PORT=$PORT"
 
-  npm install
+            # ----------------------------
+            # ✅ Deploy WORKER (shared stable)
+            # ----------------------------
+            echo "DEPLOYING WORKER..."
 
-  pm2 startOrReload $BASE/ecosystem.config.cjs --only worker
+            mkdir -p $WORKER_DIR
+            cd $WORKER_DIR
 
-  pm2 save
+            if [ ! -d ".git" ]; then
+              git clone -b deploy git@github.com:DarthMuzammil/videocloner.git .
+            else
+              git fetch origin deploy
+              git reset --hard origin/deploy
+            fi
 
-  echo "WORKER_RELOADED ✅"
+            ln -sfn $BASE/shared/.env.production .env.production
+
+            npm install
+
+            pm2 startOrReload $BASE/ecosystem.config.cjs --only worker
+            pm2 save
+
+            echo "WORKER_RELOADED ✅"
+        env:
+          ENV_PRODUCTION: ${{ secrets.ENV_PRODUCTION }}
