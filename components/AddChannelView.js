@@ -3,11 +3,11 @@
 import { useState } from 'react';
 import posthog from 'posthog-js';
 
-export default function AddChannelView({ onAddChannel, onBack }) {
+export default function AddChannelView({ onAddChannel, onBack, isAdding, statusMessage }) {
   const [activeTab, setActiveTab] = useState('direct'); // 'direct' | 'discover'
   const [platform, setPlatform] = useState('youtube');
   const [handle, setHandle] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loadingLocal, setLoadingLocal] = useState(false); // local loading state
 
   // Discover State
   const [query, setQuery] = useState('');
@@ -70,16 +70,18 @@ export default function AddChannelView({ onAddChannel, onBack }) {
     e.preventDefault();
     if (!handle.trim()) return;
 
-    setLoading(true);
+    setLoadingLocal(true);
     try {
       await onAddChannel(platform, handle.trim());
       // Navigation back happens in parent upon success
     } catch (error) {
       console.error("Failed to add channel", error);
     } finally {
-      setLoading(false);
+      setLoadingLocal(false);
     }
   };
+  
+  const effectiveLoading = isAdding || loadingLocal;
 
   return (
     <div style={{
@@ -180,94 +182,147 @@ export default function AddChannelView({ onAddChannel, onBack }) {
         {activeTab === 'direct' ? (
           <form onSubmit={handleSubmit}>
             {/* Direct Form Content */}
-            <div style={{ marginBottom: '32px' }}>
-              <label style={{
-                display: 'block',
-                fontSize: '16px',
-                fontWeight: '500',
-                color: '#374151',
-                marginBottom: '12px'
-              }}>Platform</label>
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                gap: '16px'
-              }}>
-                {platforms.map(p => (
-                  <div
-                    key={p.id}
-                    onMouseEnter={() => setPlatformHovers(prev => ({ ...prev, [p.id]: true }))}
-                    onMouseLeave={() => setPlatformHovers(prev => ({ ...prev, [p.id]: false }))}
-                    style={{
-                      border: platform === p.id ? '2px solid #2563eb' : '2px solid #e5e7eb',
-                      borderRadius: '12px',
-                      padding: '24px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      cursor: 'pointer',
-                      transition: 'all 0.2s',
-                      background: platform === p.id ? '#eff6ff' : (platformHovers[p.id] ? '#f9fafb' : 'white'),
-                      borderColor: platform === p.id ? '#2563eb' : (platformHovers[p.id] ? '#d1d5db' : '#e5e7eb')
-                    }}
-                    onClick={() => setPlatform(p.id)}
-                  >
-                    <i className={p.icon} style={{ color: p.color, fontSize: '24px', marginBottom: '8px' }}></i>
-                    <span>{p.name}</span>
+            
+            {/* Working State Wrapper */}
+            <div style={{
+              border: effectiveLoading ? '2px solid #f59e0b' : '2px solid transparent',
+              borderRadius: '16px',
+              padding: effectiveLoading ? '20px' : '0',
+              margin: effectiveLoading ? '-22px' : '0', // negate padding to keep layout stable
+              marginBottom: effectiveLoading ? '10px' : '0',
+              background: effectiveLoading ? '#fffbeb' : 'transparent',
+              position: 'relative',
+              transition: 'all 0.3s'
+            }}>
+                {effectiveLoading && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '12px',
+                    right: '12px',
+                    background: '#fef3c7',
+                    color: '#d97706',
+                    padding: '4px 12px',
+                    borderRadius: '999px',
+                    fontSize: '11px',
+                    fontWeight: '700',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em'
+                  }}>
+                    <i className="fa-solid fa-circle-notch fa-spin"></i> Working
                   </div>
-                ))}
-              </div>
+                )}
+            
+                <div style={{ marginBottom: '32px' }}>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '16px',
+                    fontWeight: '500',
+                    color: '#374151',
+                    marginBottom: '12px'
+                  }}>Platform</label>
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
+                    gap: '16px',
+                    opacity: effectiveLoading ? 0.6 : 1,
+                    pointerEvents: effectiveLoading ? 'none' : 'auto'
+                  }}>
+                    {platforms.map(p => (
+                      <div
+                        key={p.id}
+                        onMouseEnter={() => setPlatformHovers(prev => ({ ...prev, [p.id]: true }))}
+                        onMouseLeave={() => setPlatformHovers(prev => ({ ...prev, [p.id]: false }))}
+                        style={{
+                          border: platform === p.id ? '2px solid #2563eb' : '2px solid #e5e7eb',
+                          borderRadius: '12px',
+                          padding: '24px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                          background: platform === p.id ? '#eff6ff' : (platformHovers[p.id] ? '#f9fafb' : 'white'),
+                          borderColor: platform === p.id ? '#2563eb' : (platformHovers[p.id] ? '#d1d5db' : '#e5e7eb')
+                        }}
+                        onClick={() => setPlatform(p.id)}
+                      >
+                        <i className={p.icon} style={{ color: p.color, fontSize: '24px', marginBottom: '8px' }}></i>
+                        <span>{p.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: '32px' }}>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '16px',
+                    fontWeight: '500',
+                    color: '#374151',
+                    marginBottom: '12px'
+                  }}>Channel Handle or URL</label>
+                  <div style={{ position: 'relative' }}>
+                    <i className="fa-solid fa-at" style={{
+                      position: 'absolute',
+                      left: '16px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: '#9ca3af',
+                      zIndex: 1
+                    }}></i>
+                    <input
+                      type="text"
+                      placeholder="Enter channel name, @username, or URL"
+                      value={handle}
+                      onChange={(e) => setHandle(e.target.value)}
+                      onFocus={() => setInputFocus(true)}
+                      onBlur={() => setInputFocus(false)}
+                      autoFocus
+                      disabled={effectiveLoading}
+                      style={{
+                        width: '100%',
+                        padding: '12px 16px 12px 44px',
+                        border: inputFocus ? '1px solid #2563eb' : '1px solid #d1d5db',
+                        borderRadius: '8px',
+                        fontSize: '16px',
+                        outline: 'none',
+                        boxShadow: inputFocus ? '0 0 0 2px rgba(37,99,235,0.1)' : 'none',
+                        transition: 'all 0.2s',
+                        background: effectiveLoading ? '#f3f4f6' : 'white',
+                        color: effectiveLoading ? '#6b7280' : '#111827'
+                      }}
+                    />
+                  </div>
+                  <p style={{
+                    fontSize: '14px',
+                    color: '#6b7280',
+                    marginTop: '8px'
+                  }}>
+                    {platform === 'youtube' ? "Enter channel name or ID." : "Enter username without @ symbol."}
+                  </p>
+                </div>
             </div>
 
-            <div style={{ marginBottom: '32px' }}>
-              <label style={{
-                display: 'block',
-                fontSize: '16px',
-                fontWeight: '500',
-                color: '#374151',
-                marginBottom: '12px'
-              }}>Channel Handle or URL</label>
-              <div style={{ position: 'relative' }}>
-                <i className="fa-solid fa-at" style={{
-                  position: 'absolute',
-                  left: '16px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: '#9ca3af'
-                }}></i>
-                <input
-                  type="text"
-                  placeholder="Enter channel name, @username, or URL"
-                  value={handle}
-                  onChange={(e) => setHandle(e.target.value)}
-                  onFocus={() => setInputFocus(true)}
-                  onBlur={() => setInputFocus(false)}
-                  autoFocus
-                  style={{
-                    width: '100%',
-                    padding: '12px 16px 12px 44px',
-                    border: inputFocus ? '1px solid #2563eb' : '1px solid #d1d5db',
-                    borderRadius: '8px',
-                    fontSize: '16px',
-                    outline: 'none',
-                    boxShadow: inputFocus ? '0 0 0 2px rgba(37,99,235,0.1)' : 'none',
-                    transition: 'all 0.2s'
-                  }}
-                />
-              </div>
-              <p style={{
-                fontSize: '14px',
-                color: '#6b7280',
-                marginTop: '8px'
-              }}>
-                {platform === 'youtube' ? "Enter channel name or ID." : "Enter username without @ symbol."}
-              </p>
-            </div>
+            {effectiveLoading && statusMessage && (
+               <div style={{
+                   color: '#d97706',
+                   fontSize: '14px',
+                   fontWeight: '500',
+                   marginBottom: '20px',
+                   textAlign: 'right',
+                   animation: 'fadeIn 0.3s'
+               }}>
+                   {statusMessage}
+               </div>
+            )}
 
             <div>
               <button
                 type="submit"
-                disabled={loading || !handle.trim()}
+                disabled={effectiveLoading || !handle.trim()}
                 style={{
                   width: '100%',
                   padding: '14px',
@@ -276,16 +331,16 @@ export default function AddChannelView({ onAddChannel, onBack }) {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
-                  background: loading || !handle.trim() ? '#9ca3af' : '#2563eb',
+                  background: effectiveLoading || !handle.trim() ? '#9ca3af' : '#2563eb',
                   color: 'white',
                   border: 'none',
                   borderRadius: '8px',
-                  cursor: loading || !handle.trim() ? 'not-allowed' : 'pointer',
+                  cursor: effectiveLoading || !handle.trim() ? 'not-allowed' : 'pointer',
                   fontWeight: '600',
                   transition: 'background 0.2s'
                 }}
               >
-                {loading ? (
+                {effectiveLoading ? (
                   <>
                     <i className="fa-solid fa-spinner fa-spin"></i> Adding...
                   </>

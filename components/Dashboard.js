@@ -93,9 +93,8 @@ export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTempl
         const res = await fetch('/api/auth/me');
         if (res.ok) {
           const data = await res.json();
-          if (data.user?.fullname) {
-            setUserName(data.user.fullname.split(' ')[0]); // First name only
-          }
+          const nameToUse = data.user?.first_name || (data.user?.fullname ? data.user.fullname.split(' ')[0] : 'Creator');
+          setUserName(nameToUse);
         }
       } catch (error) {
         console.error('Failed to fetch user', error);

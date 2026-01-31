@@ -1,17 +1,27 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import Skeleton from '@mui/material/Skeleton';
 import { formatNumber, formatDate } from '@/lib/utils';
 
-// Global cache for failed image URLs to prevent retrying
 const failedImageCache = new Set();
 
-export default function VideoCard({ video, onClick }) {
+export default function VideoCard({ video, onClick, badge, onVisible }) {
   const [imageError, setImageError] = useState(false);
   const metrics = video.metrics || { engagement: 0, multiplier: 1 };
-  const engPercent = (metrics.engagement * 100).toFixed(0);
+  
+  const multiplier = metrics.multiplier;
+  const isMultiplierValid = multiplier !== undefined && multiplier !== null && !isNaN(Number(multiplier)) && video.has_content;
+  
+  const engagement = metrics.engagement;
+  const isEngagementValid = engagement !== undefined && engagement !== null && !isNaN(Number(engagement)) && video.has_content;
+  const engPercent = isEngagementValid ? (Number(engagement) * 100).toFixed(0) : null;
+
+  const views = video.views;
+  const isViewsValid = views !== undefined && views !== null && !isNaN(Number(views));
+
   const timeLabel = formatDate(video.publishedAt);
   
   // Get outlier classification label and color
@@ -20,7 +30,7 @@ export default function VideoCard({ video, onClick }) {
     
     const displays = {
       'viral': { text: 'Viral', color: '#10b981', bgColor: '#10b98115' },
-      'boosted': { text: 'Boosted', color: '#f59e0b', bgColor: '#f59e0b15' },
+      'boosted': { text: 'Potentially Boosted', color: '#f59e0b', bgColor: '#f59e0b15' },
       'engagement_bait': { text: 'Engagement Bait', color: '#f97316', bgColor: '#f9731615' }
     };
     
@@ -29,7 +39,29 @@ export default function VideoCard({ video, onClick }) {
   
   const outlierDisplay = getOutlierDisplay();
 
-  // Validate thumbnail URL
+  const cardRef = useRef(null);
+  const firedRef = useRef(false);
+
+  useEffect(() => {
+    if (!cardRef.current) return;
+    if (!video?.id) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        if (firedRef.current) return;
+        firedRef.current = true;
+
+        if (typeof onVisible === 'function') onVisible();
+        observer.disconnect();
+      },
+      { root: null, threshold: 0.25 }
+    );
+
+    observer.observe(cardRef.current);
+    return () => observer.disconnect();
+  }, [video?.id, onVisible]);
+
   const isValidUrl = (url) => {
     if (!url || typeof url !== 'string') return false;
     const trimmed = url.trim();
@@ -37,57 +69,45 @@ export default function VideoCard({ video, onClick }) {
     return trimmed.startsWith('http://') || trimmed.startsWith('https://');
   };
 
-  // Check if URL previously failed
   const urlPreviouslyFailed = failedImageCache.has(video.thumbnail);
   const hasValidThumbnail = isValidUrl(video.thumbnail) && !imageError && !urlPreviouslyFailed;
   const thumbnail = hasValidThumbnail ? video.thumbnail : null;
 
-  // Use standard img tag for non-YouTube platforms avoiding Next.js domain config issues
-  const useStandardImg = video.platform === 'tiktok' ||
+  const useStandardImg =
+    video.platform === 'tiktok' ||
     video.platform === 'instagram' ||
     video.thumbnail?.toLowerCase().includes('.heic');
 
-  // Handle image load error
   const handleImageError = () => {
     setImageError(true);
-    // Cache this URL to prevent future retry attempts
-    if (video.thumbnail) {
-      failedImageCache.add(video.thumbnail);
-    }
+    if (video.thumbnail) failedImageCache.add(video.thumbnail);
   };
 
   return (
-    <Link 
-      href={`/video/${video.id}`} 
+    <Link
+      href={`/video/${video.id}`}
       className="card-video block no-underline text-inherit"
-      onClick={onClick ? (e) => {
-        if (onClick) {
-          e.preventDefault();
-          onClick(video);
-        }
-      } : undefined}
+      ref={cardRef}
+      onClick={
+        onClick
+          ? (e) => {
+              e.preventDefault();
+              onClick(video);
+            }
+          : undefined
+      }
     >
       <div className="video-thumbnail">
         {!hasValidThumbnail ? (
-          <div style={{
-            width: '100%',
-            height: '100%',
-            backgroundColor: '#1f2937',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#6b7280',
-            gap: '8px'
-          }}>
-            <i className="fa-solid fa-image-slash" style={{ fontSize: '40px', color: '#4b5563' }}></i>
-            <span style={{ fontSize: '12px', fontWeight: '500', textAlign: 'center' }}>
-              Thumbnail Missing
-            </span>
-          </div>
+          <Skeleton 
+            variant="rectangular" 
+            width="100%" 
+            height="100%" 
+            sx={{ bgcolor: '#f3f4f6' }}
+            animation="wave"
+          />
         ) : useStandardImg ? (
           <>
-            {/* Background Blur for Vertical Videos */}
             <img
               src={`/api/image-proxy?url=${encodeURIComponent(thumbnail)}`}
               alt=""
@@ -96,7 +116,6 @@ export default function VideoCard({ video, onClick }) {
               referrerPolicy="no-referrer"
               onError={handleImageError}
             />
-            {/* Main Image - Contained */}
             <img
               src={`/api/image-proxy?url=${encodeURIComponent(thumbnail)}`}
               alt={video.title}
@@ -118,30 +137,64 @@ export default function VideoCard({ video, onClick }) {
         )}
         
         {/* Platform Badge - top right */}
-        <div className="platform-badge-overlay">
-          {video.platform === 'tiktok' ? <i className="fa-brands fa-tiktok"></i> :
-            video.platform === 'instagram' ? <i className="fa-brands fa-instagram"></i> :
-              <i className="fa-brands fa-youtube"></i>}
+
+        <div className="platform-badge-overlay ${video.platform}">
+          {video.platform === 'tiktok' ? (
+            <i className="fa-brands fa-tiktok"></i>
+          ) : video.platform === 'instagram' ? (
+            <i className="fa-brands fa-instagram"></i>
+          ) : (
+            <i className="fa-brands fa-youtube"></i>
+          )}
         </div>
+
+        {badge && (
+          <div
+            style={{
+              position: 'absolute',
+              top: '8px',
+              right: '8px',
+              fontSize: '24px',
+              filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
+              zIndex: 10
+            }}
+          >
+            {badge}
+          </div>
+        )}
 
       </div>
 
       <div className="video-info">
-        <h4 className="video-title" title={video.title}>{video.title}</h4>
+        <h4 className="video-title" title={video.title}>
+          {video.has_content ? video.title : (
+            <Skeleton variant="text" width="90%" animation="wave" />
+          )}
+        </h4>
         <div className="video-meta-line">
           <span>@{video.channelTitle}</span>
-          <span>{timeLabel}</span>
+          <span>
+            {video.has_content ? timeLabel : (
+              <Skeleton variant="text" width="60px" animation="wave" />
+            )}
+          </span>
         </div>
 
         <div className="video-stats-pills">
           <div className="stat-pill pill-green">
-            <i className="fa-solid fa-arrow-trend-up"></i> {metrics.multiplier}x
+            <i className="fa-solid fa-arrow-trend-up"></i> {isMultiplierValid ? `${multiplier}x` : (
+              <Skeleton variant="text" width="24px" animation="wave" sx={{ ml: 0.5 }} />
+            )}
           </div>
           <div className="stat-pill pill-blue">
-            <i className="fa-regular fa-eye"></i> {formatNumber(video.views)}
+            <i className="fa-regular fa-eye"></i> {isViewsValid ? formatNumber(views) : (
+              <Skeleton variant="text" width="40px" animation="wave" sx={{ ml: 0.5 }} />
+            )}
           </div>
           <div className="stat-pill pill-orange">
-            <i className="fa-solid fa-sun"></i> {engPercent}%
+            <i className="fa-solid fa-sun"></i> {isEngagementValid ? `${engPercent}%` : (
+              <Skeleton variant="text" width="28px" animation="wave" sx={{ ml: 0.5 }} />
+            )}
           </div>
           
           {/* Outlier Classification Pill */}

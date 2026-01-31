@@ -37,7 +37,7 @@ export async function POST(req) {
 
         // Generate Token
         const decryptedUsername = decrypt(user.username);
-        const token = await signToken({ id: user.id, username: decryptedUsername });
+        const token = await signToken({ sub: user.id, username: decryptedUsername });
 
         // Set Cookie
         const cookieStore = await cookies();
