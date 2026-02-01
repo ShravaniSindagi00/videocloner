@@ -44,7 +44,7 @@ console.log('[queue] redis config', {
   tls: true,
 });
 
-export const creatorSyncQueue = new Queue('creator-sync', {
+export const creatorSyncQueue = new Queue('sync_creator', {
   redis: redisConfig,
   defaultJobOptions: {
     attempts: 3,
