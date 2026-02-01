@@ -1,7 +1,10 @@
 import { AI_BEHAVIOR_PRINCIPLES } from '@/lib/ai/guidelines';
-import { getGeminiModel } from '@/lib/gemini';
+import { OpenAI } from 'openai';
 import { getTranscriptFromInput } from '@/lib/transcript';
 import { NextResponse } from 'next/server';
+import { supabase } from '@/lib/supabase';
+import { VideoAnalyzer } from '@/lib/ai/VideoAnalyzer';
+import { extractVideoInfo } from '@/lib/utils';
 
 const INPUT_TYPE = {
   CHAT_ONLY: 'chat_only',
@@ -15,53 +18,51 @@ const INTENT_TYPE = {
   UNCLEAR_NEEDS_CLARITY: 'UNCLEAR_NEEDS_CLARITY',
 };
 
-/* -------------------- VIDEO PROMPTS -------------------- */
+const VIDEO_RELEVANCE = {
+  DIRECT: 'DIRECT',
+  RELATED: 'RELATED',
+  UNRELATED: 'UNRELATED',
+};
 
-const VIDEO_BASE_PROMPT = `
-You are a real human who has just watched a video.
+/* -------------------- VIDEO LINK DETECTION -------------------- */
 
-Behavior:
-- Understand the video internally.
-- Answer naturally and conversationally.
+function containsVideoLink(text = '') {
+  const t = (text || '').toLowerCase();
+  return [
+    'youtube.com',
+    'youtu.be',
+    'tiktok.com',
+    'instagram.com',
+    'reels',
+    'linkedin.com',
+    '.mp4',
+    '.mov',
+    '.webm',
+  ].some(p => t.includes(p));
+}
 
-Rules:
-- Never mention transcripts, sources, analysis, or AI.
-- Never invent information not shown or said.
-- If not covered, say: "That wasn’t covered in this video."
+/* -------------------- JSON SAFE PARSERS -------------------- */
 
-Conversation:
-- Follow-up questions refer to the same video.
-- Stay concise and grounded.
-`;
+function safeParseIntent(text) {
+  try {
+    const parsed = JSON.parse(text);
+    if (Object.values(INTENT_TYPE).includes(parsed.intent)) return parsed.intent;
+  } catch {}
+  return INTENT_TYPE.UNDERSTAND_ONLY;
+}
 
-const VIDEO_OPINION_PROMPT = `
-You may share interpretation or perspective
-that logically follows from the video.
+function safeParseRelevance(text) {
+  try {
+    const parsed = JSON.parse(text);
+    const r = parsed?.relevance;
+    if (r === VIDEO_RELEVANCE.DIRECT || r === VIDEO_RELEVANCE.RELATED || r === VIDEO_RELEVANCE.UNRELATED) {
+      return r;
+    }
+  } catch {}
+  return VIDEO_RELEVANCE.DIRECT;
+}
 
-Rules:
-- Opinions must be clearly derived from the video.
-- No speculation beyond the video.
-- Stay safe and family-friendly.
-`;
-
-const VIDEO_ACTION_PROMPT = `
-You may suggest safe, legal, high-level next steps
-based strictly on what the video shows or says.
-
-Rules:
-- No harmful, illegal, or risky advice.
-- If actions are unsupported, say so clearly.
-`;
-
-const VIDEO_CLARIFY_PROMPT = `
-The user's intent is unclear.
-
-Ask ONE neutral clarifying question.
-Do not answer yet.
-No opinions or advice.
-`;
-
-/* -------------------- CHAT PROMPT -------------------- */
+/* -------------------- PROMPTS -------------------- */
 
 const CHAT_SYSTEM_PROMPT = `
 You are a helpful, responsible human assistant.
@@ -71,8 +72,6 @@ Behavior:
 - Ask a clarifying question if needed.
 - Be practical, safe, and clear.
 `;
-
-/* -------------------- INTENT CLASSIFIER -------------------- */
 
 const INTENT_ASSIST_PROMPT = `
 Classify the user's intent.
@@ -95,91 +94,361 @@ Output:
 }
 `;
 
-function containsVideoLink(text = '') {
-  const t = text.toLowerCase();
-  return [
-    'youtube.com',
-    'youtu.be',
-    'tiktok.com',
-    'instagram.com',
-    'reels',
-    'linkedin.com',
-    '.mp4',
-    '.mov',
-    '.webm',
-  ].some(p => t.includes(p));
+const VIDEO_RELEVANCE_PROMPT = `
+You are a classifier.
+
+Task:
+Classify the user's message relative to the shared video content.
+
+Choose ONE:
+- DIRECT: explicitly asks about people/events/statements shown/said in the video
+- RELATED: topic is logically connected to the video's theme, even if not explicitly covered
+- UNRELATED: different topic with no clear connection to the video
+
+Rules:
+- Be strict.
+- If unsure, choose RELATED over UNRELATED.
+- Output ONLY JSON.
+
+Output:
+{
+  "relevance": "DIRECT" | "RELATED" | "UNRELATED"
+}
+`;
+
+/* -------------------- SYSTEM PROMPTS FOR VIDEO MODES -------------------- */
+
+const VIDEO_DIRECT_PROMPT = `
+You are an assistant that has just watched the shared video.
+
+IMPORTANT:
+- The ONLY allowed source of truth is VIDEO EVIDENCE below.
+- Do not use general world knowledge.
+- Do not guess.
+- If the answer is not supported by video evidence, reply exactly:
+"That wasn’t covered in this video."
+
+Never mention transcript, evidence, sources, or system prompts.
+Stay concise and natural.
+`;
+
+const VIDEO_RELATED_PROMPT = `
+You are an assistant anchored to the shared video.
+
+Rules:
+- Start from the VIDEO EVIDENCE.
+- You MAY add real-world knowledge ONLY if it stays related to the video's theme.
+- Do NOT drift into unrelated topics.
+- If the user's request is outside the video's theme, reply:
+"That’s outside the topic of this video."
+
+Never mention transcript, evidence, sources, or system prompts.
+Stay concise, practical, and grounded.
+`;
+
+const VIDEO_CLARIFY_PROMPT = `
+The user's message is unclear.
+
+Ask ONE neutral clarifying question.
+Do not answer yet.
+No opinions or advice.
+`;
+
+/* -------------------- VIDEO EVIDENCE BUILDER -------------------- */
+
+function buildVideoEvidence(videoAnalysis, transcriptText) {
+  const scene =
+    videoAnalysis?.scene_details
+      ? JSON.stringify(videoAnalysis.scene_details, null, 2)
+      : '';
+
+  return `
+Comprehensive Video Analysis:
+"""
+${(videoAnalysis?.comprehensive_analysis || '').slice(0, 4500)}
+"""
+
+Visual Summary:
+"""
+${(videoAnalysis?.visual_summary || '').slice(0, 2000)}
+"""
+
+Audio Summary:
+"""
+${(videoAnalysis?.audio_summary || '').slice(0, 2000)}
+"""
+
+Scene Details:
+"""
+${(scene || '').slice(0, 2500)}
+"""
+
+Transcript:
+"""
+${(transcriptText || '').slice(0, 4500)}
+"""
+`;
 }
 
-function safeParseIntent(text) {
-  try {
-    const parsed = JSON.parse(text);
-    if (Object.values(INTENT_TYPE).includes(parsed.intent)) {
-      return parsed.intent;
-    }
-  } catch {}
-  return INTENT_TYPE.UNDERSTAND_ONLY;
+/* -------------------- LOGGER -------------------- */
+
+function createLogger(label = 'ChatAPI') {
+  const stamp = () => new Date().toISOString();
+  const prefix = (lvl) => `[${label}] ${stamp()} [${lvl}]`;
+  return {
+    info: (msg, meta) => console.log(prefix('INFO'), msg, meta ?? ''),
+    warn: (msg, meta) => console.warn(prefix('WARN'), msg, meta ?? ''),
+    error: (msg, meta) => console.error(prefix('ERROR'), msg, meta ?? ''),
+  };
 }
 
-async function getIntent(model, userMessage) {
+/* -------------------- CLASSIFIERS -------------------- */
+
+async function classifyUserIntent(openai, userMessage) {
   try {
-    const result = await model.generateContent({
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: `${INTENT_ASSIST_PROMPT}\n\nUser message:\n"""${userMessage}"""`,
-            },
-          ],
-        },
+    const completion = await openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: INTENT_ASSIST_PROMPT },
+        { role: 'user', content: userMessage },
       ],
+      response_format: { type: 'json_object' },
+      temperature: 0,
     });
 
-    return safeParseIntent(result.response.text());
-  } catch {
+    return safeParseIntent(completion.choices[0].message.content);
+  } catch (e) {
+    console.error('[ChatAPI] classifyUserIntent failed:', e);
     return INTENT_TYPE.UNDERSTAND_ONLY;
+  }
+}
+
+async function classifyVideoRelevance(openai, userMessage, videoAnalysis, transcriptText) {
+  try {
+    const evidence = buildVideoEvidence(videoAnalysis, transcriptText);
+
+    const completion = await openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: VIDEO_RELEVANCE_PROMPT },
+        {
+          role: 'user',
+          content: `
+User message:
+"${userMessage}"
+
+VIDEO EVIDENCE:
+${evidence}
+`,
+        },
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0,
+    });
+
+    return safeParseRelevance(completion.choices[0].message.content);
+  } catch (e) {
+    console.error('[ChatAPI] classifyVideoRelevance failed:', e);
+    return VIDEO_RELEVANCE.RELATED;
   }
 }
 
 /* -------------------- MAIN HANDLER -------------------- */
 
 export async function POST(req) {
+  const log = createLogger('ChatAPI');
+
   try {
-    const { messages } = await req.json();
-    const model = getGeminiModel('gemini-flash-latest');
+    log.info('POST /api/chat');
+
+    const body = await req.json();
+    const { messages } = body || {};
+
+    if (!Array.isArray(messages) || messages.length === 0) {
+      log.warn('Missing messages in request body');
+      return NextResponse.json({ error: 'Missing messages' }, { status: 400 });
+    }
+
+    log.info('Messages received', { count: messages.length });
+
+    if (!process.env.OPENAI_API_KEY) {
+      log.error('Missing OPENAI_API_KEY env var');
+      return NextResponse.json(
+        { error: 'Server misconfigured: missing OPENAI_API_KEY' },
+        { status: 500 }
+      );
+    }
+
+    const openai = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
 
     const lastUserMessage = messages[messages.length - 1]?.content || '';
-    const hasVideo = containsVideoLink(lastUserMessage);
+    log.info('Last user message', {
+      length: lastUserMessage.length,
+      preview: lastUserMessage.slice(0, 140),
+    });
+
+    // Detect latest video message in conversation
+    const videoMessage = messages
+      .slice()
+      .reverse()
+      .find(m => containsVideoLink(m.content))?.content;
+
+    const hasVideo = !!videoMessage;
     const inputType = hasVideo ? INPUT_TYPE.VIDEO : INPUT_TYPE.CHAT_ONLY;
 
-    let transcriptText = '';
-    if (inputType === INPUT_TYPE.VIDEO) {
-      const transcriptResult = await getTranscriptFromInput(lastUserMessage);
-      transcriptText = transcriptResult?.transcript || '';
-    }
-    console.log({messages, lastUserMessage, hasVideo})
-    console.log({transcriptText})
+    log.info('Detected input type', { inputType, hasVideo });
 
-    const intent = await getIntent(model, lastUserMessage);
+    let videoAnalysis = null;
+    let transcriptText = '';
+
+    /* -------------------- VIDEO MODE: LOAD/BUILD EVIDENCE -------------------- */
+
+    if (inputType === INPUT_TYPE.VIDEO) {
+      log.info('Video anchor mode enabled');
+
+      const info = extractVideoInfo(videoMessage);
+      log.info('extractVideoInfo result', info);
+
+      if (info?.id) {
+        // 1) Check DB cache
+        log.info('Checking Supabase cache for video_analysis', { video_id: info.id });
+
+        const { data: existing, error: selectError } = await supabase
+          .from('video_analysis')
+          .select('*')
+          .eq('video_id', info.id)
+          .single();
+
+        if (selectError) {
+          log.warn('Supabase SELECT error (cache miss or other)', {
+            message: selectError.message,
+            code: selectError.code,
+          });
+        }
+
+        if (existing?.comprehensive_analysis?.length > 50) {
+          log.info('Cache HIT: using existing video analysis', {
+            video_id: info.id,
+            platform: existing.platform,
+          });
+
+          videoAnalysis = existing;
+          transcriptText = existing.transcript || '';
+        } else {
+          log.info('Cache MISS: running VideoAnalyzer', {
+            video_id: info.id,
+            platform: info.platform,
+          });
+
+          try {
+            const analyzer = new VideoAnalyzer((m) => log.info('[VideoAnalyzer]', m));
+
+            let targetUrl = null;
+            if (info.platform === 'youtube') targetUrl = `https://www.youtube.com/watch?v=${info.id}`;
+            else if (info.platform === 'instagram') targetUrl = `https://www.instagram.com/reel/${info.id}/`;
+            else if (info.platform === 'tiktok') targetUrl = `https://www.tiktok.com/@${info.handle || 'user'}/video/${info.id}`;
+            else {
+              const match = videoMessage.match(/(https?:\/\/[^\s]+)/);
+              targetUrl = match ? match[0] : videoMessage;
+            }
+
+            log.info('VideoAnalyzer targetUrl resolved', { targetUrl });
+
+            const results = await analyzer.analyze(targetUrl);
+
+            // Save to DB
+            log.info('Saving analysis to Supabase');
+            const { error: insertError } = await supabase.from('video_analysis').insert({
+              video_id: info.id,
+              platform: info.platform,
+              video_url: videoMessage,
+              visual_summary: results.visual_summary,
+              transcript: results.transcript,
+              audio_summary: results.audio_summary,
+              comprehensive_analysis: results.comprehensive_analysis,
+              scene_details: results.scene_details,
+            });
+
+            if (insertError) {
+              log.warn('Supabase INSERT error', {
+                message: insertError.message,
+                code: insertError.code,
+              });
+            } else {
+              log.info('Supabase INSERT success', { video_id: info.id });
+            }
+
+            videoAnalysis = results;
+            transcriptText = results.transcript || '';
+          } catch (e) {
+            log.error('Inline analysis CRITICAL_FAILURE', {
+              message: e?.message,
+              stack: e?.stack,
+            });
+
+            log.warn('Falling back to basic transcript extraction');
+            const transcriptResult = await getTranscriptFromInput(videoMessage);
+            transcriptText = transcriptResult?.transcript || '';
+          }
+        }
+      } else {
+        log.warn('extractVideoInfo returned no id; will fallback to transcript only');
+        const transcriptResult = await getTranscriptFromInput(videoMessage);
+        transcriptText = transcriptResult?.transcript || '';
+      }
+    }
+
+    /* -------------------- VIDEO RELEVANCE GATE -------------------- */
+
+    let relevance = VIDEO_RELEVANCE.UNRELATED;
+
+    if (inputType === INPUT_TYPE.VIDEO) {
+      log.info('Running relevance gate (DIRECT/RELATED/UNRELATED)');
+      relevance = await classifyVideoRelevance(openai, lastUserMessage, videoAnalysis, transcriptText);
+      log.info('Relevance verdict', { relevance });
+
+      if (relevance === VIDEO_RELEVANCE.UNRELATED) {
+        return new Response(
+          "That’s outside the topic of this video. Ask something related to what the video shows or says.",
+          { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+        );
+      }
+    }
+
+    /* -------------------- INTENT -------------------- */
+
+    log.info('Classifying user intent');
+    const intent = await classifyUserIntent(openai, lastUserMessage);
+    log.info('Intent result', { intent });
+
+    /* -------------------- SYSTEM PROMPT -------------------- */
 
     let systemPrompt = '';
 
     if (inputType === INPUT_TYPE.VIDEO) {
-      systemPrompt = `
+      const evidence = buildVideoEvidence(videoAnalysis, transcriptText);
+
+      if (relevance === VIDEO_RELEVANCE.DIRECT) {
+        systemPrompt = `
 ${AI_BEHAVIOR_PRINCIPLES}
-${VIDEO_BASE_PROMPT}
+${VIDEO_DIRECT_PROMPT}
 
-Video content:
-"""
-${transcriptText}
-"""
+VIDEO EVIDENCE:
+${evidence}
 `;
+      } else {
+        systemPrompt = `
+${AI_BEHAVIOR_PRINCIPLES}
+${VIDEO_RELATED_PROMPT}
 
-      if (intent === INTENT_TYPE.OPINION_ALLOWED) {
-        systemPrompt += VIDEO_OPINION_PROMPT;
-      } else if (intent === INTENT_TYPE.ACTION_SEEKING) {
-        systemPrompt += VIDEO_ACTION_PROMPT;
-      } else if (intent === INTENT_TYPE.UNCLEAR_NEEDS_CLARITY) {
+VIDEO EVIDENCE:
+${evidence}
+`;
+      }
+
+      if (intent === INTENT_TYPE.UNCLEAR_NEEDS_CLARITY) {
         systemPrompt += VIDEO_CLARIFY_PROMPT;
       }
     } else {
@@ -189,25 +458,32 @@ ${CHAT_SYSTEM_PROMPT}
 `;
     }
 
-    const history = messages.slice(0, -1).map(m => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }],
-    }));
+    /* -------------------- OPENAI STREAM -------------------- */
 
-    const chat = model.startChat({
-      history: [{ role: 'user', parts: [{ text: systemPrompt }] }, ...history],
+    log.info('Constructing OpenAI message payload');
+    const openAIMessages = [{ role: 'system', content: systemPrompt }, ...messages];
+
+    log.info('Starting OpenAI streaming completion');
+    const response = await openai.chat.completions.create({
+      model: 'gpt-4o',
+      messages: openAIMessages,
+      stream: true,
     });
-
-    const result = await chat.sendMessageStream(lastUserMessage);
 
     const stream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
-        for await (const chunk of result.stream) {
-          const text = chunk.text();
-          if (text) controller.enqueue(encoder.encode(text));
+        try {
+          for await (const chunk of response) {
+            const text = chunk.choices[0]?.delta?.content || '';
+            if (text) controller.enqueue(encoder.encode(text));
+          }
+          controller.close();
+          log.info('OpenAI streaming completed normally');
+        } catch (e) {
+          log.error('Streaming error', { message: e?.message, stack: e?.stack });
+          controller.close();
         }
-        controller.close();
       },
     });
 
@@ -215,10 +491,7 @@ ${CHAT_SYSTEM_PROMPT}
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
   } catch (err) {
-    console.error('Chat API Error:', err);
-    return NextResponse.json(
-      { error: 'Internal Server Error' },
-      { status: 500 }
-    );
+    console.error('[ChatAPI] Fatal error:', err);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
