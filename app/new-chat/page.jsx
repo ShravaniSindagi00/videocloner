@@ -260,7 +260,7 @@ export default function NewChatPage() {
     if (!content.trim()) return;
 
     const videoMeta = extractVideoMeta(content);
-    if (videoMeta && !activeVideo) {
+    if (videoMeta) {
       setActiveVideo(videoMeta);
     }
 
@@ -345,6 +345,13 @@ export default function NewChatPage() {
 
                   {m.role === 'assistant' && (
                     <div style={styles.assistantContainer}>
+                      {m.isStreaming && !m.content && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', color: '#6b7280' }}>
+                           <div className="skeleton-pulse" style={{ width: 24, height: 24, borderRadius: '50%', background: '#f1f5f9' }} />
+                           <span style={{ fontSize: 14 }}>Thinking...</span>
+                        </div>
+                      )}
+                      
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>
                         {m.content}
                       </ReactMarkdown>
