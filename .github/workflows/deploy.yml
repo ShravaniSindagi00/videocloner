@@ -23,7 +23,7 @@ jobs:
 
             BASE=/var/www/next-app
             ACTIVE_FILE=$BASE/active_color
-            NGINX_CONF=/etc/nginx/conf.d/next-active.conf
+            NGINX_CONF=/etc/nginx/conf.d/upstreams/next-active.conf
             WORKER_DIR=$BASE/shared/worker
 
             if [ ! -f "$ACTIVE_FILE" ]; then
@@ -35,11 +35,9 @@ jobs:
             if [ "$ACTIVE" = "blue" ]; then
               NEW=green
               PORT=3002
-              OLD_PORT=3001
             else
               NEW=blue
               PORT=3001
-              OLD_PORT=3002
             fi
 
             echo "ACTIVE_COLOR=$ACTIVE"
@@ -61,13 +59,13 @@ jobs:
               git reset --hard origin/deploy
             fi
 
-            ln -sfn $BASE/shared/.env.production .env.production
+            ln -sfn $BASE/shared/.env.production $BASE/$NEW/.env.production
 
             npm install
             npm run build
 
             APP_DIR=$BASE/$NEW PORT=$PORT \
-              pm2 startOrReload $BASE/$NEW/ecosystem.config.cjs --only next-app
+              pm2 startOrReload $BASE/ecosystem.config.cjs --only next-app
 
             sleep 6
             curl -f http://localhost:$PORT/api/health >/dev/null
@@ -77,7 +75,6 @@ jobs:
             sudo nginx -s reload
 
             echo "$NEW" > "$ACTIVE_FILE"
-
             echo "DEPLOY_SUCCESS SWITCHED_TO=$(cat $ACTIVE_FILE) LIVE_PORT=$PORT"
 
             echo "DEPLOYING WORKER..."
@@ -92,11 +89,11 @@ jobs:
               git reset --hard origin/deploy
             fi
 
-            ln -sfn $BASE/shared/.env.production .env.production
+            ln -sfn $BASE/shared/.env.production $WORKER_DIR/.env.production
 
             npm install
 
-            pm2 startOrReload $WORKER_DIR/ecosystem.config.cjs --only worker
+            pm2 startOrReload $BASE/ecosystem.config.cjs --only worker
             pm2 save
 
             echo "WORKER_RELOADED ✅"

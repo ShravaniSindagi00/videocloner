@@ -13,17 +13,15 @@ module.exports = {
     // ✅ WORKER
     {
       name: "worker",
-      cwd: "/var/www/next-app/shared/worker",
       script: "worker.js",
+      cwd: "/var/www/next-app/shared/worker",
+      interpreter: "node",
+      interpreter_args: "--env-file=.env.production",
       instances: 1,
       exec_mode: "fork",
-      node_args: "--env-file=.env.production",
       autorestart: true,
-      watch: false,
-
-      output: "/var/www/next-app/shared/logs/worker-out.log",
-      error: "/var/www/next-app/shared/logs/worker-err.log",
-      log_date_format: "YYYY-MM-DD HH:mm:ss",
+      max_restarts: 10,
+      restart_delay: 3000,
     },
   ],
 };
