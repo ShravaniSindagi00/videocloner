@@ -8,7 +8,7 @@ import CreatorModal from './channels/CreatorModal';
 import { Storage } from '@/lib/storage';
 import useAuth from '@/hooks/useAuth';
 
-export default function Channels({ creators, onAddChannel, onRemoveChannel }) {
+export default function Channels({ creators, pendingCreators = [], onAddChannel, onRemoveChannel }) {
   const router = useRouter();
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [selectedCreator, setSelectedCreator] = useState(null);
@@ -56,11 +56,15 @@ export default function Channels({ creators, onAddChannel, onRemoveChannel }) {
 
   // Derive genres from creators
   const hydratedCreators = useMemo(() => {
-    return creators.map(c => ({
+    const allCreators = [
+      ...pendingCreators.map(p => ({ ...p, isPending: true })),
+      ...creators
+    ];
+    return allCreators.map(c => ({
       ...c,
-      genre: determineGenre(c.name, c.description || '')
+      genre: c.genre || (c.name ? determineGenre(c.name, c.description || '') : 'General')
     }));
-  }, [creators]);
+  }, [creators, pendingCreators]);
 
   const genres = ['All', ...new Set(hydratedCreators.map(c => c.genre))];
 
@@ -189,14 +193,14 @@ export default function Channels({ creators, onAddChannel, onRemoveChannel }) {
 
               return (
                 <div
-                  onClick={() => !isImporting && setSelectedCreator(c)}
-                  key={c.id}
+                  onClick={() => !isImporting && !c.isPending && setSelectedCreator(c)}
+                  key={c.id || `pending-${c.handle}`}
                   className="card-channel-pill"
                   style={{
-                    cursor: isImporting ? 'default' : 'pointer',
+                    cursor: (isImporting || c.isPending) ? 'default' : 'pointer',
                     position: 'relative',
-                    filter: isImporting ? 'grayscale(0.7)' : 'grayscale(0)',
-                    opacity: isImporting ? 0.85 : 1,
+                    filter: (isImporting || c.isPending) ? 'grayscale(0.7)' : 'grayscale(0)',
+                    opacity: (isImporting || c.isPending) ? 0.85 : 1,
                     transition: 'filter 0.5s ease, opacity 0.5s ease'
                   }}
                 >
@@ -252,6 +256,19 @@ export default function Channels({ creators, onAddChannel, onRemoveChannel }) {
                           {c.importedCount > 0 ? `${c.importedCount} videos` : 'Importing...'}
                         </span>
                       )}
+                      {c.isPending && (
+                        <span style={{
+                          fontSize: '16px',
+                          fontWeight: '700',
+                          color: '#d97706',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          marginLeft: '12px'
+                        }}>
+                          Processing
+                        </span>
+                      )}
                     </h3>
                     <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                       <span className="text-xs font-medium text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
@@ -260,7 +277,7 @@ export default function Channels({ creators, onAddChannel, onRemoveChannel }) {
                       <p style={{ margin: 0 }}>{formatNumber(c.subscriberCount)} subs</p>
                     </div>
                   </div>
-                  {!isImporting && (
+                  {!isImporting && !c.isPending && (
                     <button
                       className="btn-icon-danger"
                       onClick={(e) => {

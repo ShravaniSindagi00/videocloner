@@ -306,18 +306,6 @@ export default function AddChannelView({ onAddChannel, onBack, isAdding, statusM
                 </div>
             </div>
 
-            {effectiveLoading && statusMessage && (
-               <div style={{
-                   color: '#d97706',
-                   fontSize: '14px',
-                   fontWeight: '500',
-                   marginBottom: '20px',
-                   textAlign: 'right',
-                   animation: 'fadeIn 0.3s'
-               }}>
-                   {statusMessage}
-               </div>
-            )}
 
             <div>
               <button
@@ -341,9 +329,7 @@ export default function AddChannelView({ onAddChannel, onBack, isAdding, statusM
                 }}
               >
                 {effectiveLoading ? (
-                  <>
-                    <i className="fa-solid fa-spinner fa-spin"></i> Adding...
-                  </>
+                  <i className="fa-solid fa-spinner fa-spin"></i>
                 ) : (
                   <>
                     <i className="fa-solid fa-plus"></i> Add Channel
