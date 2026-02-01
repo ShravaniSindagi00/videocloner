@@ -47,6 +47,7 @@ export default function HomeClient() {
 
   const [currentView, setCurrentView] = useState('dashboard');
   const [creators, setCreators] = useState([]);
+  const [pendingCreators, setPendingCreators] = useState([]);
   const [videos, setVideos] = useState([]);
   const [selectedChannelForAnalytics, setSelectedChannelForAnalytics] =
     useState(null);
@@ -61,7 +62,6 @@ export default function HomeClient() {
   });
 
   const [loading, setLoading] = useState(false);
-  const [loadingMessage, setLoadingMessage] = useState('');
 
   const { user, loading: authLoading } = useAuth();
 
@@ -157,6 +157,18 @@ export default function HomeClient() {
     if (!authLoading && user) fetchCreators(user.id);
   }, [user, authLoading]);
 
+  // Handle cleanup of pending creators once they are fetched/loaded
+  useEffect(() => {
+    if (pendingCreators.length > 0) {
+      const pendingIds = new Set(pendingCreators.map(p => p.id));
+      const foundIds = creators.filter(c => pendingIds.has(c.id)).map(c => c.id);
+      
+      if (foundIds.length > 0) {
+        setPendingCreators(prev => prev.filter(p => !foundIds.includes(p.id)));
+      }
+    }
+  }, [creators, pendingCreators]);
+
   // ✅ UPDATED: Add channel (ONLY creators POST, backend triggers sync)
   const handleAddChannel = async (platform, query) => {
     const handle = extractHandleFromUrl(query);
@@ -166,7 +178,17 @@ export default function HomeClient() {
     }
 
     setLoading(true);
-    setLoadingMessage(`Searching for ${handle} on ${platform}...`);
+
+    // 1. ADD INSTANT PLACEHOLDER for immediate visual feedback on channels page
+    const placeholderPending = {
+      id: `temp-${Date.now()}`,
+      name: handle,
+      platform: platform,
+      avatar: null,
+      handle: handle,
+      isPlaceholder: true
+    };
+    setPendingCreators(prev => [...prev, placeholderPending]);
 
     try {
       let creator = null;
@@ -197,15 +219,35 @@ export default function HomeClient() {
       }
 
       const resolvedCreatorId = creator?.id;
-      if (!resolvedCreatorId) throw new Error('No channel found / Creator ID missing');
+      if (!resolvedCreatorId) {
+        // Cleanup placeholder if resolution failed
+        setPendingCreators(prev => prev.filter(p => p.handle !== handle));
+        throw new Error('No channel found / Creator ID missing');
+      }
+
+      // 2. UPDATE/REPLACE PLACEHOLDER with real creator data
+      const newPending = {
+        id: resolvedCreatorId,
+        name: creator.name || resolvedCreatorId,
+        platform: creator.platform || platform,
+        subscriberCount: creator.subscriberCount || 0,
+        avatar: creator.avatar || null,
+        handle: creator.handle || null,
+        status: 'processing'
+      };
+      setPendingCreators(prev => {
+        const filtered = prev.filter(p => p.handle !== handle);
+        if (filtered.some(p => p.id === resolvedCreatorId)) return filtered;
+        return [...filtered, newPending];
+      });
 
       // prevent duplicate add in UI
       if (creators.some((c) => c.id === resolvedCreatorId)) {
+        setPendingCreators(prev => prev.filter(p => p.id !== resolvedCreatorId));
         alert('Channel already added!');
         return;
       }
 
-      setLoadingMessage(`Adding ${creator?.name || 'channel'}...`);
 
       // ✅ only one backend call now
       const payload = {
@@ -239,7 +281,6 @@ export default function HomeClient() {
         subscriber_count: creator.subscriberCount
       });
 
-      setLoadingMessage(`Channel added ✅ Syncing in background...`);
 
       // ✅ Refresh creators from DB (source of truth)
       const res = await fetch(`/api/creators?userId=${user.id}`);
@@ -259,10 +300,13 @@ export default function HomeClient() {
       setCurrentView('channels');
     } catch (e) {
       console.error(e);
+      // Clean up pending on failure
+      const handle = extractHandleFromUrl(query);
+      setPendingCreators(prev => prev.filter(p => p.id !== query && p.handle !== handle));
       alert('Error adding channel: ' + e.message);
     } finally {
       setLoading(false);
-      setLoadingMessage('');
+      // Removal from pendingCreators is now handled by useEffect above
     }
   };
 
@@ -327,6 +371,7 @@ export default function HomeClient() {
         return (
           <Channels
             creators={creators}
+            pendingCreators={pendingCreators}
             onAddChannel={() => setCurrentView('add-channel')}
             onRemoveChannel={handleRemoveChannel}
           />
@@ -338,7 +383,6 @@ export default function HomeClient() {
             onAddChannel={handleAddChannel}
             onBack={() => setCurrentView('channels')}
             isAdding={loading}
-            statusMessage={loadingMessage}
           />
         );
 
@@ -449,11 +493,7 @@ export default function HomeClient() {
   return (
     <Layout currentView={currentView} onNavigate={setCurrentView}>
       <div className="view-container">
-        {loading && currentView !== 'add-channel' && (
-          <div style={{ padding: '10px 14px', margin: '10px 20px', fontSize: '14px' }}>
-            {loadingMessage}
-          </div>
-        )}
+
 
         {renderView()}
       </div>
