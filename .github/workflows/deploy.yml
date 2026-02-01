@@ -23,7 +23,7 @@ jobs:
 
             BASE=/var/www/next-app
             ACTIVE_FILE=$BASE/active_color
-            NGINX_CONF=/etc/nginx/conf.d/next-active.conf
+            NGINX_CONF=/etc/nginx/conf.d/upstreams/next-active.conf
             WORKER_DIR=$BASE/shared/worker
 
             if [ ! -f "$ACTIVE_FILE" ]; then
