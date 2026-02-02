@@ -814,6 +814,43 @@ body {
   margin-bottom: 24px;
 }
 
+/* Trend Radar */
+.trend-radar-container {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 40px 32px;
+}
+
+.trend-radar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 32px;
+}
+
+.trend-radar-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.trend-table-wrapper {
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.trend-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.trend-card {
+  display: none; /* Hidden on desktop */
+}
+
 .avatar-stack img:first-child {
   margin-left: 0;
 }
@@ -1817,6 +1854,62 @@ body {
     display: none;
   }
 
+  /* Trend Radar mobile fixes */
+  .trend-radar-container {
+    padding: 20px 16px;
+  }
+
+  .trend-radar-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+
+  .trend-radar-header h1 {
+    font-size: 24px !important;
+  }
+
+  .trend-radar-controls {
+    flex-direction: column;
+    width: 100%;
+    gap: 12px;
+  }
+
+  .trend-radar-controls > div {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .trend-radar-controls button {
+    width: 100%;
+  }
+
+  /* Hide table, show cards on mobile */
+  .trend-table {
+    display: none;
+  }
+
+  .trend-card {
+    display: block;
+    padding: 20px;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .trend-card:last-child {
+    border-bottom: none;
+  }
+
+  /* Custom niche form on mobile */
+  .trend-radar-container form {
+    flex-direction: column;
+  }
+
+  .trend-radar-container form button {
+    width: 100%;
+    padding: 12px 24px;
+  }
+
   /* Welcome/Dashboard responsive text */
   .welcome-header h2 {
     font-size: 24px;
@@ -1957,6 +2050,20 @@ body {
 
   .discover-results-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  }
+
+  /* Trend Radar tablet fixes */
+  .trend-radar-container {
+    padding: 32px 24px;
+  }
+
+  .trend-radar-header {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .trend-radar-controls {
+    flex-wrap: wrap;
   }
 
   /* Hide toggle button on tablet since sidebar is always icon-only */
