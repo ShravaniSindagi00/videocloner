@@ -7,25 +7,27 @@ import { AIAgent } from '@/lib/ai-agent';
  * Researches a topic using Perplexity API OR extracts insights from a prompt using Gemini
  */
 export async function POST(req) {
-    try {
-        const { topic, prompt } = await req.json();
+  try {
+    const { topic, prompt, language = 'English' } = await req.json();
 
-        if (!topic || typeof topic !== 'string' || topic.trim().length === 0) {
-            return NextResponse.json(
-                { error: 'Topic is required and must be a non-empty string' },
-                { status: 400 }
-            );
-        }
+    if (!topic || typeof topic !== 'string' || topic.trim().length === 0) {
+      return NextResponse.json(
+        { error: 'Topic is required and must be a non-empty string' },
+        { status: 400 }
+      );
+    }
 
-        // If a prompt is provided, use Gemini to extract insights
-        if (prompt && prompt.trim().length > 0) {
-            console.log('Research API: Using Gemini to extract insights from prompt');
-            const systemPrompt = `You are a world-class viral content researcher. Your task is to analyze the provided CONTENT (transcript and instructions) and extract key research insights.
+    // If a prompt is provided, use Gemini to extract insights
+    if (prompt && prompt.trim().length > 0) {
+      console.log('Research API: Using Gemini to extract insights from prompt');
+      const systemPrompt = `You are a world-class viral content researcher. Your task is to analyze the provided CONTENT (transcript and instructions) and extract key research insights.
+            
+            CRITICAL: You must generate the research findings in ${language}.
             
             STRUCTURE YOUR OUTPUT AS CLEAN HTML (NO MARKDOWN CODE BLOCKS).
             Use this exact structure:
             
-            <div class="research-output">
+            <div class="research-output" dir="${language === 'Arabic' ? 'rtl' : 'ltr'}">
               <section class="summary">
                 <h3>📋 Executive Summary</h3>
                 <p>[Extract a high-energy summary of the main idea]</p>
@@ -67,46 +69,52 @@ export async function POST(req) {
             
             Output ONLY the HTML. No extra text.`;
 
-            const userPrompt = `TOPIC: ${topic}\n\nCONTENT TO ANALYZE:\n${prompt}`;
+      const userPrompt = `TOPIC: ${topic}\n\nCONTENT TO ANALYZE:\n${prompt}`;
 
-            const result = await AIAgent.generate({
-                systemPrompt,
-                userPrompt,
-                temperature: 0.3
-            });
+      const result = await AIAgent.generate({
+        systemPrompt,
+        userPrompt,
+        temperature: 0.3
+      });
 
-            return NextResponse.json({
-                success: true,
-                data: {
-                    summary: result,
-                    citations: [],
-                    topic: topic.trim(),
-                    source: 'gemini_extraction'
-                }
-            });
+      // Clean the result of markdown code blocks
+      const cleanResult = result.replace(/```html\n?([\s\S]*?)\n?```/g, '$1').replace(/```\n?([\s\S]*?)\n?```/g, '$1').trim();
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          summary: cleanResult,
+          citations: [],
+          topic: topic.trim(),
+          source: 'gemini_extraction'
         }
-
-        // Use Perplexity for real web research
-        const result = await perplexity.research(topic.trim());
-
-        return NextResponse.json({
-            success: true,
-            data: {
-                summary: result.summary,
-                citations: result.citations || [],
-                topic: topic.trim(),
-                source: 'perplexity_research'
-            }
-        });
-
-    } catch (error) {
-        console.error('Research API Error:', error);
-        return NextResponse.json(
-            {
-                error: 'Failed to research topic',
-                details: error.message
-            },
-            { status: 500 }
-        );
+      });
     }
+
+    // Use Perplexity for real web research
+    const result = await perplexity.research(topic.trim(), language);
+
+    // Clean the summary of markdown code blocks
+    const cleanSummary = result.summary.replace(/```html\n?([\s\S]*?)\n?```/g, '$1').replace(/```\n?([\s\S]*?)\n?```/g, '$1').trim();
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        summary: cleanSummary,
+        citations: result.citations || [],
+        topic: topic.trim(),
+        source: 'perplexity_research'
+      }
+    });
+
+  } catch (error) {
+    console.error('Research API Error:', error);
+    return NextResponse.json(
+      {
+        error: 'Failed to research topic',
+        details: error.message
+      },
+      { status: 500 }
+    );
+  }
 }
