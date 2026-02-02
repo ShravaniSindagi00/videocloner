@@ -57,6 +57,7 @@ export default function ScriptEditorPage({ params }) {
             const data = await response.json();
             if (data.success) {
                 setScript(data.script);
+                router.push('/scripts');
             }
         } catch (error) {
             console.error('Failed to save:', error);
@@ -202,6 +203,10 @@ export default function ScriptEditorPage({ params }) {
                                 <div style={{ color: '#6b7280', fontSize: '12px', marginBottom: '4px' }}>Status</div>
                                 <div style={{ color: '#111827', fontWeight: '500' }}>{script.status || 'draft'}</div>
                             </div>
+                            <div>
+                                <div style={{ color: '#6b7280', fontSize: '12px', marginBottom: '4px' }}>Language</div>
+                                <div style={{ color: '#111827', fontWeight: '500' }}>{script.metadata?.language || 'English'}</div>
+                            </div>
                         </div>
 
                         {/* Show selected hook if available */}
@@ -214,7 +219,9 @@ export default function ScriptEditorPage({ params }) {
                                     fontStyle: 'italic',
                                     padding: '8px 12px',
                                     background: '#f9fafb',
-                                    borderRadius: '6px'
+                                    borderRadius: '6px',
+                                    direction: script.metadata?.language === 'Arabic' ? 'rtl' : 'ltr',
+                                    textAlign: script.metadata?.language === 'Arabic' ? 'right' : 'left'
                                 }}>
                                     "{script.selected_hook}"
                                 </div>
@@ -291,8 +298,11 @@ export default function ScriptEditorPage({ params }) {
                                     lineHeight: '1.8',
                                     border: 'none',
                                     outline: 'none',
-                                    resize: 'vertical',                                    fontFamily: 'inherit',
-                                    color: '#111827'
+                                    resize: 'vertical',
+                                    fontFamily: 'inherit',
+                                    color: '#111827',
+                                    direction: script.metadata?.language === 'Arabic' ? 'rtl' : 'ltr',
+                                    textAlign: script.metadata?.language === 'Arabic' ? 'right' : 'left'
                                 }}
                             />
                         ) : (
@@ -301,7 +311,9 @@ export default function ScriptEditorPage({ params }) {
                                 minHeight: '600px',
                                 color: '#374151',
                                 fontSize: '16px',
-                                lineHeight: '1.7'
+                                lineHeight: '1.7',
+                                direction: script.metadata?.language === 'Arabic' ? 'rtl' : 'ltr',
+                                textAlign: script.metadata?.language === 'Arabic' ? 'right' : 'left'
                             }} className="markdown-preview">
                                 <style jsx global>{`
                                     .markdown-preview h1, .research-html-output h1 { font-size: 2em; font-weight: 700; margin: 0.8em 0 0.4em; color: #111827; }
@@ -353,20 +365,28 @@ export default function ScriptEditorPage({ params }) {
                                 fontSize: '14px',
                                 lineHeight: '1.7',
                                 color: '#374151',
+                                direction: script.metadata?.language === 'Arabic' ? 'rtl' : 'ltr'
                             }}>
                                 {(() => {
-                                    const content = typeof script.research_data === 'string'
+                                    let content = typeof script.research_data === 'string'
                                         ? script.research_data
                                         : script.research_data.summary || JSON.stringify(script.research_data, null, 2);
 
-                                    // Simple check if it's HTML
-                                    const isHTML = content.trim().startsWith('<') && content.trim().includes('>');
+                                    // If AI wrapped in markdown code blocks, strip them
+                                    if (content.includes('```html')) {
+                                        content = content.replace(/```html\n?([\s\S]*?)\n?```/g, '$1').trim();
+                                    } else if (content.includes('```')) {
+                                        content = content.replace(/```\n?([\s\S]*?)\n?```/g, '$1').trim();
+                                    }
+
+                                    // Check if it's HTML (handles cases with some text before the tag)
+                                    const isHTML = /<[a-z][\s\S]*>/i.test(content.trim());
 
                                     if (isHTML) {
                                         return (
-                                            <div 
+                                            <div
                                                 className="research-html-output"
-                                                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(content) }} 
+                                                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(content) }}
                                             />
                                         );
                                     }
