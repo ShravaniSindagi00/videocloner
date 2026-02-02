@@ -148,18 +148,19 @@ export default function Channels({ creators, pendingCreators = [], onAddChannel,
 
   return (
     <div>
-      <div className="channels-header-actions" style={{ justifyContent: 'space-between', marginBottom: '20px' }}>
+      <div className="channels-header-actions">
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <Link href="/channels/discover" className="btn-discover" style={{ textDecoration: 'none' }}>
             <i className="fa-solid fa-wand-magic-sparkles"></i> Discover channels
           </Link>
 
           {/* Genre Filter */}
-          <div className="relative">
+          <div className="relative" style={{ flex: '1', minWidth: '150px' }}>
             <select
               value={selectedGenre}
               onChange={(e) => setSelectedGenre(e.target.value)}
               style={{
+                width: '100%',
                 padding: '0.5rem 1rem',
                 borderRadius: '0.5rem',
                 border: '1px solid #e5e7eb',

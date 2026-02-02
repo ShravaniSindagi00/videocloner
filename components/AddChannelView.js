@@ -84,17 +84,11 @@ export default function AddChannelView({ onAddChannel, onBack, isAdding, statusM
   const effectiveLoading = isAdding || loadingLocal;
 
   return (
-    <div style={{
-      padding: '24px',
+    <div className="add-channel-container" style={{
       maxWidth: '800px',
       margin: '0 auto'
     }}>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '20px',
-        marginBottom: '40px'
-      }}>
+      <div className="add-channel-header">
         <button
           onClick={onBack}
           onMouseEnter={() => setBackHover(true)}
@@ -121,27 +115,14 @@ export default function AddChannelView({ onAddChannel, onBack, isAdding, statusM
         }}>Add New Channels</h1>
       </div>
 
-      <div style={{
-        background: 'white',
-        borderRadius: '12px',
-        padding: '40px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
-      }}>
+      <div className="add-channel-card">
         {/* Tabs */}
-        <div style={{
-          display: 'flex',
-          borderBottom: '1px solid #e5e7eb',
-          marginBottom: '24px'
-        }}>
+        <div className="add-channel-tabs">
           <button
+            className="add-channel-tab"
             onMouseEnter={() => setDirectTabHover(true)}
             onMouseLeave={() => setDirectTabHover(false)}
             style={{
-              paddingBottom: '12px',
-              paddingLeft: '24px',
-              paddingRight: '24px',
-              fontSize: '14px',
-              fontWeight: '600',
               transition: 'all 0.2s',
               borderBottom: activeTab === 'direct' ? '2px solid #000000' : '2px solid transparent',
               borderTop: 'none',
@@ -156,14 +137,10 @@ export default function AddChannelView({ onAddChannel, onBack, isAdding, statusM
             Direct Link
           </button>
           <button
+            className="add-channel-tab"
             onMouseEnter={() => setDiscoverTabHover(true)}
             onMouseLeave={() => setDiscoverTabHover(false)}
             style={{
-              paddingBottom: '12px',
-              paddingLeft: '24px',
-              paddingRight: '24px',
-              fontSize: '14px',
-              fontWeight: '600',
               transition: 'all 0.2s',
               borderBottom: activeTab === 'discover' ? '2px solid #f59e0b' : '2px solid transparent',
               borderTop: 'none',
@@ -223,25 +200,18 @@ export default function AddChannelView({ onAddChannel, onBack, isAdding, statusM
                     color: '#374151',
                     marginBottom: '12px'
                   }}>Platform</label>
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: '16px',
+                  <div className="platform-grid" style={{
                     opacity: effectiveLoading ? 0.6 : 1,
                     pointerEvents: effectiveLoading ? 'none' : 'auto'
                   }}>
                     {platforms.map(p => (
                       <div
                         key={p.id}
+                        className="platform-card"
                         onMouseEnter={() => setPlatformHovers(prev => ({ ...prev, [p.id]: true }))}
                         onMouseLeave={() => setPlatformHovers(prev => ({ ...prev, [p.id]: false }))}
                         style={{
                           border: platform === p.id ? '2px solid #2563eb' : '2px solid #e5e7eb',
-                          borderRadius: '12px',
-                          padding: '24px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
                           cursor: 'pointer',
                           transition: 'all 0.2s',
                           background: platform === p.id ? '#eff6ff' : (platformHovers[p.id] ? '#f9fafb' : 'white'),
@@ -360,7 +330,7 @@ export default function AddChannelView({ onAddChannel, onBack, isAdding, statusM
                   Enter a topic (e.g., "Tech Reviewers", "Vegan Chefs") and our bots will scan Google, Instagram, and TikTok to find the best creators for you.
                 </p>
 
-                <div style={{ position: 'relative', maxWidth: '500px', margin: '0 auto' }}>
+                <div className="discover-search-wrapper">
                   <input
                     type="text"
                     placeholder="e.g. funny cat videos, crypto news..."
@@ -410,12 +380,7 @@ export default function AddChannelView({ onAddChannel, onBack, isAdding, statusM
               </div>
             ) : (
               <div>
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '24px'
-                }}>
+                <div className="discover-results-header">
                   <button
                     onClick={() => { setHasSearched(false); setResults([]); }}
                     onMouseEnter={() => setNewSearchHover(true)}
@@ -435,18 +400,7 @@ export default function AddChannelView({ onAddChannel, onBack, isAdding, statusM
                 </div>
 
                 {/* Enhanced Filters Bar */}
-                <div style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'end',
-                  gap: '24px',
-                  marginBottom: '32px',
-                  padding: '20px',
-                  background: 'white',
-                  border: '1px solid #f3f4f6',
-                  borderRadius: '16px',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                }}>
+                <div className="discover-filters">
                   <div>
                     <label style={{
                       fontSize: '10px',
@@ -575,7 +529,7 @@ export default function AddChannelView({ onAddChannel, onBack, isAdding, statusM
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
+                <div className="discover-results-grid">
                   {results
                     .filter(c => platformFilter === 'all' || c.platform === platformFilter)
                     .filter(c => c.followers >= minFollowers)
