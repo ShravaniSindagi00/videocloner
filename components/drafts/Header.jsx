@@ -2,7 +2,7 @@ export default function Header({ filter, setFilter, platformIcons, platformColor
 
 
     return (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
+        <div className="draft-board-header">
             <div>
                 <h1 style={{ fontSize: '28px', fontWeight: '700', color: '#111827', marginBottom: '8px' }}>
                     Draft Board
@@ -13,7 +13,7 @@ export default function Header({ filter, setFilter, platformIcons, platformColor
             </div>
 
             {/* Platform Filter */}
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div className="draft-board-filters">
                 {['all', 'youtube', 'instagram', 'tiktok'].map(p => (
                     <button
                         key={p}

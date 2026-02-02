@@ -1159,6 +1159,53 @@ body {
   flex-shrink: 0;
 }
 
+/* Draft Board */
+.draft-board-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 32px;
+}
+
+.draft-board-filters {
+  display: flex;
+  gap: 8px;
+}
+
+.draft-board-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  height: calc(100vh - 180px);
+  overflow: hidden;
+}
+
+.draft-board-column {
+  background: white;
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+}
+
+.draft-board-column-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #e5e7eb;
+  background: white;
+}
+
+.draft-board-column-cards {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .avatar-stack img:first-child {
   margin-left: 0;
 }
@@ -2503,6 +2550,43 @@ body {
     padding: 12px;
     font-size: 14px;
   }
+
+  /* Draft Board mobile fixes */
+  .draft-board-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+
+  .draft-board-filters {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .draft-board-filters button {
+    flex: 1;
+    min-width: calc(50% - 4px);
+    justify-content: center;
+  }
+
+  .draft-board-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    height: auto;
+    overflow: visible;
+  }
+
+  .draft-board-column {
+    height: auto;
+    max-height: none;
+  }
+
+  .draft-board-column-cards {
+    max-height: 500px;
+    overflow-y: auto;
+  }
 }
 
 /* Tablet (768px-1023px): Sidebar collapsible, content adjusts */
@@ -2659,6 +2743,23 @@ body {
   .blueprint-generate-card,
   .blueprint-retention-card {
     padding: 28px;
+  }
+
+  /* Draft Board tablet fixes */
+  .draft-board-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    height: auto;
+    overflow: visible;
+  }
+
+  .draft-board-column {
+    height: auto;
+    max-height: 600px;
+  }
+
+  .draft-board-column-cards {
+    overflow-y: auto;
   }
 
   /* Hide toggle button on tablet since sidebar is always icon-only */

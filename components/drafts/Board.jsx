@@ -74,31 +74,16 @@ export default function Board({ filter, statuses, platformIcons, platformColors,
         return filtered;
     };
     return (
-        <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, 1fr)',
-            gap: '20px',
-            height: 'calc(100vh - 180px)',
-            overflow: 'hidden'
-        }}>
+        <div className="draft-board-grid">
             {statuses.map(status => {
                 const statusIdeas = getIdeasByStatus(status.id);
 
                 return (
                     <div
                         key={status.id}
+                        className="draft-board-column"
                         onDragOver={handleDragOver}
                         onDrop={(e) => handleDrop(e, status.id)}
-                        style={{
-                            background: 'white',
-                            borderRadius: '16px',
-                            border: '1px solid #e5e7eb',
-                            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            overflow: 'hidden',
-                            transition: 'box-shadow 0.2s',
-                        }}
                         onDragEnter={(e) => {
                             e.currentTarget.style.boxShadow = '0 0 0 2px #3b82f6, 0 4px 12px rgba(59, 130, 246, 0.15)';
                         }}
@@ -107,11 +92,7 @@ export default function Board({ filter, statuses, platformIcons, platformColors,
                         }}
                     >
                         {/* Column Header */}
-                        <div style={{
-                            padding: '16px 20px',
-                            borderBottom: '1px solid #e5e7eb',
-                            background: 'white'
-                        }}>
+                        <div className="draft-board-column-header">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
                                 <i className={`fa-solid ${status.icon}`} style={{ color: status.color, fontSize: '16px' }}></i>
                                 <h3 style={{ fontSize: '15px', fontWeight: '600', color: '#111827', margin: 0 }}>
@@ -138,14 +119,7 @@ export default function Board({ filter, statuses, platformIcons, platformColors,
                         )}
 
                         {/* Cards */}
-                        <div style={{
-                            flex: 1,
-                            overflowY: 'auto',
-                            padding: '16px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '12px'
-                        }}>
+                        <div className="draft-board-column-cards">
                             {statusIdeas.length === 0 ? (
                                 <div style={{
                                     textAlign: 'center',
