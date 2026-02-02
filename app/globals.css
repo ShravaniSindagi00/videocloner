@@ -972,6 +972,193 @@ body {
   gap: 12px;
 }
 
+/* Blueprint Studio */
+.blueprint-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 40px 32px;
+}
+
+.blueprint-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.blueprint-header-icon {
+  width: 52px;
+  height: 52px;
+  background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 22px;
+  box-shadow: 0 8px 24px rgba(168, 85, 247, 0.25);
+  flex-shrink: 0;
+}
+
+.blueprint-header-text h1 {
+  font-size: 24px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+}
+
+.blueprint-header-text p {
+  font-size: 14px;
+  color: #6b7280;
+  margin: 0;
+}
+
+.blueprint-mode-toggle {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+  justify-content: center;
+}
+
+.blueprint-manual-form {
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  padding: 40px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.blueprint-results-grid {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 24px;
+}
+
+.blueprint-video-dna-card {
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  padding: 32px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.blueprint-generate-card {
+  background: linear-gradient(135deg, #020617, #1e293b);
+  color: #fff;
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
+  display: flex;
+  flex-direction: column;
+}
+
+.blueprint-retention-card {
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  padding: 32px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.blueprint-retention-chart {
+  height: 80px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  overflow-x: auto;
+}
+
+.blueprint-scene-breakdown {
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.blueprint-scene-table-wrapper {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.blueprint-scene-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 800px;
+}
+
+.blueprint-wizard-container {
+  background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%);
+  border: 1px solid #e9d5ff;
+  border-radius: 16px;
+  padding: 32px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.blueprint-processing-card {
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  padding: 48px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  max-width: 600px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.blueprint-script-container {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.blueprint-wizard-video-card {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  cursor: pointer;
+  transition: all 0.2s;
+  align-items: center;
+}
+
+.blueprint-wizard-video-card:hover {
+  border-color: #667eea;
+  transform: translateY(-2px);
+}
+
+.blueprint-wizard-video-thumbnail {
+  width: 120px;
+  height: 68px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.blueprint-wizard-video-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.blueprint-wizard-clone-btn {
+  align-self: center;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .avatar-stack img:first-child {
   margin-left: 0;
 }
@@ -2187,6 +2374,135 @@ body {
   .predict-next-steps {
     grid-template-columns: 1fr;
   }
+
+  /* Blueprint Studio mobile fixes */
+  .blueprint-container {
+    padding: 20px 16px;
+  }
+
+  .blueprint-header {
+    flex-direction: row;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .blueprint-header-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+
+  .blueprint-header-text h1 {
+    font-size: 20px;
+  }
+
+  .blueprint-header-text p {
+    font-size: 13px;
+  }
+
+  .blueprint-mode-toggle {
+    flex-direction: row;
+    gap: 0;
+    margin-bottom: 20px;
+  }
+
+  .blueprint-mode-toggle button {
+    flex: 1;
+    font-size: 13px !important;
+    padding: 10px 16px !important;
+  }
+
+  .blueprint-manual-form {
+    padding: 24px;
+    border-radius: 12px;
+  }
+
+  .blueprint-results-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .blueprint-video-dna-card {
+    padding: 24px;
+    order: 1;
+  }
+
+  .blueprint-generate-card {
+    padding: 24px;
+    order: 2;
+  }
+
+  .blueprint-retention-card {
+    padding: 24px;
+    order: 3;
+  }
+
+  .blueprint-retention-chart {
+    height: 60px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Scene Breakdown mobile handling */
+  .blueprint-scene-breakdown {
+    border-radius: 12px;
+  }
+
+  .blueprint-scene-table-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .blueprint-scene-table {
+    min-width: 800px;
+    font-size: 12px;
+  }
+
+  .blueprint-scene-table th,
+  .blueprint-scene-table td {
+    padding: 10px 12px !important;
+  }
+
+  /* Wizard container mobile */
+  .blueprint-wizard-container {
+    padding: 20px;
+    border-radius: 12px;
+  }
+
+  /* Processing card mobile */
+  .blueprint-processing-card {
+    padding: 32px 20px;
+    border-radius: 12px;
+  }
+
+  /* Script container mobile */
+  .blueprint-script-container {
+    padding: 0 4px;
+  }
+
+  /* Blueprint Wizard video cards mobile */
+  .blueprint-wizard-video-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .blueprint-wizard-video-thumbnail {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .blueprint-wizard-video-content {
+    min-width: 0;
+  }
+
+  .blueprint-wizard-clone-btn {
+    width: 100%;
+    align-self: stretch;
+    padding: 12px;
+    font-size: 14px;
+  }
 }
 
 /* Tablet (768px-1023px): Sidebar collapsible, content adjusts */
@@ -2327,6 +2643,22 @@ body {
   .daily-idea-card {
     padding: 24px;
     gap: 24px;
+  }
+
+  /* Blueprint Studio tablet fixes */
+  .blueprint-container {
+    padding: 32px 24px;
+  }
+
+  .blueprint-results-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .blueprint-video-dna-card,
+  .blueprint-generate-card,
+  .blueprint-retention-card {
+    padding: 28px;
   }
 
   /* Hide toggle button on tablet since sidebar is always icon-only */
