@@ -56,9 +56,10 @@ export default function Channels({ creators, pendingCreators = [], onAddChannel,
 
   // Derive genres from creators
   const hydratedCreators = useMemo(() => {
+    const pendingIds = new Set(pendingCreators.map(p => p.id));
     const allCreators = [
       ...pendingCreators.map(p => ({ ...p, isPending: true })),
-      ...creators
+      ...creators.filter(c => !pendingIds.has(c.id))
     ];
     return allCreators.map(c => ({
       ...c,
@@ -88,7 +89,7 @@ export default function Channels({ creators, pendingCreators = [], onAddChannel,
     Object.entries(customAssignments).forEach(([name, ids]) => {
       // Filter out invalid names
       if (!name || name === 'null' || name === 'undefined' || name === '--- Create New Watchlist ---') return;
-      
+
       const members = hydratedCreators.filter(c => ids.includes(c.id));
       if (members.length > 0) {
         watchlists[name] = members;
@@ -258,14 +259,19 @@ export default function Channels({ creators, pendingCreators = [], onAddChannel,
                       )}
                       {c.isPending && (
                         <span style={{
-                          fontSize: '16px',
-                          fontWeight: '700',
+                          fontSize: '14px',
+                          fontWeight: '600',
                           color: '#d97706',
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '4px',
-                          marginLeft: '12px'
+                          gap: '6px',
+                          marginLeft: '12px',
+                          backgroundColor: '#fef3c7',
+                          padding: '2px 10px',
+                          borderRadius: '12px',
+                          border: '1px solid #fcd34d'
                         }}>
+                          <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '12px' }}></i>
                           Processing
                         </span>
                       )}
@@ -297,10 +303,10 @@ export default function Channels({ creators, pendingCreators = [], onAddChannel,
         </div>
 
         <aside className="channels-sidebar">
-          <div className="watchlist-title" onClick={onAddChannel} style={{ 
-            marginTop: 0, 
-            display: 'flex', 
-            justifyContent: 'space-between', 
+          <div className="watchlist-title" onClick={onAddChannel} style={{
+            marginTop: 0,
+            display: 'flex',
+            justifyContent: 'space-between',
             alignItems: 'center',
             cursor: 'pointer'
           }}>

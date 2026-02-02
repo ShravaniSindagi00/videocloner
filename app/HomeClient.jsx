@@ -160,14 +160,29 @@ export default function HomeClient() {
   // Handle cleanup of pending creators once they are fetched/loaded
   useEffect(() => {
     if (pendingCreators.length > 0) {
-      const pendingIds = new Set(pendingCreators.map(p => p.id));
-      const foundIds = creators.filter(c => pendingIds.has(c.id)).map(c => c.id);
-      
-      if (foundIds.length > 0) {
-        setPendingCreators(prev => prev.filter(p => !foundIds.includes(p.id)));
-      }
+      const interval = setInterval(() => {
+        const now = Date.now();
+        setPendingCreators(prev => {
+          const finishedIds = new Set(creators.map(c => c.id));
+          const next = prev.filter(p => {
+            // If it doesn't have a real ID yet, it's still resolving (placeholder state)
+            if (!p.id || String(p.id).startsWith('temp-')) return true;
+
+            const isInCreators = finishedIds.has(p.id);
+            const timeElapsed = now - (p.addedAt || 0);
+            const oneMinute = 60000;
+
+            // Keep if not in creators list yet OR it hasn't been one minute
+            return !isInCreators || timeElapsed < oneMinute;
+          });
+
+          if (next.length !== prev.length) return next;
+          return prev;
+        });
+      }, 1000);
+      return () => clearInterval(interval);
     }
-  }, [creators, pendingCreators]);
+  }, [creators, pendingCreators.length]);
 
   // ✅ UPDATED: Add channel (ONLY creators POST, backend triggers sync)
   const handleAddChannel = async (platform, query) => {
@@ -186,7 +201,8 @@ export default function HomeClient() {
       platform: platform,
       avatar: null,
       handle: handle,
-      isPlaceholder: true
+      isPlaceholder: true,
+      addedAt: Date.now()
     };
     setPendingCreators(prev => [...prev, placeholderPending]);
 
@@ -226,16 +242,18 @@ export default function HomeClient() {
       }
 
       // 2. UPDATE/REPLACE PLACEHOLDER with real creator data
-      const newPending = {
-        id: resolvedCreatorId,
-        name: creator.name || resolvedCreatorId,
-        platform: creator.platform || platform,
-        subscriberCount: creator.subscriberCount || 0,
-        avatar: creator.avatar || null,
-        handle: creator.handle || null,
-        status: 'processing'
-      };
       setPendingCreators(prev => {
+        const oldPending = prev.find(p => p.handle === handle);
+        const newPending = {
+          id: resolvedCreatorId,
+          name: creator.name || resolvedCreatorId,
+          platform: creator.platform || platform,
+          subscriberCount: creator.subscriberCount || 0,
+          avatar: creator.avatar || null,
+          handle: creator.handle || null,
+          status: 'processing',
+          addedAt: oldPending?.addedAt || Date.now()
+        };
         const filtered = prev.filter(p => p.handle !== handle);
         if (filtered.some(p => p.id === resolvedCreatorId)) return filtered;
         return [...filtered, newPending];
