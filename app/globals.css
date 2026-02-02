@@ -851,6 +851,68 @@ body {
   display: none; /* Hidden on desktop */
 }
 
+/* Daily Ideas */
+.daily-ideas-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 60px 24px;
+}
+
+.daily-idea-card {
+  background: white;
+  border-radius: 20px;
+  border: 1px solid #f1f5f9;
+  padding: 24px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  transition: all 0.2s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+
+.daily-idea-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.daily-idea-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.daily-idea-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: #111827;
+  margin: 0;
+  word-break: break-word;
+}
+
+.daily-idea-description {
+  font-size: 14px;
+  color: #6b7280;
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.daily-idea-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.idea-search-form {
+  position: relative;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
 .avatar-stack img:first-child {
   margin-left: 0;
 }
@@ -1910,6 +1972,93 @@ body {
     padding: 12px 24px;
   }
 
+  /* Daily Ideas mobile fixes */
+  .daily-ideas-container {
+    padding: 32px 16px;
+  }
+
+  .daily-ideas-container h1 {
+    font-size: 28px !important;
+  }
+
+  .daily-ideas-container > div > p {
+    font-size: 16px !important;
+  }
+
+  /* User context badge on mobile */
+  .daily-ideas-container > div:first-child > div {
+    flex-wrap: wrap;
+    justify-content: center !important;
+    font-size: 12px !important;
+    padding: 6px 12px !important;
+  }
+
+  .daily-idea-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .daily-idea-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .daily-idea-title {
+    font-size: 16px !important;
+    line-height: 1.4;
+  }
+
+  .daily-idea-description {
+    font-size: 14px !important;
+    line-height: 1.6;
+  }
+
+  .daily-idea-actions {
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .daily-idea-actions button {
+    width: 100% !important;
+    justify-content: center !important;
+    min-height: 44px;
+  }
+
+  /* Idea search form on mobile */
+  .idea-search-form input {
+    font-size: 16px !important;
+    padding: 16px 20px 16px 56px !important;
+  }
+
+  .idea-search-form button[type='submit'] {
+    position: static !important;
+    width: 100%;
+    margin-top: 12px;
+    transform: none !important;
+    border-radius: 12px !important;
+  }
+
+  .idea-search-form button[type='button'] {
+    right: 20px !important;
+  }
+
+  /* Empty state on mobile */
+  .daily-ideas-container > div:last-child > div {
+    padding: 40px 20px !important;
+  }
+
+  .daily-ideas-container > div:last-child h3 {
+    font-size: 16px !important;
+  }
+
+  .daily-ideas-container > div:last-child p {
+    font-size: 14px !important;
+  }
+
   /* Welcome/Dashboard responsive text */
   .welcome-header h2 {
     font-size: 24px;
@@ -2064,6 +2213,16 @@ body {
 
   .trend-radar-controls {
     flex-wrap: wrap;
+  }
+
+  /* Daily Ideas tablet fixes */
+  .daily-ideas-container {
+    padding: 48px 24px;
+  }
+
+  .daily-idea-card {
+    padding: 24px;
+    gap: 24px;
   }
 
   /* Hide toggle button on tablet since sidebar is always icon-only */
