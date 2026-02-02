@@ -81,6 +81,12 @@ export default function VideoNavigation({ activeSection, setActiveSection }) {
                 <i className="fa-solid fa-wand-magic-sparkles"></i> Actions
             </NavButton>
             <NavButton
+                active={activeSection === 'analysis'}
+                onClick={() => setActiveSection('analysis')}
+            >
+                <i className="fa-solid fa-chart-line"></i> Analysis
+            </NavButton>
+            <NavButton
                 active={activeSection === 'metrics'}
                 onClick={() => setActiveSection('metrics')}
             >

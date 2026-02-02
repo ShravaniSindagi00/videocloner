@@ -1,5 +1,6 @@
-// Analysis API Route
 import { analyzeTone, analyzePacing, analyzeStructure, generateSummary } from '@/lib/analysis';
+import { AIAgent } from '@/lib/ai-agent';
+import { AnalysisSchema } from '@/lib/schemas';
 import axios from 'axios';
 
 export async function POST(request, { params }) {
@@ -85,47 +86,30 @@ export async function POST(request, { params }) {
     }
 
     try {
-        // Generate analysis data
-        const tone = analyzeTone(fullText);
-        const pacing = analyzePacing(transcriptSegments);
-        const structureSegments = analyzeStructure(transcriptSegments);
-        const summary = generateSummary(fullText);
+        const systemPrompt = `You are an elite viral video strategist. Analyze the provided transcript/content and provide a deep, high-value analysis for a video creator. 
+        Focus on psychological triggers, retention patterns, and actionable improvements.
+        
+        Structure your response according to the provided schema.
+        - overallScore: 0-10
+        - overallJustification: 1-2 sentences explaining the score.
+        - hook: score, text (first 3-5 seconds), type (e.g., Scenario, Question, Contradiction), strengths (3 points).
+        - structure: score, type (e.g., Story, Educational, Listicle), description, bestFor (who is this format for), justification, ctaStatus (e.g., "No CTA", "Strong CTA at 0:45").
+        - style: score, tags (3-4 words), personalityMarkers (3-4 traits), styleResembles (comparisons to other famous creators).`;
 
-        // Extract hook text (first 15 seconds or first 200 chars)
-        const hookText = fullText.substring(0, 200);
+        const userPrompt = `TOPIC: ${description || 'Unknown'}\n\nCONTENT:\n${fullText}`;
 
-        // Determine hook type
-        let hookType = "Question Hook";
-        let hookDescription = "Opens with a question to engage viewers";
-        if (hookText.toLowerCase().includes('imagine') || hookText.toLowerCase().includes('picture this')) {
-            hookType = "Scenario Hook";
-            hookDescription = "Creates a relatable scenario or mental image";
-        } else if (hookText.match(/^\d+/) || hookText.toLowerCase().includes('top') || hookText.toLowerCase().includes('ways')) {
-            hookType = "List Hook";
-            hookDescription = "Uses a numbered list or countdown format";
-        }
+        const aiAnalysis = await AIAgent.generateStructured({
+            systemPrompt,
+            userPrompt,
+            schema: AnalysisSchema,
+            provider: "openai",
+            modelName: "gpt-4o-mini"
+        });
 
         return Response.json({
             fullText: fullText,
             transcript: transcriptSegments,
-            analysis: {
-                summary: summary,
-                hook: {
-                    type: hookType,
-                    description: hookDescription,
-                    text: hookText,
-                    justification: `The opening uses a ${hookType.toLowerCase()} approach.`
-                },
-                structure: {
-                    type: structureSegments.length > 0 ? "Three-Act Structure" : "Linear",
-                    segments: structureSegments,
-                    justification: 'Analysis of content flow.'
-                },
-                style: {
-                    tone: tone,
-                    pacing: pacing
-                }
-            }
+            analysis: aiAnalysis
         });
     } catch (error) {
         console.error('Analysis error:', error);
