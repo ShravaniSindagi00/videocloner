@@ -1,0 +1,226 @@
+# Credit-Based Consumption System – Implementation Plan
+
+This document outlines the architecture and implementation strategy for integrating a robust **credit-based consumption system** into the Videocloner application.
+
+---
+
+## 1. Architectural Overview
+
+The system follows a **Request → Guard → Execute → Deduct** pattern.
+
+This ensures users always have sufficient balance *before* expensive third-party API calls, while charging credits **only for successful operations**.
+
+### Core Components
+
+* **Database Layer (Supabase)** Maintains balances, transaction history, and subscription tiers.
+* **Logic Layer (`lib/credits.js`)** Provides utility functions for checking, deducting, adding, and refunding credits.
+* **API Guard Layer** Middleware or helper functions that wrap sensitive routes to enforce credit rules.
+* **Transaction Log** Every credit mutation is recorded for auditing and transparency.
+
+---
+
+## 2. Consumption Points (API Calls)
+
+| Feature | Provider | API Route | Cost (Credits) |
+| --- | --- | --- | --- |
+| Video Analysis | YouTube API | `/api/analyze-video` | 2 |
+| Creator Search / Profile | ScrapeCreators | `/api/instagram/[username]` | 3 |
+| TikTok Insight | ScrapeCreators | `/api/tiktok/[username]` | 3 |
+| AI Transcript (IG / TT) | Supadata | `/api/social/transcript` | 2 |
+| Content Generation | Gemini / OpenAI | `/api/gemini/generate` | 5 |
+| AI Script Writing | Gemini / OpenAI | `/api/script/generate` | 5 |
+| Keyword Research | SerpAPI / Gemini | `/api/keywords/analyze` | 1 |
+
+---
+
+## 3. Data Flow Diagram
+
+```mermaid
+sequenceDiagram
+    participant User as Client (Frontend)
+    participant API as API Route (Next.js)
+    participant Guard as Credit Guard (Logic)
+    participant DB as Supabase (Credits)
+    participant Provider as 3rd Party Provider
+
+    User->>API: POST /api/gemini/generate
+    API->>Guard: Check credits (userId, action)
+    Guard->>DB: Query balance
+    DB-->>Guard: balance = 50, cost = 5
+
+    alt Insufficient Credits
+        Guard-->>API: Reject (402)
+        API-->>User: Insufficient Credits
+    else Sufficient Credits
+        Guard-->>API: Authorized
+        API->>Provider: Execute request
+        Provider-->>API: Success response
+        API->>Guard: Finalize deduction
+        Guard->>DB: Update balance & log transaction
+        API-->>User: Return response
+    end
+
+```
+
+---
+
+## 4. Database Schema (Supabase)
+
+### `credits` Table
+
+| Column | Type | Description |
+| --- | --- | --- |
+| `user_id` | uuid (PK) | References `auth.users.id` |
+| `balance` | int8 | Current available credits |
+| `monthly_allowance` | int8 | Credits granted per month |
+| `last_refill_at` | timestamptz | Last refill timestamp |
+
+---
+
+## 5. Implementation Roadmap
+
+### Step 1: Initialize Database
+
+* Create `credits` and `credit_transactions` tables.
+* Enable **Row Level Security (RLS)**:
+* Users can read only their own balances and transactions.
+* Writes allowed only via server routes or service role.
+
+
+
+---
+
+### Step 2: Core Logic (`lib/credits.js`)
+
+Centralized wrapper enforcing **deduct-on-success** behavior.
+
+```javascript
+export async function withCreditCheck(userId, action, apiCall) {
+  const cost = CREDIT_COSTS[action];
+
+  const hasEnough = await hasCredits(userId, action);
+  if (!hasEnough) {
+    throw new Error("INSUFFICIENT_CREDITS");
+  }
+
+  try {
+    const result = await apiCall();
+    await useCredits(userId, action, { timestamp: new Date() });
+    return result;
+  } catch (error) {
+    // No credits deducted on failure
+    throw error;
+  }
+}
+
+```
+
+---
+
+### Step 3: API Route Guarding
+
+Example: `app/api/gemini/generate/route.js`
+
+```javascript
+import { verifyToken } from "@/lib/auth";
+import { hasCredits, useCredits } from "@/lib/credits";
+import { NextResponse } from "next/server";
+
+export async function POST(req) {
+  const token = req.cookies.get("session")?.value;
+  const payload = await verifyToken(token);
+  const userId = payload?.sub;
+
+  if (!(await hasCredits(userId, "script_generation"))) {
+    return NextResponse.json(
+      { error: "Insufficient credits" },
+      { status: 402 }
+    );
+  }
+
+  // Perform Gemini / OpenAI call here
+
+  await useCredits(userId, "script_generation");
+
+  return NextResponse.json({ success: true });
+}
+
+```
+
+---
+
+### Step 4: Frontend Integration
+
+Expose credit balance globally via a provider or hook.
+
+```javascript
+export function CreditDisplay() {
+  const { credits } = useUser();
+
+  return (
+    <div className="credit-badge">
+      <Sparkles size={16} />
+      <span>{credits?.balance ?? 0} Credits</span>
+    </div>
+  );
+}
+
+```
+
+---
+
+## 6. 3rd-Party Integration Rules
+
+### Gemini & OpenAI
+
+* Deduct **after full response**.
+* For streaming responses, deduct only after stream completion.
+
+---
+
+### Supadata (Transcripts)
+
+* Deduct when polling starts.
+* If polling fails or exceeds 60 seconds:
+* Insert a **refund transaction**.
+* Include failure reason in metadata.
+
+
+
+---
+
+### ScrapeCreators
+
+* Deduct **only on HTTP 200**.
+* Do **not** charge for:
+* Private profiles.
+* 404 / Not Found responses.
+
+
+
+---
+
+## 7. Future Proofing (Apify & Scaling)
+
+* Transition to **usage-based pricing**.
+* Define: `1 credit = N compute units`.
+* Store actual compute usage in `credit_transactions.metadata`.
+* Enables:
+* Cost analytics.
+* Dynamic pricing.
+* Tier-based optimizations.
+
+
+
+---
+
+## Summary
+
+This system guarantees:
+
+* No accidental over-charging.
+* Strong auditability.
+* Safe rollback and refunds.
+* Easy evolution toward compute-based billing.
+
+**Result:** A fair, scalable, production-ready credit consumption system.
