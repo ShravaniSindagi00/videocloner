@@ -2946,3 +2946,235 @@ body {
 .editor-textarea::placeholder {
   color: #9ca3af;
 }
+
+/* Brand Kit Page Mobile Responsiveness */
+/* Mobile (<768px) */
+@media (max-width: 767px) {
+  /* Prevent horizontal scroll */
+  body {
+    overflow-x: hidden;
+  }
+
+  /* Brand Kit specific mobile styles */
+  .brand-kit-container {
+    padding: 16px !important;
+    max-width: 100% !important;
+    overflow-x: hidden;
+  }
+
+  /* Header: Stack vertically */
+  .brand-kit-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 16px !important;
+    margin-bottom: 24px !important;
+  }
+
+  .brand-kit-header > div:first-child {
+    width: 100%;
+  }
+
+  .brand-kit-header h1 {
+    font-size: 22px !important;
+  }
+
+  .brand-kit-header p {
+    font-size: 14px !important;
+  }
+
+  /* Header actions: Stack vertically, full width */
+  .brand-kit-header-actions {
+    width: 100% !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+  }
+
+  .brand-kit-header-actions button {
+    width: 100% !important;
+    justify-content: center !important;
+    min-height: 44px !important; /* Touch-friendly */
+  }
+
+  /* Main layout: Single column */
+  .brand-kit-layout {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 16px !important;
+    grid-template-columns: none !important;
+  }
+
+  /* Show sidebar navigation as horizontal scrollable menu on mobile */
+  .brand-kit-sidebar {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 8px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 8px !important;
+  }
+
+  /* Hide scrollbar but keep functionality */
+  .brand-kit-sidebar::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  .brand-kit-sidebar::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 2px;
+  }
+
+  /* Make navigation buttons more compact and touch-friendly */
+  .brand-kit-sidebar button {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    min-width: auto !important;
+    padding: 10px 16px !important;
+    font-size: 14px !important;
+  }
+
+  .brand-kit-sidebar button i {
+    width: 16px !important;
+    font-size: 14px !important;
+  }
+
+  /* Content area: Full width */
+  .brand-kit-content {
+    width: 100% !important;
+    padding: 20px !important;
+    border-radius: 8px !important;
+  }
+
+  /* Colors section: Stack vertically */
+  .brand-kit-colors-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+
+  .brand-kit-colors-grid > div {
+    max-width: 100% !important;
+  }
+
+  /* Color inputs: Full width */
+  .brand-kit-color-inputs {
+    width: 100% !important;
+  }
+
+  .brand-kit-color-inputs input[type='color'] {
+    width: 56px !important;
+    height: 56px !important;
+    flex-shrink: 0;
+  }
+
+  .brand-kit-color-inputs input[type='text'] {
+    flex: 1 !important;
+    min-width: 0 !important;
+  }
+
+  /* Preview section: Responsive buttons */
+  .brand-kit-preview {
+    overflow-x: auto;
+  }
+
+  .brand-kit-preview-buttons {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .brand-kit-preview-buttons button,
+  .brand-kit-preview-buttons span {
+    flex: 1 1 auto !important;
+    min-width: 100px !important;
+    padding: 12px 16px !important;
+  }
+
+  /* Typography section: Single column */
+  .brand-kit-fonts-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+
+  /* Logos section: Single column on very small screens */
+  .brand-kit-logos-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+
+  /* Caption styles: Single column */
+  .brand-kit-caption-styles {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  /* Section headings */
+  .brand-kit-content h2 {
+    font-size: 18px !important;
+    margin-bottom: 20px !important;
+  }
+
+  .brand-kit-content h3 {
+    font-size: 15px !important;
+  }
+
+  /* Ensure all inputs and selects are responsive */
+  .brand-kit-content input,
+  .brand-kit-content select {
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+}
+
+/* Tablet (768px - 1023px) */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .brand-kit-container {
+    padding: 24px !important;
+  }
+
+  /* Keep sidebar but make it smaller */
+  .brand-kit-layout {
+    grid-template-columns: 200px 1fr !important;
+    gap: 24px !important;
+  }
+
+  .brand-kit-sidebar {
+    display: flex !important;
+  }
+
+  .brand-kit-sidebar button {
+    padding: 10px 12px !important;
+    font-size: 13px !important;
+  }
+
+  /* Adjust content padding */
+  .brand-kit-content {
+    padding: 24px !important;
+  }
+
+  /* Colors: 2 columns */
+  .brand-kit-colors-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 16px !important;
+  }
+
+  /* Logos: 2 columns */
+  .brand-kit-logos-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  /* Caption styles: Keep 2 columns */
+  .brand-kit-caption-styles {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  /* Preview buttons: Allow wrapping */
+  .brand-kit-preview-buttons {
+    flex-wrap: wrap !important;
+  }
+}
+
+/* Desktop (>= 1024px) - Ensure sidebar is always visible */
+@media (min-width: 1024px) {
+  .brand-kit-sidebar {
+    display: flex !important;
+  }
+}
