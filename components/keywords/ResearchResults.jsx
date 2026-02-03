@@ -1,9 +1,15 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 export default function ResearchResults({ data, loading }) {
     const [activeTab, setActiveTab] = useState('overview');
+    const router = useRouter();
+
+    const handleVideoClick = (videoId) => {
+        router.push(`/video/${videoId}?platform=youtube`);
+    };
 
     if (loading) {
         return (
@@ -63,7 +69,26 @@ export default function ResearchResults({ data, loading }) {
                         <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '16px' }}>Top Performing Videos</h4>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
                             {data.videos.slice(0, 3).map(v => (
-                                <div key={v.id} style={{ borderRadius: '16px', overflow: 'hidden', border: '1px solid #f1f5f9', background: 'white' }}>
+                                <div
+                                    key={v.id}
+                                    onClick={() => handleVideoClick(v.id)}
+                                    style={{
+                                        borderRadius: '16px',
+                                        overflow: 'hidden',
+                                        border: '1px solid #f1f5f9',
+                                        background: 'white',
+                                        cursor: 'pointer',
+                                        transition: 'transform 0.2s, box-shadow 0.2s'
+                                    }}
+                                    onMouseEnter={e => {
+                                        e.currentTarget.style.transform = 'translateY(-2px)';
+                                        e.currentTarget.style.boxShadow = '0 10px 15px -3px rgba(0, 0, 0, 0.04)';
+                                    }}
+                                    onMouseLeave={e => {
+                                        e.currentTarget.style.transform = 'translateY(0)';
+                                        e.currentTarget.style.boxShadow = 'none';
+                                    }}
+                                >
                                     <div style={{ position: 'relative', aspectRatio: '16/9' }}>
                                         <img src={v.thumbnail} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                         <div style={{ position: 'absolute', top: '8px', left: '8px' }}>
@@ -121,7 +146,16 @@ export default function ResearchResults({ data, loading }) {
                             const scoreBg = score > 70 ? '#dcfce7' : (score > 40 ? '#fef9c3' : '#fee2e2');
 
                             return (
-                                <tr key={i} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                <tr 
+                                    key={i} 
+                                    onClick={() => handleVideoClick(v.id)}
+                                    style={{ 
+                                        borderBottom: '1px solid #f1f5f9',
+                                        cursor: 'pointer',
+                                        transition: 'background 0.2s'
+                                    }}
+                                    className="hover:bg-gray-50"
+                                >
                                     <td style={{ padding: '16px 24px', fontSize: '14px', fontWeight: '700', color: '#111827' }}>{v.title.split(' ').slice(0, 3).join(' ')}</td>
                                     <td style={{ padding: '16px 24px', fontSize: '14px', color: '#4b5563' }}>{comp}</td>
                                     <td style={{ padding: '16px 24px', fontSize: '14px', color: '#4b5563' }}>{volume.toLocaleString()}</td>
@@ -143,7 +177,21 @@ export default function ResearchResults({ data, loading }) {
         return (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '24px', animation: 'fadeIn 0.3s ease-out' }}>
                 {outliers.map(v => (
-                    <div key={v.id} style={{ background: 'white', borderRadius: '24px', overflow: 'hidden', border: '1px solid #f1f5f9', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
+                    <div
+                        key={v.id}
+                        onClick={() => handleVideoClick(v.id)}
+                        style={{
+                            background: 'white',
+                            borderRadius: '24px',
+                            overflow: 'hidden',
+                            border: '1px solid #f1f5f9',
+                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)',
+                            cursor: 'pointer',
+                            transition: 'transform 0.2s'
+                        }}
+                        onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-4px)'}
+                        onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
+                    >
                         <div style={{ position: 'relative', aspectRatio: '16/9' }}>
                             <img src={v.thumbnail} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             <div style={{ position: 'absolute', top: '12px', left: '12px', display: 'flex', gap: '6px' }}>

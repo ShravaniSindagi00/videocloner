@@ -50,6 +50,39 @@ export async function GET(request) {
     }
 
     if (!metricRow) {
+      // FALLBACK: If not in DB, try to fetch from YouTube directly if platform is youtube
+      // (Since research results are YouTube videos)
+      try {
+        const apiKey = process.env.YOUTUBE_API_KEY;
+        if (!apiKey) throw new Error("YOUTUBE_API_KEY missing");
+
+        const ytUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${videoId}&key=${apiKey}`;
+        const ytRes = await fetch(ytUrl);
+        const ytData = await ytRes.json();
+
+        if (ytData.items && ytData.items.length > 0) {
+          const item = ytData.items[0];
+          return NextResponse.json({
+            id: videoId,
+            creator_id: null,
+            platform: "youtube",
+            published_at: item.snippet.publishedAt,
+            views: parseInt(item.statistics.viewCount || 0),
+            likes: parseInt(item.statistics.likeCount || 0),
+            comments: parseInt(item.statistics.commentCount || 0),
+            title: item.snippet.title,
+            description: item.snippet.description,
+            thumbnail_url: item.snippet.thumbnails.maxres?.url || item.snippet.thumbnails.high?.url,
+            channelTitle: item.snippet.channelTitle,
+            analysis_data: {},
+            has_content: true,
+            is_external: true
+          });
+        }
+      } catch (e) {
+        console.error("YouTube fallback failed:", e);
+      }
+
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
     }
 
