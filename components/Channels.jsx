@@ -63,11 +63,12 @@ export default function Channels({
 
   // Derive genres from creators
   const hydratedCreators = useMemo(() => {
+    const pendingIds = new Set(pendingCreators.map(p => p.id));
     const allCreators = [
-      ...pendingCreators.map((p) => ({ ...p, isPending: true })),
-      ...creators,
-    ]
-    return allCreators.map((c) => ({
+      ...pendingCreators.map(p => ({ ...p, isPending: true })),
+      ...creators.filter(c => !pendingIds.has(c.id))
+    ];
+    return allCreators.map(c => ({
       ...c,
       genre:
         c.genre ||
@@ -97,15 +98,9 @@ export default function Channels({
     const watchlists = {}
     Object.entries(customAssignments).forEach(([name, ids]) => {
       // Filter out invalid names
-      if (
-        !name ||
-        name === 'null' ||
-        name === 'undefined' ||
-        name === '--- Create New Watchlist ---'
-      )
-        return
+      if (!name || name === 'null' || name === 'undefined' || name === '--- Create New Watchlist ---') return;
 
-      const members = hydratedCreators.filter((c) => ids.includes(c.id))
+      const members = hydratedCreators.filter(c => ids.includes(c.id));
       if (members.length > 0) {
         watchlists[name] = members
       }
@@ -308,59 +303,28 @@ export default function Channels({
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '8px',
-                        }}
-                      >
-                        {c.name}
-                        {isImporting && (
-                          <span
-                            style={{
-                              fontSize: '10px',
-                              fontWeight: '600',
-                              background:
-                                'linear-gradient(90deg, #3b82f6, #8b5cf6)',
-                              color: 'white',
-                              padding: '2px 8px',
-                              borderRadius: '12px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                            }}
-                          >
-                            <i
-                              className="fa-solid fa-circle-notch fa-spin"
-                              style={{ fontSize: '8px' }}
-                            ></i>
-                            {c.importedCount > 0
-                              ? `${c.importedCount} videos`
-                              : 'Importing...'}
-                          </span>
-                        )}
-                        {c.isPending && (
-                          <span
-                            style={{
-                              fontSize: '16px',
-                              fontWeight: '700',
-                              color: '#d97706',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              marginLeft: '12px',
-                            }}
-                          >
-                            Processing
-                          </span>
-                        )}
-                      </h3>
-                      <div
-                        style={{
-                          display: 'flex',
-                          gap: '0.5rem',
+                          gap: '4px'
+                        }}>
+                          <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '8px' }}></i>
+                          {c.importedCount > 0 ? `${c.importedCount} videos` : 'Importing...'}
+                        </span>
+                      )}
+                      {c.isPending && (
+                        <span style={{
+                          fontSize: '14px',
+                          fontWeight: '600',
+                          color: '#d97706',
+                          display: 'inline-flex',
                           alignItems: 'center',
-                        }}
-                      >
-                        <span className="text-xs font-medium text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
-                          {c.genre}
+                          gap: '6px',
+                          marginLeft: '12px',
+                          backgroundColor: '#fef3c7',
+                          padding: '2px 10px',
+                          borderRadius: '12px',
+                          border: '1px solid #fcd34d'
+                        }}>
+                          <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '12px' }}></i>
+                          Processing
                         </span>
                         <p style={{ margin: 0 }}>
                           {formatNumber(c.subscriberCount)} subs
@@ -395,17 +359,13 @@ export default function Channels({
         </div>
 
         <aside className="channels-sidebar">
-          <div
-            className="watchlist-title"
-            onClick={onAddChannel}
-            style={{
-              marginTop: 0,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              cursor: 'pointer',
-            }}
-          >
+          <div className="watchlist-title" onClick={onAddChannel} style={{
+            marginTop: 0,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            cursor: 'pointer'
+          }}>
             <span>Your watchlist</span>
             <i className="fa-solid fa-plus" style={{ fontSize: '14px' }}></i>
           </div>

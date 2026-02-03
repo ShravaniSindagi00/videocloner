@@ -7,7 +7,7 @@ import { AIAgent } from '@/lib/ai-agent';
  */
 export async function POST(req) {
     try {
-        const { topic, research } = await req.json();
+        const { topic, research, language = 'English' } = await req.json();
 
         if (!topic || !research) {
             return NextResponse.json(
@@ -16,8 +16,8 @@ export async function POST(req) {
             );
         }
 
-        const systemPrompt = buildHookGenerationPrompt();
-        const userPrompt = buildHookUserPrompt(topic, research);
+        const systemPrompt = buildHookGenerationPrompt(language);
+        const userPrompt = buildHookUserPrompt(topic, research, language);
 
         // Generate hooks using AI
         const response = await AIAgent.generate({
@@ -50,8 +50,10 @@ export async function POST(req) {
 /**
  * Builds robust system prompt for hook generation
  */
-function buildHookGenerationPrompt() {
+function buildHookGenerationPrompt(language = 'English') {
     return `You are a viral video hook specialist with expertise in YouTube Shorts, TikTok, and Instagram Reels. Your hooks achieve 80%+ 3-second retention rates.
+
+CRITICAL: You MUST generate the hooks in ${language}.
 
 ═══════════════════════════════════════════════════════════════
 HOOK PSYCHOLOGY PRINCIPLES
@@ -108,7 +110,7 @@ Return ONLY the JSON array, nothing else.`;
 /**
  * Builds the user prompt with topic and research context
  */
-function buildHookUserPrompt(topic, research) {
+function buildHookUserPrompt(topic, research, language = 'English') {
     // Extract text content from research (handle HTML or plain text)
     const researchText = typeof research === 'string'
         ? research.replace(/<[^>]*>/g, ' ').substring(0, 2000)
@@ -120,7 +122,7 @@ TOPIC: ${topic}
 RESEARCH CONTEXT:
 ${researchText}
 
-Generate 5 diverse, high-retention hooks for a video about this topic.
+Generate 5 diverse, high-retention hooks for a video about this topic in ${language}.
 Use insights from the research to make hooks specific and compelling.
 
 Return ONLY valid JSON array.

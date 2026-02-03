@@ -157,7 +157,7 @@ export async function POST(req, { params }) {
 
         const userId = payload.id;
         const { id } = await params;
-        const { style, length, format } = await req.json();
+        const { style, length, format, language } = await req.json();
 
         // Fetch the script with research and hook
         const { data: script, error: fetchError } = await supabase
@@ -183,7 +183,8 @@ export async function POST(req, { params }) {
             hook: script.selected_hook,
             style: style || 'Conversational',
             length: length || 'Medium',
-            format: format || 'Story'
+            format: format || 'Story',
+            language: language || script.metadata?.language || 'English'
         });
 
         // Update the script in database

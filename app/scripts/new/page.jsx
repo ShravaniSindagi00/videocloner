@@ -14,6 +14,7 @@ export default function NewScriptPage() {
     const [hooks, setHooks] = useState([]);
     const [selectedHook, setSelectedHook] = useState(null);
     const [style, setStyle] = useState('');
+    const [language, setLanguage] = useState('English');
     const [scriptId, setScriptId] = useState(null);
     const [finalScript, setFinalScript] = useState('');
 
@@ -27,7 +28,7 @@ export default function NewScriptPage() {
         const remixScript = localStorage.getItem('remix_script');
         const remixPrompt = localStorage.getItem('remix_prompt');
         const remixTopic = localStorage.getItem('remix_topic');
-        
+
         console.log('NewScriptPage: Checking for remix data:', { hasScript: !!remixScript, hasPrompt: !!remixPrompt, hasTopic: !!remixTopic });
 
         if (remixTopic) {
@@ -50,6 +51,7 @@ export default function NewScriptPage() {
     }, []);
 
     const styles = ['Conversational', 'Professional', 'Educational', 'Hype', 'Storytelling'];
+    const languages = ['English', 'Arabic'];
 
     // ═══════════════════════════════════════════════════════════════
     // STEP 1: Save Topic & Research
@@ -68,7 +70,11 @@ export default function NewScriptPage() {
             const createResponse = await fetch('/api/scripts', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topic: topic.trim(), status: 'draft' })
+                body: JSON.stringify({
+                    topic: topic.trim(),
+                    status: 'draft',
+                    metadata: { language }
+                })
             });
             const createData = await createResponse.json();
             console.log("Create Script Response:", createData); // DEBUG LOG
@@ -84,9 +90,10 @@ export default function NewScriptPage() {
             const researchResponse = await fetch('/api/ai/research', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
+                body: JSON.stringify({
                     topic: topic.trim(),
-                    prompt: prompt.trim() 
+                    prompt: prompt.trim(),
+                    language: language
                 })
             });
 
@@ -128,7 +135,7 @@ export default function NewScriptPage() {
             const hooksResponse = await fetch('/api/ai/hooks', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topic, research: research.summary })
+                body: JSON.stringify({ topic, research: research.summary, language })
             });
 
             const hooksData = await hooksResponse.json();
@@ -193,7 +200,7 @@ export default function NewScriptPage() {
             const response = await fetch(`/api/scripts/${scriptId}/generate`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ style, length: 'Medium', format: 'Story' })
+                body: JSON.stringify({ style, length: 'Medium', format: 'Story', language })
             });
 
             const data = await response.json();
@@ -328,6 +335,30 @@ export default function NewScriptPage() {
 
                         <div style={{ marginBottom: '16px' }}>
                             <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
+                                Target Language
+                            </label>
+                            <select
+                                value={language}
+                                onChange={(e) => setLanguage(e.target.value)}
+                                disabled={completedSteps.topic}
+                                style={{
+                                    width: '100%',
+                                    padding: '12px',
+                                    fontSize: '14px',
+                                    border: '1px solid #e5e7eb',
+                                    borderRadius: '8px',
+                                    outline: 'none',
+                                    background: completedSteps.topic ? '#f9fafb' : 'white'
+                                }}
+                            >
+                                {languages.map(lang => (
+                                    <option key={lang} value={lang}>{lang}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div style={{ marginBottom: '16px' }}>
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
                                 Script Source / AI Instructions (Optional)
                             </label>
                             <textarea
@@ -392,9 +423,15 @@ export default function NewScriptPage() {
                                             maxHeight: '400px',
                                             overflowY: 'auto',
                                             fontSize: '14px',
-                                            lineHeight: '1.6'
+                                            lineHeight: '1.6',
+                                            direction: language === 'Arabic' ? 'rtl' : 'ltr'
                                         }}
-                                        dangerouslySetInnerHTML={{ __html: research.summary }}
+                                        dangerouslySetInnerHTML={{
+                                            __html: (typeof research.summary === 'string' ? research.summary : '')
+                                                .replace(/```html\n?([\s\S]*?)\n?```/g, '$1')
+                                                .replace(/```\n?([\s\S]*?)\n?```/g, '$1')
+                                                .trim()
+                                        }}
                                     />
                                     {!completedSteps.research && (
                                         <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
@@ -435,15 +472,17 @@ export default function NewScriptPage() {
                                 {hooks.map((hook) => (
                                     <div
                                         key={hook.id}
-                                        onClick={() => !completedSteps.hook && handleSelectHook(hook)}
+                                        onClick={() => handleSelectHook(hook)}
                                         style={{
                                             padding: '16px',
                                             background: selectedHook?.id === hook.id ? '#eff6ff' : 'white',
                                             border: '2px solid',
                                             borderColor: selectedHook?.id === hook.id ? '#2563eb' : '#e5e7eb',
                                             borderRadius: '8px',
-                                            cursor: completedSteps.hook ? 'default' : 'pointer',
-                                            transition: 'all 0.2s'
+                                            cursor: 'pointer',
+                                            transition: 'all 0.2s',
+                                            direction: language === 'Arabic' ? 'rtl' : 'ltr',
+                                            textAlign: language === 'Arabic' ? 'right' : 'left'
                                         }}
                                     >
                                         <div style={{ fontSize: '14px', fontWeight: '500', color: '#111827', marginBottom: '8px' }}>
@@ -480,8 +519,7 @@ export default function NewScriptPage() {
                                 {styles.map((s) => (
                                     <button
                                         key={s}
-                                        onClick={() => !completedSteps.style && handleSelectStyle(s)}
-                                        disabled={completedSteps.style}
+                                        onClick={() => handleSelectStyle(s)}
                                         style={{
                                             padding: '10px 20px',
                                             fontSize: '14px',
@@ -491,7 +529,7 @@ export default function NewScriptPage() {
                                             background: style === s ? '#eff6ff' : 'white',
                                             color: style === s ? '#2563eb' : '#374151',
                                             borderRadius: '8px',
-                                            cursor: completedSteps.style ? 'default' : 'pointer'
+                                            cursor: 'pointer'
                                         }}
                                     >
                                         {s}
@@ -551,7 +589,9 @@ export default function NewScriptPage() {
                                         lineHeight: '1.8',
                                         color: '#111827',
                                         maxHeight: '500px',
-                                        overflowY: 'auto'
+                                        overflowY: 'auto',
+                                        direction: language === 'Arabic' ? 'rtl' : 'ltr',
+                                        textAlign: language === 'Arabic' ? 'right' : 'left'
                                     }}>
                                         {finalScript}
                                     </div>
