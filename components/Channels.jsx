@@ -305,6 +305,10 @@ export default function Channels({
                           alignItems: 'center',
                           gap: '4px'
                         }}>
+                        {c.name}
+                      </h3>
+                      {isImporting && (
+                        <span style={{ fontSize: '12px', color: '#3b82f6', display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '8px' }}></i>
                           {c.importedCount > 0 ? `${c.importedCount} videos` : 'Importing...'}
                         </span>
@@ -326,10 +330,10 @@ export default function Channels({
                           <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '12px' }}></i>
                           Processing
                         </span>
-                        <p style={{ margin: 0 }}>
-                          {formatNumber(c.subscriberCount)} subs
-                        </p>
-                      </div>
+                      )}
+                      <p style={{ margin: 0 }}>
+                        {formatNumber(c.subscriberCount)} subs
+                      </p>
                     </div>
                     {!isImporting && !c.isPending && (
                       <button
@@ -413,6 +417,6 @@ export default function Channels({
           router.push(`/video?channel=${creator.id}`)
         }}
       />
-    </div>
+    </div >
   )
 }

@@ -21,6 +21,7 @@ import RepurposeButton from '@/components/RepurposeButton';
 import useAuth from '@/hooks/useAuth';
 import VideoDetailSkeleton from '@/components/video/VideoDetailSkeleton';
 import ViralityAnalysis from '@/components/predict/ViralityAnalysis';
+import AnalysisSkeleton from '@/components/predict/AnalysisSkeleton';
 
 export default function VideoDetailPage({ params }) {
   const { videoId } = use(params);
@@ -331,7 +332,11 @@ const pageLoading = authLoading || videoLoading;
             )}
 
             {activeSection === 'analysis' && (
-              <ViralityAnalysis result={analysis} />
+              analysisLoading ? (
+                <AnalysisSkeleton />
+              ) : (
+                <ViralityAnalysis result={analysis} />
+              )
             )}
           </div>
         </div>
