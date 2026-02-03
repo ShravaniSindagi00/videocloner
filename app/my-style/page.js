@@ -171,9 +171,9 @@ export default function MyStylePage() {
 
     return (
         <Layout currentView="my-style">
-            <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '40px 32px' }}>
+            <div className="my-style-container" style={{ maxWidth: '1400px', margin: '0 auto', padding: '40px 32px' }}>
                 {/* Header */}
-                <div style={{ marginBottom: '48px' }}>
+                <div className="my-style-header" style={{ marginBottom: '48px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '12px' }}>
                         <div style={{
                             width: '48px',
@@ -194,7 +194,7 @@ export default function MyStylePage() {
                 </div>
 
                 {isEditing ? (
-                    <div style={{
+                    <div className="my-style-edit-card" style={{
                         background: 'white',
                         borderRadius: '16px',
                         border: '1px solid #e5e7eb',
@@ -202,7 +202,7 @@ export default function MyStylePage() {
                         overflow: 'hidden'
                     }}>
                         {/* Header */}
-                        <div style={{
+                        <div className="my-style-edit-header" style={{
                             padding: '24px 32px',
                             borderBottom: '1px solid #e5e7eb',
                             display: 'flex',
@@ -233,9 +233,9 @@ export default function MyStylePage() {
                         </div>
 
                         {/* Content */}
-                        <div style={{ padding: '32px' }}>
+                        <div className="my-style-edit-content" style={{ padding: '32px' }}>
                             {/* Style Name */}
-                            <div style={{ marginBottom: '32px' }}>
+                            <div className="my-style-name-field" style={{ marginBottom: '32px' }}>
                                 <label style={{
                                     display: 'block',
                                     fontSize: '13px',
@@ -266,9 +266,9 @@ export default function MyStylePage() {
                             </div>
 
                             {/* Two Column Layout */}
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px' }}>
+                            <div className="my-style-two-column" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px' }}>
                                 {/* Left: Analyzer */}
-                                <div>
+                                <div className="my-style-analyzer-section">
                                     <div style={{
                                         display: 'flex',
                                         justifyContent: 'space-between',
@@ -302,6 +302,7 @@ export default function MyStylePage() {
                                         Paste examples of your writing. We'll analyze your tone and generate a style prompt.
                                     </p>
                                     <textarea
+                                        className="my-style-analyzer-textarea"
                                         value={currentStyle.prompt}
                                         onChange={e => setCurrentStyle(prev => ({ ...prev, samples: e.target.value }))}
                                         placeholder="Paste 2-3 sample scripts or posts here..."
@@ -322,6 +323,7 @@ export default function MyStylePage() {
                                         onBlur={(e) => e.target.style.borderColor = '#d1d5db'}
                                     />
                                     <button
+                                        className="my-style-generate-btn"
                                         onClick={handleAnalyze}
                                         disabled={analyzing}
                                         style={{
@@ -349,7 +351,7 @@ export default function MyStylePage() {
                                 </div>
 
                                 {/* Right: Prompt */}
-                                <div>
+                                <div className="my-style-prompt-section">
                                     <label style={{
                                         display: 'block',
                                         fontSize: '13px',
@@ -360,6 +362,7 @@ export default function MyStylePage() {
                                         System Instruction
                                     </label>
                                     <textarea
+                                        className="my-style-prompt-textarea"
                                         value={currentStyle.prompt}
                                         onChange={e => setCurrentStyle(prev => ({ ...prev, prompt: e.target.value }))}
                                         placeholder="Write in a concise, punchy tone. Use emojis sparingly. Focus on actionable advice."
@@ -384,7 +387,7 @@ export default function MyStylePage() {
                         </div>
 
                         {/* Footer */}
-                        <div style={{
+                        <div className="my-style-footer" style={{
                             padding: '20px 32px',
                             borderTop: '1px solid #e5e7eb',
                             display: 'flex',
@@ -446,7 +449,7 @@ export default function MyStylePage() {
                             </button>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
+                        <div className="my-style-styles-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
                             {styles.map(style => (
                                 <div
                                     key={style.id}
