@@ -1,22 +1,23 @@
-'use client';
+'use client'
 
-import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import TrendingWidget from './TrendingWidget';
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
+import { motion } from 'framer-motion'
+import TrendingWidget from './TrendingWidget'
 
 // Animation variants
 const containerVariants = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { staggerChildren: 0.08 }
-  }
-};
+    transition: { staggerChildren: 0.08 },
+  },
+}
 
 const itemVariants = {
   hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.3 } }
-};
+  visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
+}
 
 // Quick action cards data
 const ACTION_CARDS = [
@@ -74,57 +75,70 @@ const ACTION_CARDS = [
     description: 'Schedule posts',
     badge: null,
   },
-];
+]
 
-export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTemplateLibrary }) {
-  const [userName, setUserName] = useState('Creator');
-  const [greeting, setGreeting] = useState('Hello');
+export default function Dashboard({
+  onNavigate,
+  onOpenContentStudio,
+  onOpenTemplateLibrary,
+}) {
+  const router = useRouter()
+  const [userName, setUserName] = useState('Creator')
+  const [greeting, setGreeting] = useState('Hello')
 
   useEffect(() => {
     // Set greeting based on time of day
-    const hour = new Date().getHours();
-    if (hour < 12) setGreeting('Good morning');
-    else if (hour < 18) setGreeting('Good afternoon');
-    else setGreeting('Good evening');
+    const hour = new Date().getHours()
+    if (hour < 12) setGreeting('Good morning')
+    else if (hour < 18) setGreeting('Good afternoon')
+    else setGreeting('Good evening')
 
     // Fetch user
     async function fetchUser() {
       try {
-        const res = await fetch('/api/auth/me');
+        const res = await fetch('/api/auth/me')
         if (res.ok) {
-          const data = await res.json();
-          const nameToUse = data.user?.first_name || (data.user?.fullname ? data.user.fullname.split(' ')[0] : 'Creator');
-          setUserName(nameToUse);
+          const data = await res.json()
+          const nameToUse =
+            data.user?.first_name ||
+            (data.user?.fullname ? data.user.fullname.split(' ')[0] : 'Creator')
+          setUserName(nameToUse)
         }
       } catch (error) {
-        console.error('Failed to fetch user', error);
+        console.error('Failed to fetch user', error)
       }
     }
-    fetchUser();
-  }, []);
+    fetchUser()
+  }, [])
 
   const handleCardClick = (cardId) => {
     switch (cardId) {
       case 'content-studio':
-        onOpenContentStudio?.();
-        break;
+        onOpenContentStudio?.()
+        break
       case 'template-library':
-        onOpenTemplateLibrary?.();
-        break;
+        onOpenTemplateLibrary?.()
+        break
       case 'drafts':
-        onNavigate?.('drafts');
-        break;
+        router.push('/drafts')
+        break
       case 'calendar':
-        onNavigate?.('calendar');
-        break;
+        router.push('/calendar')
+        break
       default:
-        onNavigate?.(cardId);
+        onNavigate?.(cardId)
     }
-  };
+  }
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 24px 100px' }}>
-
+    <div
+      style={{
+        maxWidth: '1200px',
+        margin: '0 auto',
+        padding: '40px 24px 100px',
+      }}
+      className="dashboard-container"
+    >
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
@@ -132,19 +146,25 @@ export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTempl
         transition={{ duration: 0.4 }}
         style={{ marginBottom: '40px' }}
       >
-        <h1 style={{
-          fontSize: '32px',
-          fontWeight: '700',
-          color: '#111827',
-          marginBottom: '8px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px'
-        }}>
+        <h1
+          style={{
+            fontSize: '32px',
+            fontWeight: '700',
+            color: '#111827',
+            marginBottom: '8px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+          }}
+          className="dashboard-title"
+        >
           {greeting}, {userName}
           <span style={{ fontSize: '28px' }}>👋</span>
         </h1>
-        <p style={{ color: '#6b7280', fontSize: '16px' }}>
+        <p
+          style={{ color: '#6b7280', fontSize: '16px' }}
+          className="dashboard-subtitle"
+        >
           What would you like to create today?
         </p>
       </motion.div>
@@ -154,11 +174,12 @@ export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTempl
         variants={containerVariants}
         initial="hidden"
         animate="visible"
+        className="action-cards-row"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
           gap: '16px',
-          marginBottom: '48px'
+          marginBottom: '48px',
         }}
       >
         {ACTION_CARDS.map((card) => (
@@ -180,43 +201,47 @@ export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTempl
               transition: 'box-shadow 0.2s, border-color 0.2s',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.boxShadow = '0 8px 25px rgba(0, 0, 0, 0.08)';
-              e.currentTarget.style.borderColor = '#d1d5db';
+              e.currentTarget.style.boxShadow = '0 8px 25px rgba(0, 0, 0, 0.08)'
+              e.currentTarget.style.borderColor = '#d1d5db'
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.04)';
-              e.currentTarget.style.borderColor = '#e5e7eb';
+              e.currentTarget.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.04)'
+              e.currentTarget.style.borderColor = '#e5e7eb'
             }}
           >
             {/* Badge */}
             {card.badge && (
-              <span style={{
-                position: 'absolute',
-                top: '12px',
-                right: '12px',
-                background: card.badge === 'AI' ? '#fef3c7' : '#dcfce7',
-                color: card.badge === 'AI' ? '#d97706' : '#16a34a',
-                fontSize: '10px',
-                fontWeight: '700',
-                padding: '2px 8px',
-                borderRadius: '12px',
-                textTransform: 'uppercase',
-              }}>
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '12px',
+                  right: '12px',
+                  background: card.badge === 'AI' ? '#fef3c7' : '#dcfce7',
+                  color: card.badge === 'AI' ? '#d97706' : '#16a34a',
+                  fontSize: '10px',
+                  fontWeight: '700',
+                  padding: '2px 8px',
+                  borderRadius: '12px',
+                  textTransform: 'uppercase',
+                }}
+              >
                 {card.badge}
               </span>
             )}
 
             {/* Icon */}
-            <div style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '12px',
-              background: card.bgGradient,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: '16px',
-            }}>
+            <div
+              style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                background: card.bgGradient,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: '16px',
+              }}
+            >
               <i
                 className={`fa-solid ${card.icon}`}
                 style={{ color: card.color, fontSize: '20px' }}
@@ -224,19 +249,23 @@ export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTempl
             </div>
 
             {/* Text */}
-            <h3 style={{
-              fontSize: '15px',
-              fontWeight: '600',
-              color: '#111827',
-              marginBottom: '4px',
-            }}>
+            <h3
+              style={{
+                fontSize: '15px',
+                fontWeight: '600',
+                color: '#111827',
+                marginBottom: '4px',
+              }}
+            >
               {card.title}
             </h3>
-            <p style={{
-              fontSize: '13px',
-              color: '#9ca3af',
-              margin: 0,
-            }}>
+            <p
+              style={{
+                fontSize: '13px',
+                color: '#9ca3af',
+                margin: 0,
+              }}
+            >
               {card.description}
             </p>
           </motion.div>
@@ -249,15 +278,27 @@ export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTempl
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.3, duration: 0.4 }}
       >
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '20px'
-        }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '20px',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <i className="fa-solid fa-fire" style={{ color: '#ef4444', fontSize: '18px' }} />
-            <h2 style={{ fontSize: '20px', fontWeight: '600', color: '#111827', margin: 0 }}>
+            <i
+              className="fa-solid fa-fire"
+              style={{ color: '#ef4444', fontSize: '18px' }}
+            />
+            <h2
+              style={{
+                fontSize: '20px',
+                fontWeight: '600',
+                color: '#111827',
+                margin: 0,
+              }}
+            >
               Trending Now
             </h2>
           </div>
@@ -275,21 +316,27 @@ export default function Dashboard({ onNavigate, onOpenContentStudio, onOpenTempl
               gap: '6px',
             }}
           >
-            View all <i className="fa-solid fa-arrow-right" style={{ fontSize: '12px' }} />
+            View all{' '}
+            <i
+              className="fa-solid fa-arrow-right"
+              style={{ fontSize: '12px' }}
+            />
           </button>
         </div>
 
         {/* Trending Widget Container */}
-        <div style={{
-          background: 'white',
-          borderRadius: '16px',
-          border: '1px solid #e5e7eb',
-          overflow: 'hidden',
-          minHeight: '320px',
-        }}>
+        <div
+          style={{
+            background: 'white',
+            borderRadius: '16px',
+            border: '1px solid #e5e7eb',
+            overflow: 'hidden',
+            minHeight: '320px',
+          }}
+        >
           <TrendingWidget />
         </div>
       </motion.div>
     </div>
-  );
+  )
 }

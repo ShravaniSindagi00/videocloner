@@ -20,6 +20,7 @@ import CreativeBrief from '@/components/video/CreativeBrief';
 import RepurposeButton from '@/components/RepurposeButton';
 import useAuth from '@/hooks/useAuth';
 import VideoDetailSkeleton from '@/components/video/VideoDetailSkeleton';
+import ViralityAnalysis from '@/components/predict/ViralityAnalysis';
 
 export default function VideoDetailPage({ params }) {
   const { videoId } = use(params);
@@ -327,6 +328,10 @@ const pageLoading = authLoading || videoLoading;
 
             {activeSection === 'dna' && (
               <ViralDNA video={displayVideo} analysis={analysis} />
+            )}
+
+            {activeSection === 'analysis' && (
+              <ViralityAnalysis result={analysis} />
             )}
           </div>
         </div>
