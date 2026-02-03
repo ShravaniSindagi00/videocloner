@@ -1,10 +1,10 @@
-'use client';
-import Badge from '@/components/ui/Badge';
-import Button from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { useState } from 'react';
-import BlueprintWizard from './BlueprintWizard';
-import SceneBreakdownTable from './SceneBreakdownTable';
+'use client'
+import Badge from '@/components/ui/Badge'
+import Button from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { useState } from 'react'
+import BlueprintWizard from './BlueprintWizard'
+import SceneBreakdownTable from './SceneBreakdownTable'
 
 export default function BlueprintStudio({
   initialVideoUrl = '',
@@ -12,22 +12,22 @@ export default function BlueprintStudio({
   onAnalysisComplete,
 }) {
   // Mode: 'wizard' or 'manual'
-  const [mode, setMode] = useState(initialVideoUrl ? 'manual' : 'wizard');
+  const [mode, setMode] = useState(initialVideoUrl ? 'manual' : 'wizard')
 
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(1)
   const [formData, setFormData] = useState({
     videoUrl: initialVideoUrl,
     niche: initialNiche,
     audience: '',
-  });
-  const [jobId, setJobId] = useState(null);
-  const [progress, setProgress] = useState(0);
-  const [logs, setLogs] = useState([]);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState(null);
-  const [scriptTopic, setScriptTopic] = useState('');
-  const [generatedScript, setGeneratedScript] = useState(null);
-  const [isGeneratingScript, setIsGeneratingScript] = useState(false);
+  })
+  const [jobId, setJobId] = useState(null)
+  const [progress, setProgress] = useState(0)
+  const [logs, setLogs] = useState([])
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState(null)
+  const [scriptTopic, setScriptTopic] = useState('')
+  const [generatedScript, setGeneratedScript] = useState(null)
+  const [isGeneratingScript, setIsGeneratingScript] = useState(false)
 
   // Handle video selection from wizard
   const handleWizardVideoSelect = (videoUrl, niche) => {
@@ -35,25 +35,25 @@ export default function BlueprintStudio({
       videoUrl,
       niche: niche || formData.niche,
       audience: formData.audience,
-    });
-    setMode('manual');
-  };
+    })
+    setMode('manual')
+  }
 
   const startAnalysis = async () => {
-    if (!formData.videoUrl) return;
-    setStep(2);
-    setError(null);
-    setLogs(['Initializing...']);
+    if (!formData.videoUrl) return
+    setStep(2)
+    setError(null)
+    setLogs(['Initializing...'])
 
     try {
-      const videoIds = formData.videoUrl.split(',').map(s => {
-        let url = s.trim();
+      const videoIds = formData.videoUrl.split(',').map((s) => {
+        let url = s.trim()
 
         // Detection helper
-        const isTiktok = url.includes('tiktok.com');
-        const isInstagram = url.includes('instagram.com');
+        const isTiktok = url.includes('tiktok.com')
+        const isInstagram = url.includes('instagram.com')
         const isYoutube =
-          url.includes('youtube.com') || url.includes('youtu.be');
+          url.includes('youtube.com') || url.includes('youtu.be')
 
         if (isYoutube) {
           url = url
@@ -64,25 +64,25 @@ export default function BlueprintStudio({
             .replace('https://www.youtube.com/shorts/', '')
             .replace('http://www.youtube.com/shorts/', '')
             .replace('https://youtube.com/shorts/', '')
-            .replace('https://youtube.com/watch?v=', '');
-          url = url.split('?')[0].split('&')[0];
-          return { id: url, platform: 'youtube' };
+            .replace('https://youtube.com/watch?v=', '')
+          url = url.split('?')[0].split('&')[0]
+          return { id: url, platform: 'youtube' }
         }
 
         if (isTiktok) {
           // Extract TikTok video ID or pass full URL if needed
           // Usually: https://www.tiktok.com/@user/video/123456789
-          return { id: url, platform: 'tiktok' };
+          return { id: url, platform: 'tiktok' }
         }
 
         if (isInstagram) {
           // Extract Instagram ID or pass full URL
           // Usually: https://www.instagram.com/reels/ABCD/
-          return { id: url, platform: 'instagram' };
+          return { id: url, platform: 'instagram' }
         }
 
-        return { id: url, platform: 'youtube' }; // Fallback
-      });
+        return { id: url, platform: 'youtube' } // Fallback
+      })
 
       const res = await fetch('/api/blueprint/create', {
         method: 'POST',
@@ -92,55 +92,55 @@ export default function BlueprintStudio({
           niche: formData.niche,
           context: { audience: formData.audience },
         }),
-      });
-      const data = await res.json();
+      })
+      const data = await res.json()
       if (data.success) {
-        setJobId(data.job.id);
-        pollStatus(data.job.id);
+        setJobId(data.job.id)
+        pollStatus(data.job.id)
       } else {
-        setError(data.error);
-        setStep(1);
+        setError(data.error)
+        setStep(1)
       }
     } catch (e) {
-      setError(e.message);
-      setStep(1);
+      setError(e.message)
+      setStep(1)
     }
-  };
+  }
 
-  const pollStatus = async id => {
+  const pollStatus = async (id) => {
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/blueprint/status/${id}`);
-        const data = await res.json();
+        const res = await fetch(`/api/blueprint/status/${id}`)
+        const data = await res.json()
         if (data.success) {
           const {
             status,
             progress,
             logs: newLogs,
             result: jobResult,
-          } = data.job;
-          setProgress(progress);
-          setLogs(newLogs.map(l => l.message));
+          } = data.job
+          setProgress(progress)
+          setLogs(newLogs.map((l) => l.message))
           if (status === 'ready') {
-            clearInterval(interval);
-            setResult(jobResult);
-            setStep(3);
+            clearInterval(interval)
+            setResult(jobResult)
+            setStep(3)
 
-            onAnalysisComplete?.(jobResult);
+            onAnalysisComplete?.(jobResult)
           } else if (status === 'failed') {
-            clearInterval(interval);
-            setError(data.job.error || 'Job failed');
-            setStep(1);
+            clearInterval(interval)
+            setError(data.job.error || 'Job failed')
+            setStep(1)
           }
         }
       } catch (e) {
-        console.error('Polling error', e);
+        console.error('Polling error', e)
       }
-    }, 1500);
-  };
+    }, 1500)
+  }
 
   const generateScript = async () => {
-    setIsGeneratingScript(true);
+    setIsGeneratingScript(true)
     try {
       const res = await fetch('/api/script/generate', {
         method: 'POST',
@@ -151,79 +151,44 @@ export default function BlueprintStudio({
           niche: formData.niche,
           audience: formData.audience,
         }),
-      });
-      const data = await res.json();
+      })
+      const data = await res.json()
       if (data.success) {
-        setGeneratedScript(data.script);
-        setStep(4);
+        setGeneratedScript(data.script)
+        setStep(4)
       }
     } catch (e) {
-      console.error(e);
-      setError('Failed to generate script');
+      console.error(e)
+      setError('Failed to generate script')
     } finally {
-      setIsGeneratingScript(false);
+      setIsGeneratingScript(false)
     }
-  };
+  }
 
   const handleSceneUpdate = (sceneNum, updates) => {
-    if (!result) return;
-    const newScenes = result.scenes.map(s =>
-      s.sceneNumber === sceneNum ? { ...s, ...updates } : s
-    );
-    setResult({ ...result, scenes: newScenes });
-  };
+    if (!result) return
+    const newScenes = result.scenes.map((s) =>
+      s.sceneNumber === sceneNum ? { ...s, ...updates } : s,
+    )
+    setResult({ ...result, scenes: newScenes })
+  }
 
   return (
-    <div
-      className='view-container'
-      style={{ padding: '32px', maxWidth: '1400px', margin: '0 auto' }}
-    >
+    <div className="blueprint-container">
       {/* Header */}
-      <div style={{ marginBottom: 32 }}>
-        <h1
-          style={{
-            fontSize: 32,
-            fontWeight: 700,
-            display: 'flex',
-            gap: 16,
-            alignItems: 'center',
-            color: '#111827',
-            marginBottom: 8,
-          }}
-        >
-          <span
-            style={{
-              background: 'linear-gradient(135deg, #a855f7 0%, #6366f1 100%)',
-              width: 52,
-              height: 52,
-              borderRadius: 14,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#fff',
-              fontSize: 22,
-              boxShadow: '0 8px 24px rgba(168,85,247,0.25)',
-            }}
-          >
-            <i className='fa-solid fa-wand-magic-sparkles' />
-          </span>
-          Blueprint Studio
-        </h1>
-        <p style={{ fontSize: 14, color: '#6b7280', marginLeft: 68 }}>
-          Reverse-engineer viral structures into actionable scripts
-        </p>
+      <div className="blueprint-header">
+        <span className="blueprint-header-icon">
+          <i className="fa-solid fa-wand-magic-sparkles" />
+        </span>
+        <div className="blueprint-header-text">
+          <h1>Blueprint Studio</h1>
+          <p>Reverse-engineer viral structures into actionable scripts</p>
+        </div>
       </div>
 
       {/* Mode Toggle - Only show when on step 1 */}
       {step === 1 && (
-        <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            marginBottom: 24,
-            justifyContent: 'center',
-          }}
-        >
+        <div className="blueprint-mode-toggle">
           <button
             onClick={() => setMode('wizard')}
             style={{
@@ -244,7 +209,7 @@ export default function BlueprintStudio({
               transition: 'all 0.2s',
             }}
           >
-            <i className='fa-solid fa-wand-sparkles'></i>
+            <i className="fa-solid fa-wand-sparkles"></i>
             AI Wizard
           </button>
           <button
@@ -267,7 +232,7 @@ export default function BlueprintStudio({
               transition: 'all 0.2s',
             }}
           >
-            <i className='fa-solid fa-sliders'></i>
+            <i className="fa-solid fa-sliders"></i>
             Manual Entry
           </button>
         </div>
@@ -283,17 +248,7 @@ export default function BlueprintStudio({
 
       {/* Step 1: Manual Input Form */}
       {step === 1 && mode === 'manual' && (
-        <div
-          style={{
-            background: '#fff',
-            borderRadius: 16,
-            border: '1px solid #e5e7eb',
-            padding: 40,
-            boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-            maxWidth: 800,
-            margin: '0 auto',
-          }}
-        >
+        <div className="blueprint-manual-form">
           <div
             style={{
               display: 'flex',
@@ -315,7 +270,7 @@ export default function BlueprintStudio({
                 fontSize: 16,
               }}
             >
-              <i className='fa-solid fa-gear' />
+              <i className="fa-solid fa-gear" />
             </div>
             <div>
               <h3
@@ -346,15 +301,15 @@ export default function BlueprintStudio({
                 }}
               >
                 <i
-                  className='fa-solid fa-link mr-2'
+                  className="fa-solid fa-link mr-2"
                   style={{ color: '#6366f1' }}
                 ></i>
                 Source Video URL (YouTube, TikTok, or Instagram)
               </label>
               <Input
-                placeholder='https://...'
+                placeholder="https://..."
                 value={formData.videoUrl}
-                onChange={e =>
+                onChange={(e) =>
                   setFormData({ ...formData, videoUrl: e.target.value })
                 }
               />
@@ -383,9 +338,9 @@ export default function BlueprintStudio({
                   Niche
                 </label>
                 <Input
-                  placeholder='e.g. Tech Review, Fitness'
+                  placeholder="e.g. Tech Review, Fitness"
                   value={formData.niche}
-                  onChange={e =>
+                  onChange={(e) =>
                     setFormData({ ...formData, niche: e.target.value })
                   }
                 />
@@ -403,9 +358,9 @@ export default function BlueprintStudio({
                   Target Audience
                 </label>
                 <Input
-                  placeholder='e.g. Beginners, Prosumers'
+                  placeholder="e.g. Beginners, Prosumers"
                   value={formData.audience}
-                  onChange={e =>
+                  onChange={(e) =>
                     setFormData({ ...formData, audience: e.target.value })
                   }
                 />
@@ -423,7 +378,7 @@ export default function BlueprintStudio({
                   fontSize: 13,
                 }}
               >
-                <i className='fa-solid fa-circle-exclamation mr-2'></i>
+                <i className="fa-solid fa-circle-exclamation mr-2"></i>
                 {error}
               </div>
             )}
@@ -431,9 +386,9 @@ export default function BlueprintStudio({
             <Button
               onClick={startAnalysis}
               disabled={!formData.videoUrl}
-              variant='primary'
+              variant="primary"
               fullWidth
-              icon='fa-solid fa-play'
+              icon="fa-solid fa-play"
             >
               Analyze Structure
             </Button>
@@ -443,18 +398,7 @@ export default function BlueprintStudio({
 
       {/* Step 2: Processing */}
       {step === 2 && (
-        <div
-          style={{
-            background: '#fff',
-            borderRadius: 16,
-            border: '1px solid #e5e7eb',
-            padding: 48,
-            boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-            maxWidth: 600,
-            margin: '0 auto',
-            textAlign: 'center',
-          }}
-        >
+        <div className="blueprint-processing-card">
           <div
             style={{
               width: 80,
@@ -546,23 +490,9 @@ export default function BlueprintStudio({
       {step === 3 && result && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           {/* Summary Cards */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 380px',
-              gap: 24,
-            }}
-          >
+          <div className="blueprint-results-grid">
             {/* Video Info Card */}
-            <div
-              style={{
-                background: '#fff',
-                borderRadius: 16,
-                border: '1px solid #e5e7eb',
-                padding: 32,
-                boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-              }}
-            >
+            <div className="blueprint-video-dna-card">
               <h3
                 style={{
                   fontSize: 14,
@@ -573,7 +503,7 @@ export default function BlueprintStudio({
                   marginBottom: 16,
                 }}
               >
-                <i className='fa-solid fa-dna mr-2'></i>Video DNA Analysis
+                <i className="fa-solid fa-dna mr-2"></i>Video DNA Analysis
               </h3>
               <div style={{ marginBottom: 20 }}>
                 <div
@@ -592,14 +522,14 @@ export default function BlueprintStudio({
                   {result.sourceVideo.title}
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <Badge variant='default' size='sm'>
+                  <Badge variant="default" size="sm">
                     {result.scenes.length} Scenes
                   </Badge>
-                  <Badge variant='default' size='sm'>
+                  <Badge variant="default" size="sm">
                     {result.sourceVideo.duration}s Duration
                   </Badge>
                   {result.heatmap && (
-                    <Badge variant='success' size='sm'>
+                    <Badge variant="success" size="sm">
                       Retention Data
                     </Badge>
                   )}
@@ -636,17 +566,7 @@ export default function BlueprintStudio({
             </div>
 
             {/* Action Card */}
-            <div
-              style={{
-                background: 'linear-gradient(135deg, #020617, #1e293b)',
-                color: '#fff',
-                borderRadius: 16,
-                padding: 28,
-                boxShadow: '0 20px 40px rgba(15,23,42,.2)',
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
+            <div className="blueprint-generate-card">
               <h3
                 style={{
                   fontSize: 13,
@@ -658,7 +578,7 @@ export default function BlueprintStudio({
                   gap: 8,
                 }}
               >
-                <i className='fa-solid fa-wand-sparkles'></i>Generate Script
+                <i className="fa-solid fa-wand-sparkles"></i>Generate Script
               </h3>
               <div style={{ marginBottom: 16 }}>
                 <label
@@ -673,9 +593,9 @@ export default function BlueprintStudio({
                   Remix Topic
                 </label>
                 <Input
-                  placeholder='e.g. My new video topic'
+                  placeholder="e.g. My new video topic"
                   value={scriptTopic}
-                  onChange={e => setScriptTopic(e.target.value)}
+                  onChange={(e) => setScriptTopic(e.target.value)}
                 />
               </div>
               <button
@@ -703,9 +623,9 @@ export default function BlueprintStudio({
                 }}
               >
                 {isGeneratingScript ? (
-                  <i className='fa-solid fa-spinner fa-spin'></i>
+                  <i className="fa-solid fa-spinner fa-spin"></i>
                 ) : (
-                  <i className='fa-solid fa-wand-magic-sparkles'></i>
+                  <i className="fa-solid fa-wand-magic-sparkles"></i>
                 )}
                 {isGeneratingScript ? 'Generating...' : 'Generate Script'}
               </button>
@@ -720,7 +640,7 @@ export default function BlueprintStudio({
                   cursor: 'pointer',
                 }}
               >
-                <i className='fa-solid fa-download mr-2'></i>Export Analysis
+                <i className="fa-solid fa-download mr-2"></i>Export Analysis
               </button>
             </div>
           </div>
@@ -733,15 +653,7 @@ export default function BlueprintStudio({
 
           {/* Retention Heatmap */}
           {result.heatmap && (
-            <div
-              style={{
-                background: '#fff',
-                borderRadius: 16,
-                border: '1px solid #e5e7eb',
-                padding: 32,
-                boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-              }}
-            >
+            <div className="blueprint-retention-card">
               <h3
                 style={{
                   fontSize: 12,
@@ -752,17 +664,10 @@ export default function BlueprintStudio({
                   marginBottom: 20,
                 }}
               >
-                <i className='fa-solid fa-chart-area mr-2'></i>Retention
+                <i className="fa-solid fa-chart-area mr-2"></i>Retention
                 Interest Proxy
               </h3>
-              <div
-                style={{
-                  height: 80,
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  gap: 2,
-                }}
-              >
+              <div className="blueprint-retention-chart">
                 {result.heatmap.map((val, i) => (
                   <div
                     key={i}
@@ -784,7 +689,7 @@ export default function BlueprintStudio({
 
       {/* Step 4: Generated Script */}
       {step === 4 && generatedScript && (
-        <div style={{ maxWidth: 900, margin: '0 auto' }}>
+        <div className="blueprint-script-container">
           <div
             style={{
               background: '#fff',
@@ -806,7 +711,7 @@ export default function BlueprintStudio({
               <h3 style={{ fontSize: 18, fontWeight: 700, color: '#111827' }}>
                 Generated Script
               </h3>
-              <Badge variant='purple' size='md'>
+              <Badge variant="purple" size="md">
                 {scriptTopic}
               </Badge>
             </div>
@@ -837,11 +742,11 @@ export default function BlueprintStudio({
               marginTop: 20,
             }}
           >
-            <Button variant='ghost' onClick={() => setStep(3)}>
-              <i className='fa-solid fa-arrow-left mr-2'></i>Back to Blueprint
+            <Button variant="ghost" onClick={() => setStep(3)}>
+              <i className="fa-solid fa-arrow-left mr-2"></i>Back to Blueprint
             </Button>
-            <Button variant='success'>
-              <i className='fa-solid fa-save mr-2'></i>Save to Projects
+            <Button variant="success">
+              <i className="fa-solid fa-save mr-2"></i>Save to Projects
             </Button>
           </div>
         </div>
@@ -855,5 +760,5 @@ export default function BlueprintStudio({
         }
       `}</style>
     </div>
-  );
+  )
 }

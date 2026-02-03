@@ -1,49 +1,120 @@
-'use client';
+'use client'
 
-import { Suspense, useState, useEffect } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Storage } from '@/lib/storage';
+import { Suspense, useState, useEffect } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Storage } from '@/lib/storage'
 
-const DASHBOARD_VIEWS = ['dashboard', 'trend-radar', 'videos', 'outliers', 'channels', 'daily-ideas', 'keywords', 'audit', 'optimize', 'audience-insights'];
+const DASHBOARD_VIEWS = [
+  'dashboard',
+  'trend-radar',
+  'videos',
+  'outliers',
+  'channels',
+  'daily-ideas',
+  'keywords',
+  'audit',
+  'optimize',
+  'audience-insights',
+]
 
 // Navigation item configuration - ALL items now have colors for consistency
 const CORE_NAV_ITEMS = [
   { id: 'dashboard', icon: 'fa-house', label: 'Home', color: '#6366f1' },
-  { id: 'channels', icon: 'fa-user-group', label: 'Channels', color: '#3b82f6' },
+  {
+    id: 'channels',
+    icon: 'fa-user-group',
+    label: 'Channels',
+    color: '#3b82f6',
+  },
   { id: 'videos', icon: 'fa-video', label: 'Videos', color: '#22c55e' },
-  { id: 'watchlist', icon: 'fa-binoculars', label: 'Watchlist', color: '#f59e0b' },
+  {
+    id: 'watchlist',
+    icon: 'fa-binoculars',
+    label: 'Watchlist',
+    color: '#f59e0b',
+  },
   { id: 'keywords', icon: 'fa-key', label: 'Keywords', color: '#8b5cf6' },
-];
+]
 
 // Channel Audit with nested Optimize
 const AUDIT_SECTION = {
-  parent: { id: 'audit', icon: 'fa-clipboard-check', label: 'Channel Audit', color: '#3b82f6' },
+  parent: {
+    id: 'audit',
+    icon: 'fa-clipboard-check',
+    label: 'Channel Audit',
+    color: '#3b82f6',
+  },
   children: [
-    { id: 'audience-insights', icon: 'fa-users-viewfinder', label: 'Audience Insights', color: '#10b981' },
-    { id: 'optimize', icon: 'fa-wand-magic-sparkles', label: 'Optimize', color: '#db2777' },
-  ]
-};
+    {
+      id: 'audience-insights',
+      icon: 'fa-users-viewfinder',
+      label: 'Audience Insights',
+      color: '#10b981',
+    },
+    {
+      id: 'optimize',
+      icon: 'fa-wand-magic-sparkles',
+      label: 'Optimize',
+      color: '#db2777',
+    },
+  ],
+}
 
 const MORE_TOOLS_ITEMS = [
   { id: 'new-chat', icon: 'fa-comments', label: 'New Chat', color: '#10b981' },
-  { id: 'outliers', icon: 'fa-chart-line', label: 'Outliers', color: '#ef4444' },
-  { id: 'trend-radar', icon: 'fa-tower-broadcast', label: 'Trend Radar', color: '#06b6d4' },
-  { id: 'daily-ideas', icon: 'fa-lightbulb', label: 'Daily Ideas', color: '#eab308' },
-  { id: 'predict', icon: 'fa-wand-sparkles', label: 'Predict', color: '#8b5cf6' },
-  { id: 'blueprint-studio', icon: 'fa-wand-magic-sparkles', label: 'Blueprint Studio', color: '#a855f7' },
+  {
+    id: 'outliers',
+    icon: 'fa-chart-line',
+    label: 'Outliers',
+    color: '#ef4444',
+  },
+  {
+    id: 'trend-radar',
+    icon: 'fa-tower-broadcast',
+    label: 'Trend Radar',
+    color: '#06b6d4',
+  },
+  {
+    id: 'daily-ideas',
+    icon: 'fa-lightbulb',
+    label: 'Daily Ideas',
+    color: '#eab308',
+  },
+  {
+    id: 'predict',
+    icon: 'fa-wand-sparkles',
+    label: 'Predict',
+    color: '#8b5cf6',
+  },
+  {
+    id: 'blueprint-studio',
+    icon: 'fa-wand-magic-sparkles',
+    label: 'Blueprint Studio',
+    color: '#a855f7',
+  },
   { id: 'drafts', icon: 'fa-inbox', label: 'Drafts', color: '#f97316' },
-  { id: 'calendar', icon: 'fa-calendar-days', label: 'Calendar', color: '#14b8a6' },
+  {
+    id: 'calendar',
+    icon: 'fa-calendar-days',
+    label: 'Calendar',
+    color: '#14b8a6',
+  },
   { id: 'feeds', icon: 'fa-rss', label: 'RSS Feeds', color: '#f59e0b' },
   { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
-  { id: 'transcripts', icon: 'fa-microphone-lines', label: 'Transcriber Lab', color: '#6366f1' },
+  {
+    id: 'transcripts',
+    icon: 'fa-microphone-lines',
+    label: 'Transcriber Lab',
+    color: '#6366f1',
+  },
   { id: 'brand-kit', icon: 'fa-palette', label: 'Brand Kit', color: '#ec4899' },
-];
+]
 
 const PROFILE_ITEMS = [
   { id: 'my-social', icon: 'fa-link', label: 'My Social', color: '#3b82f6' },
   { id: 'my-style', icon: 'fa-pen-nib', label: 'My Style', color: '#8b5cf6' },
-];
+]
 
 function NavigationContent({
   currentView,
@@ -52,35 +123,60 @@ function NavigationContent({
   isCollapsed,
   onToggle,
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const activeView = searchParams?.get('view') || null;
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const activeView = searchParams?.get('view') || null
 
   // Persist accordion states - initialize with false to avoid hydration mismatch
-  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
-  const [auditOpen, setAuditOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false)
+  const [auditOpen, setAuditOpen] = useState(false)
+  const [mounted, setMounted] = useState(false)
+  const [isMobileOpen, setIsMobileOpen] = useState(false)
 
   // Load accordion states from localStorage after mount (client-side only)
   useEffect(() => {
-    setMoreToolsOpen(Storage.get('nav_more_tools_open', false));
-    setAuditOpen(Storage.get('nav_audit_open', false));
-    setMounted(true);
-  }, []);
+    setMoreToolsOpen(Storage.get('nav_more_tools_open', false))
+    setAuditOpen(Storage.get('nav_audit_open', false))
+    setMounted(true)
+  }, [])
 
   // Persist accordion states when they change (but only after initial mount)
-  useEffect(() => { if (mounted) Storage.set('nav_more_tools_open', moreToolsOpen); }, [moreToolsOpen, mounted]);
-  useEffect(() => { if (mounted) Storage.set('nav_audit_open', auditOpen); }, [auditOpen, mounted]);
+  useEffect(() => {
+    if (mounted) Storage.set('nav_more_tools_open', moreToolsOpen)
+  }, [moreToolsOpen, mounted])
+  useEffect(() => {
+    if (mounted) Storage.set('nav_audit_open', auditOpen)
+  }, [auditOpen, mounted])
+
+  // Close mobile menu when navigation happens
+  useEffect(() => {
+    setIsMobileOpen(false)
+  }, [pathname, activeView])
+
+  // Prevent body scroll when mobile menu is open
+  useEffect(() => {
+    if (isMobileOpen) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [isMobileOpen])
 
   const handleNavigation = (view) => {
+    // Close mobile sidebar immediately when navigation item is clicked
+    setIsMobileOpen(false)
+
     if (DASHBOARD_VIEWS.includes(view)) {
       if (pathname !== '/') {
-        router.push(`/?view=${view}`);
+        router.push(`/?view=${view}`)
       } else {
-        onNavigate?.(view);
+        onNavigate?.(view)
       }
-      return;
+      return
     }
 
     const routes = {
@@ -96,19 +192,19 @@ function NavigationContent({
       'brand-kit': '/brand-kit',
       'blueprint-studio': '/blueprint-studio',
       transcripts: '/transcripts',
-    };
-
-    if (routes[view]) {
-      router.push(routes[view]);
-      return;
     }
 
-    onNavigate?.(view);
-  };
+    if (routes[view]) {
+      router.push(routes[view])
+      return
+    }
+
+    onNavigate?.(view)
+  }
 
   const isActive = (view) => {
     if (pathname === '/') {
-      return activeView === view || currentView === view;
+      return activeView === view || currentView === view
     }
 
     const routeMap = {
@@ -124,20 +220,26 @@ function NavigationContent({
       feeds: '/feeds',
       'brand-kit': '/brand-kit',
       'blueprint-studio': '/blueprint-studio',
-    };
+    }
 
     // Special handling for audience-insights which is a query param on home
     if (view === 'audience-insights') {
-      return activeView === 'audience-insights' || currentView === 'audience-insights';
+      return (
+        activeView === 'audience-insights' ||
+        currentView === 'audience-insights'
+      )
     }
 
     // Special handling for audit if url has view=audit
     if (view === 'audit') {
-      return activeView === 'audit' || currentView === 'audit';
+      return activeView === 'audit' || currentView === 'audit'
     }
 
-    return pathname === routeMap[view] || (routeMap[view] && pathname.startsWith(routeMap[view] + '/'));
-  };
+    return (
+      pathname === routeMap[view] ||
+      (routeMap[view] && pathname.startsWith(routeMap[view] + '/'))
+    )
+  }
 
   // NavItem with micro-animation on hover
   const NavItem = ({ item, nested = false }) => (
@@ -157,7 +259,7 @@ function NavigationContent({
       />
       <span>{item.label}</span>
     </motion.button>
-  );
+  )
 
   // Accordion trigger with arrow
   const AccordionTrigger = ({ label, icon, color, isOpen, onClick }) => (
@@ -181,120 +283,179 @@ function NavigationContent({
         transition={{ duration: 0.2 }}
       />
     </motion.button>
-  );
+  )
 
   return (
-    <nav className={`sidebar-nav ${isCollapsed ? 'collapsed' : ''}`}>
-      {/* Header */}
-      <div className="nav-header">
-        <h1 className="nav-logo">Channels Analytics</h1>
-        <button className="nav-toggle-btn" onClick={onToggle} aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-          <i className="fa-solid fa-chevron-left" />
-        </button>
-      </div>
+    <>
+      {/* Mobile Hamburger Button */}
+      <button
+        className="mobile-hamburger"
+        onClick={() => setIsMobileOpen(!isMobileOpen)}
+        aria-label="Toggle menu"
+        style={{
+          display: 'none',
+          position: 'fixed',
+          top: '16px',
+          left: '16px',
+          zIndex: 1001,
+          width: '44px',
+          height: '44px',
+          background: 'white',
+          border: '1px solid #e5e7eb',
+          borderRadius: '8px',
+          cursor: 'pointer',
+          alignItems: 'center',
+          justifyContent: 'center',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+          transition: 'all 0.2s',
+        }}
+      >
+        <i
+          className={`fa-solid ${isMobileOpen ? 'fa-times' : 'fa-bars'}`}
+          style={{ fontSize: '18px', color: '#111827' }}
+        />
+      </button>
 
-      {/* Navigation Items */}
-      <div className="nav-items">
-        {/* Core Items */}
-        {CORE_NAV_ITEMS.map(item => (
-          <NavItem key={item.id} item={item} />
-        ))}
-
-        {/* Channel Audit with nested Optimize */}
-        <AccordionTrigger
-          label={AUDIT_SECTION.parent.label}
-          icon={AUDIT_SECTION.parent.icon}
-          color={AUDIT_SECTION.parent.color}
-          isOpen={auditOpen}
-          onClick={() => {
-            if (!auditOpen) {
-              handleNavigation('audit'); // Navigate to audit when opening
-            }
-            setAuditOpen(!auditOpen);
+      {/* Mobile Overlay */}
+      {isMobileOpen && (
+        <div
+          className="mobile-overlay"
+          onClick={() => setIsMobileOpen(false)}
+          style={{
+            display: 'none',
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0, 0, 0, 0.5)',
+            zIndex: 999,
+            animation: 'fadeIn 0.2s ease',
           }}
         />
-        <AnimatePresence>
-          {auditOpen && (
-            <motion.div
-              className="nav-accordion-content"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2, ease: 'easeInOut' }}
-            >
-              {AUDIT_SECTION.children.map(item => (
-                <NavItem key={item.id} item={item} nested />
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
+      )}
 
-        {/* Divider */}
-        <div className="nav-divider" />
+      <nav
+        className={`sidebar-nav ${isCollapsed ? 'collapsed' : ''} ${isMobileOpen ? 'mobile-open' : ''}`}
+      >
+        {/* Header */}
+        <div className="nav-header">
+          <h1 className="nav-logo">Channels Analytics</h1>
+          <button
+            className="nav-toggle-btn"
+            onClick={onToggle}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <i className="fa-solid fa-chevron-left" />
+          </button>
+        </div>
 
-        {/* More Tools Accordion */}
-        <AccordionTrigger
-          label="More Tools"
-          icon="fa-toolbox"
-          color="#6b7280"
-          isOpen={moreToolsOpen}
-          onClick={() => setMoreToolsOpen(!moreToolsOpen)}
-        />
-        <AnimatePresence>
-          {moreToolsOpen && (
-            <motion.div
-              className="nav-accordion-content"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2, ease: 'easeInOut' }}
-            >
-              {MORE_TOOLS_ITEMS.map(item => (
-                <NavItem key={item.id} item={item} nested />
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {/* Navigation Items */}
+        <div className="nav-items">
+          {/* Core Items */}
+          {CORE_NAV_ITEMS.map((item) => (
+            <NavItem key={item.id} item={item} />
+          ))}
 
-        {/* Divider */}
-        <div className="nav-divider" />
+          {/* Channel Audit with nested Optimize */}
+          <AccordionTrigger
+            label={AUDIT_SECTION.parent.label}
+            icon={AUDIT_SECTION.parent.icon}
+            color={AUDIT_SECTION.parent.color}
+            isOpen={auditOpen}
+            onClick={() => {
+              if (!auditOpen) {
+                handleNavigation('audit') // Navigate to audit when opening
+              }
+              setAuditOpen(!auditOpen)
+            }}
+          />
+          <AnimatePresence>
+            {auditOpen && (
+              <motion.div
+                className="nav-accordion-content"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: 'easeInOut' }}
+              >
+                {AUDIT_SECTION.children.map((item) => (
+                  <NavItem key={item.id} item={item} nested />
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-        {/* Profile Items */}
-        {PROFILE_ITEMS.map(item => (
-          <NavItem key={item.id} item={item} />
-        ))}
-      </div>
+          {/* Divider */}
+          <div className="nav-divider" />
 
-      {/* Footer */}
-      <div className="nav-footer">
-        <motion.button
-          className="nav-item"
-          onClick={async () => {
-            try {
-              await fetch('/api/auth/logout', { method: 'POST' });
-              router.push('/sign-in');
-            } catch (err) {
-              console.error('Logout failed', err);
-            }
-          }}
-          whileHover={{ x: 4 }}
-          whileTap={{ scale: 0.98 }}
-        >
-          <i className="fa-solid fa-right-from-bracket" style={{ color: '#ef4444' }} />
-          <span>Log Out</span>
-        </motion.button>
-        <motion.button
-          className="nav-item"
-          onClick={onOpenSettings}
-          whileHover={{ x: 4 }}
-          whileTap={{ scale: 0.98 }}
-        >
-          <i className="fa-solid fa-gear" style={{ color: '#6b7280' }} />
-          <span>Settings</span>
-        </motion.button>
-      </div>
-    </nav>
-  );
+          {/* More Tools Accordion */}
+          <AccordionTrigger
+            label="More Tools"
+            icon="fa-toolbox"
+            color="#6b7280"
+            isOpen={moreToolsOpen}
+            onClick={() => setMoreToolsOpen(!moreToolsOpen)}
+          />
+          <AnimatePresence>
+            {moreToolsOpen && (
+              <motion.div
+                className="nav-accordion-content"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: 'easeInOut' }}
+              >
+                {MORE_TOOLS_ITEMS.map((item) => (
+                  <NavItem key={item.id} item={item} nested />
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Divider */}
+          <div className="nav-divider" />
+
+          {/* Profile Items */}
+          {PROFILE_ITEMS.map((item) => (
+            <NavItem key={item.id} item={item} />
+          ))}
+        </div>
+
+        {/* Footer */}
+        <div className="nav-footer">
+          <motion.button
+            className="nav-item"
+            onClick={async () => {
+              try {
+                await fetch('/api/auth/logout', { method: 'POST' })
+                router.push('/sign-in')
+              } catch (err) {
+                console.error('Logout failed', err)
+              }
+            }}
+            whileHover={{ x: 4 }}
+            whileTap={{ scale: 0.98 }}
+          >
+            <i
+              className="fa-solid fa-right-from-bracket"
+              style={{ color: '#ef4444' }}
+            />
+            <span>Log Out</span>
+          </motion.button>
+          <motion.button
+            className="nav-item"
+            onClick={onOpenSettings}
+            whileHover={{ x: 4 }}
+            whileTap={{ scale: 0.98 }}
+          >
+            <i className="fa-solid fa-gear" style={{ color: '#6b7280' }} />
+            <span>Settings</span>
+          </motion.button>
+        </div>
+      </nav>
+    </>
+  )
 }
 
 export default function Navigation(props) {
@@ -302,7 +463,7 @@ export default function Navigation(props) {
     <Suspense fallback={<NavigationSkeleton {...props} />}>
       <NavigationContent {...props} />
     </Suspense>
-  );
+  )
 }
 
 function NavigationSkeleton({ isCollapsed, onToggle, onOpenSettings }) {
@@ -315,7 +476,7 @@ function NavigationSkeleton({ isCollapsed, onToggle, onOpenSettings }) {
         </button>
       </div>
       <div className="nav-items">
-        {[1, 2, 3, 4, 5].map(i => (
+        {[1, 2, 3, 4, 5].map((i) => (
           <div key={i} className="nav-item-skeleton" />
         ))}
       </div>
@@ -326,5 +487,5 @@ function NavigationSkeleton({ isCollapsed, onToggle, onOpenSettings }) {
         </button>
       </div>
     </nav>
-  );
+  )
 }

@@ -1,39 +1,56 @@
-'use client';
+'use client'
 
-import { useState } from 'react';
-import Navigation from './Navigation';
-import SettingsModal from './SettingsModal';
-import IdeaInbox from './IdeaInbox';
-import ContentIdeaWidget from './ContentIdeaWidget';
-import { OnboardingWizard, useOnboarding } from './onboarding';
+import { useState, useEffect } from 'react'
+import Navigation from './Navigation'
+import SettingsModal from './SettingsModal'
+import IdeaInbox from './IdeaInbox'
+import ContentIdeaWidget from './ContentIdeaWidget'
+import { OnboardingWizard, useOnboarding } from './onboarding'
 
 export default function Layout({ children, currentView, onNavigate }) {
-  const { shouldShow: showOnboarding, resetOnboarding } = useOnboarding();
+  const { shouldShow: showOnboarding, resetOnboarding } = useOnboarding()
   // Use lazy initializer to read from localStorage
   const [settings, setSettings] = useState(() => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('sa_settings');
+      const saved = localStorage.getItem('sa_settings')
       if (saved) {
         try {
-          return JSON.parse(saved);
+          return JSON.parse(saved)
         } catch (e) {
-          console.error('Error parsing settings:', e);
+          console.error('Error parsing settings:', e)
         }
       }
     }
-    return { viralThreshold: 3.0, viralMinViews: 2000 };
-  });
-  const [showSettings, setShowSettings] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const [showIdeaInbox, setShowIdeaInbox] = useState(true); // Always available, starts minimized
+    return { viralThreshold: 3.0, viralMinViews: 2000 }
+  })
+  const [showSettings, setShowSettings] = useState(false)
+  const [isCollapsed, setIsCollapsed] = useState(false)
+  const [showIdeaInbox, setShowIdeaInbox] = useState(true) // Always available, starts minimized
+  const [isMobile, setIsMobile] = useState(false)
+
+  // Check screen size for responsive behavior
+  useEffect(() => {
+    const checkMobile = () => {
+      const mobile = window.innerWidth < 768
+      setIsMobile(mobile)
+      // On mobile, always collapse sidebar by default
+      if (mobile) {
+        setIsCollapsed(true)
+      }
+    }
+
+    checkMobile()
+    window.addEventListener('resize', checkMobile)
+    return () => window.removeEventListener('resize', checkMobile)
+  }, [])
 
   const saveSettings = (newSettings) => {
-    setSettings(newSettings);
+    setSettings(newSettings)
     if (typeof window !== 'undefined') {
-      localStorage.setItem('sa_settings', JSON.stringify(newSettings));
+      localStorage.setItem('sa_settings', JSON.stringify(newSettings))
     }
-    setShowSettings(false);
-  };
+    setShowSettings(false)
+  }
 
   return (
     <div className="app-container">
@@ -48,7 +65,10 @@ export default function Layout({ children, currentView, onNavigate }) {
         {children}
       </div>
 
-      <IdeaInbox isOpen={showIdeaInbox} onToggle={() => setShowIdeaInbox(!showIdeaInbox)} />
+      <IdeaInbox
+        isOpen={showIdeaInbox}
+        onToggle={() => setShowIdeaInbox(!showIdeaInbox)}
+      />
       <ContentIdeaWidget niche="social media" />
 
       {/* Onboarding for first-time users */}
@@ -66,6 +86,5 @@ export default function Layout({ children, currentView, onNavigate }) {
         onSave={saveSettings}
       />
     </div>
-  );
+  )
 }
-
