@@ -130,7 +130,7 @@ export function useVideoDetail(videoId, userId) {
 
         setVideo(mappedVideo);
 
-        fetchAnalysis(mappedVideo);
+        // fetchAnalysis(mappedVideo); // REMOVED auto-trigger
       } catch (error) {
         console.error("Error fetching video detail:", error);
         setVideo(null);
@@ -140,13 +140,14 @@ export function useVideoDetail(videoId, userId) {
     }
 
     fetchData();
-  }, [videoId, userId, fetchAnalysis]);
+  }, [videoId, userId]); // Removed fetchAnalysis from deps
 
   return {
     video,
     loading,
     analysis,
     analysisLoading,
+    runAnalysis: () => video && fetchAnalysis(video),
     creators,
     userId,
   };

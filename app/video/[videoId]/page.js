@@ -35,7 +35,7 @@ export default function VideoDetailPage({ params }) {
   const [transcriptFetched, setTranscriptFetched] = useState(false);
 
 const { user, loading: authLoading } = useAuth();
-const { video, loading: videoLoading, analysis, analysisLoading, userId } = useVideoDetail(videoId, user?.id);
+const { video, loading: videoLoading, analysis, analysisLoading, userId, runAnalysis } = useVideoDetail(videoId, user?.id);
 
 const pageLoading = authLoading || videoLoading;
 
@@ -335,7 +335,7 @@ const pageLoading = authLoading || videoLoading;
               analysisLoading ? (
                 <AnalysisSkeleton />
               ) : (
-                <ViralityAnalysis result={analysis} />
+                <ViralityAnalysis result={analysis} onRunAnalysis={runAnalysis} />
               )
             )}
           </div>
