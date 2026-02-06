@@ -121,8 +121,7 @@ Provide your expert analysis in this exact JSON format:
     "score": 1-10
   },
   "overallScore": 1-10,
-  "topInsight": "The single most valuable insight about this video",
-  "actionableAdvice": "One specific thing to do differently next time"
+  "topInsight": "The single most valuable insight about this video"
 }
 
 IMPORTANT: 
