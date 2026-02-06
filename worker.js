@@ -1,4 +1,8 @@
 import { startCreatorSyncConsumer } from "./workers/simpleConsumer.js";
+import { interceptConsole } from "./lib/logger.js";
+
+// Initialize global logging for the worker process
+interceptConsole("worker");
 
 process.on("unhandledRejection", (reason) => {
   console.error("[worker] UNHANDLED REJECTION:", reason);
