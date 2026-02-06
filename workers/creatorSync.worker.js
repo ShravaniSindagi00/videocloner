@@ -253,6 +253,7 @@ export function registerCreatorSyncWorker() {
         }
 
         const metricVideoIds = (metricRows || []).map((r) => r.id).filter(Boolean);
+        console.log(`[worker] [analysis] found ${metricVideoIds.length} metric rows for creator`);
 
         if (metricVideoIds.length) {
           const { data: existingContent, error: contentFetchErr } = await supabase
@@ -269,6 +270,7 @@ export function registerCreatorSyncWorker() {
           const existingContentSet = new Set(
             (existingContent || []).map((r) => r.video_id)
           );
+          console.log(`[worker] [analysis] found ${existingContentSet.size} matching rows in video_content`);
 
           const analyzerVideos = (metricRows || []).map((m) => ({
             id: m.id,
@@ -286,6 +288,7 @@ export function registerCreatorSyncWorker() {
             VIRAL_THRESHOLD,
             VIRAL_MIN_VIEWS
           );
+          console.log(`[worker] [analysis] analyzed ${analyzed.length} videos`);
 
           const toUpdate = analyzed
             .filter((a) => existingContentSet.has(a.id))
@@ -294,6 +297,7 @@ export function registerCreatorSyncWorker() {
               analysis_data: a.analysis_data,
               updated_at: new Date().toISOString(),
             }));
+          console.log(`[worker] [analysis] preparing to update ${toUpdate.length} rows`);
 
           if (toUpdate.length) {
             const { error: updateErr } = await supabase
@@ -301,8 +305,12 @@ export function registerCreatorSyncWorker() {
               .upsert(toUpdate, { onConflict: 'video_id' });
 
             if (updateErr) {
+              console.error(`[worker] [analysis] update failed: ${updateErr.message}`);
               throw new Error(`analysis_data upsert failed: ${updateErr.message}`);
             }
+            console.log(`[worker] [analysis] successfully updated ${toUpdate.length} rows`);
+          } else {
+            console.warn('[worker] [analysis] no videos found to update in video_content');
           }
 
           console.log('[worker] analysis_data updated', {
@@ -310,6 +318,8 @@ export function registerCreatorSyncWorker() {
             updated: toUpdate.length,
             totalMetrics: analyzed.length,
           });
+        } else {
+          console.warn('[worker] [analysis] no video_metrics found to analyze');
         }
       } catch (analysisErr) {
         console.log(
