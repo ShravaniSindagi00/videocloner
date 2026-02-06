@@ -100,7 +100,7 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
     return (
         <div className="flex flex-col gap-8">
             {/* Insights Section (Replaces Overall Score Card) */}
-            {(data.topInsight || data.actionableAdvice) && (
+            {data.topInsight && (
                 <div style={{
                     background: '#f8fafc',
                     borderRadius: '16px',
@@ -110,47 +110,24 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
                     flexDirection: 'column',
                     gap: '16px'
                 }}>
-                    {data.topInsight && (
-                        <div style={{ display: 'flex', gap: '12px' }}>
-                            <div style={{ 
-                                minWidth: '32px', 
-                                height: '32px', 
-                                borderRadius: '8px', 
-                                background: '#fef3c7', 
-                                display: 'flex', 
-                                alignItems: 'center', 
-                                justifyCenter: 'center',
-                                color: '#d97706'
-                            }}>
-                                <i className="fa-solid fa-lightbulb" style={{ margin: 'auto' }}></i>
-                            </div>
-                            <div>
-                                <div style={{ fontSize: '11px', fontWeight: '800', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '2px' }}>Top Insight</div>
-                                <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '500', lineHeight: '1.5' }}>{data.topInsight}</div>
-                            </div>
+                    <div style={{ display: 'flex', gap: '12px' }}>
+                        <div style={{ 
+                            minWidth: '32px', 
+                            height: '32px', 
+                            borderRadius: '8px', 
+                            background: '#fef3c7', 
+                            display: 'flex', 
+                            alignItems: 'center', 
+                            justifyContent: 'center',
+                            color: '#d97706'
+                        }}>
+                            <i className="fa-solid fa-lightbulb" style={{ margin: 'auto' }}></i>
                         </div>
-                    )}
-
-                    {data.actionableAdvice && (
-                        <div style={{ display: 'flex', gap: '12px' }}>
-                            <div style={{ 
-                                minWidth: '32px', 
-                                height: '32px', 
-                                borderRadius: '8px', 
-                                background: '#dcfce7', 
-                                display: 'flex', 
-                                alignItems: 'center', 
-                                justifyCenter: 'center',
-                                color: '#16a34a'
-                            }}>
-                                <i className="fa-solid fa-bolt" style={{ margin: 'auto' }}></i>
-                            </div>
-                            <div>
-                                <div style={{ fontSize: '11px', fontWeight: '800', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '2px' }}>Actionable Advice</div>
-                                <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '500', lineHeight: '1.5' }}>{data.actionableAdvice}</div>
-                            </div>
+                        <div>
+                            <div style={{ fontSize: '11px', fontWeight: '800', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '2px' }}>Top Insight</div>
+                            <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '500', lineHeight: '1.5' }}>{data.topInsight}</div>
                         </div>
-                    )}
+                    </div>
                 </div>
             )}
 
