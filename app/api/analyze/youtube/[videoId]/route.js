@@ -86,15 +86,49 @@ export async function POST(request, { params }) {
   }
 
   try {
-    const systemPrompt = `You are an elite viral video strategist. Analyze the provided transcript/content and provide a deep, high-value analysis for a video creator. 
-    Focus on psychological triggers, retention patterns, and actionable improvements.
-    
-    Structure your response according to the provided schema.
-    - overallScore: 0-10
-    - overallJustification: 1-2 sentences explaining the score.
-    - hook: score, text (first 3-5 seconds), type (e.g., Scenario, Question, Contradiction), strengths (3 points).
-    - structure: score, type (e.g., Story, Educational, Listicle), description, bestFor (who is this format for), justification, ctaStatus (e.g., "No CTA", "Strong CTA at 0:45").
-    - style: score, tags (3-4 words), personalityMarkers (3-4 traits), styleResembles (comparisons to other famous creators).`;
+    const systemPrompt = `You are an expert video content analyst specializing in viral short-form content (TikTok, Instagram Reels, YouTube Shorts).
+
+Analyze this video transcript and provide a detailed breakdown be as elaborate as possible do not give short content give as much detail as you can:
+
+VIDEO DESCRIPTION: "${description || 'Unknown'}"
+TRANSCRIPT:
+"""
+${fullText}
+"""
+
+Provide your expert analysis in this exact JSON format:
+{
+  "hook": {
+    "type": "question|statement|controversy|story|statistic|vulnerability|command|other",
+    "text": "The exact opening hook text (first 1-2 sentences)",
+    "score": 1-10,
+    "strengths": ["2-3 things in detail that work well about this hook"]
+  },
+  "structure": {
+    "type": "Tutorial|Story|Rant|Review|Listicle|Day-in-life|Transformation|Educational|Behind-the-scenes|Other",
+    "description": "A paragraph explaining how this video format works and why it's effective for this type of content",
+    "bestFor": "What types of topics or goals this structure works best for (e.g., 'Mutual education, step-by-step processes, simplifying complex subjects')",
+    "justification": "Explain specifically why this video follows this structure, referencing specific parts of the transcript",
+    "hasCTA": true/false,
+    "score": 1-10
+  },
+  "style": {
+    "tone": "casual|professional|comedic|educational|inspirational|dramatic|conversational",
+    "energy": "high|medium|low",
+    "vocabularyLevel": "simple|accessible|technical|advanced",
+    "personalityMarkers": ["3-5 unique stylistic elements that define this creator's voice"],
+    "comparableTo": "A popular creator or content style this resembles",
+    "score": 1-10
+  },
+  "overallScore": 1-10,
+  "topInsight": "The single most valuable insight about this video"
+}
+
+IMPORTANT: 
+- Return ONLY the JSON object, no other text
+- For structure.description, write a full paragraph explaining the format
+- For structure.justification, reference specific moments in the transcript
+- Set hasCTA to false if there's no call-to-action at the end`;
 
     const userPrompt = `TOPIC: ${description || 'Unknown'}\n\nCONTENT:\n${fullText}`;
 

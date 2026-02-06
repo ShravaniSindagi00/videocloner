@@ -33,7 +33,7 @@ export default function AnalysisSkeleton() {
                     gap: '8px'
                 }}>
                     <i className="fa-solid fa-clock-rotate-left fa-spin" style={{ color: '#6366f1' }}></i>
-                    Deep AI analysis in progress. This typically takes 60-120 seconds...
+                    Deep AI analysis in progress. This typically takes 2-5 minutes...
                 </div>
                 
                 <div style={{

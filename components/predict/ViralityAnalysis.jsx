@@ -2,8 +2,78 @@
 
 import { useState } from 'react';
 
-export default function ViralityAnalysis({ result }) {
-    if (!result) return null;
+export default function ViralityAnalysis({ result, onRunAnalysis }) {
+    if (!result) {
+        return (
+            <div style={{
+                padding: '40px',
+                textAlign: 'center',
+                background: 'white',
+                border: '1px solid #e5e7eb',
+                borderRadius: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '20px'
+            }}>
+                <div style={{
+                    width: '64px',
+                    height: '64px',
+                    borderRadius: '50%',
+                    background: '#f3f4f6',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '24px',
+                    color: '#6366f1'
+                }}>
+                    <i className="fa-solid fa-brain"></i>
+                </div>
+                <div>
+                    <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#111827', marginBottom: '8px' }}>Deep Virality Analysis</h3>
+                    <p style={{ fontSize: '14px', color: '#6b7280', maxWidth: '320px', margin: '0 auto' }}>
+                        Run our advanced AI engine to break down the hook, structure, and style of this video.
+                    </p>
+                </div>
+                
+                <div style={{ width: '100%', maxWidth: '320px' }}>
+                    <button
+                        onClick={onRunAnalysis}
+                        style={{
+                            width: '100%',
+                            padding: '14px 24px',
+                            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '12px',
+                            fontSize: '15px',
+                            fontWeight: '700',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '10px',
+                            boxShadow: '0 4px 6px -1px rgba(99, 102, 241, 0.2)'
+                        }}
+                    >
+                        <i className="fa-solid fa-bolt"></i> Start Deep Analysis
+                    </button>
+                    <p style={{ 
+                        marginTop: '12px', 
+                        fontSize: '12px', 
+                        color: '#9ca3af',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px'
+                    }}>
+                        <i className="fa-solid fa-clock"></i> 
+                        Takes 2-5 minutes to complete
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     // Use analysis object if it's nested (from API) or direct
     const data = result.analysis || result;
@@ -28,159 +98,165 @@ export default function ViralityAnalysis({ result }) {
     };
 
     return (
-        <div className="flex flex-col gap-6">
-            {/* Overall Score Card */}
-            <div style={{
-                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-                borderRadius: '16px',
-                padding: '32px',
-                color: 'white',
-                position: 'relative',
-                overflow: 'hidden'
-            }}>
-                <div style={{ position: 'relative', zIndex: 1 }}>
-                    <div style={{ fontSize: '14px', fontWeight: '600', opacity: 0.9, marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                        Overall Score
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '16px' }}>
-                        <span style={{ fontSize: '56px', fontWeight: '800' }}>{data.overallScore}</span>
-                        <span style={{ fontSize: '24px', opacity: 0.8 }}>/10</span>
-                    </div>
-                    <p style={{ fontSize: '15px', lineHeight: '1.6', maxWidth: '80%', opacity: 0.95 }}>
-                        <i className="fa-solid fa-lightbulb" style={{ marginRight: '8px' }}></i>
-                        {data.overallJustification}
-                    </p>
-                </div>
-                {/* Visual element (flame icon or similar) */}
+        <div className="flex flex-col gap-8">
+            {/* Insights Section (Replaces Overall Score Card) */}
+            {data.topInsight && (
                 <div style={{
-                    position: 'absolute',
-                    top: '20px',
-                    right: '20px',
-                    width: '64px',
-                    height: '64px',
-                    background: 'rgba(255,255,255,0.2)',
-                    borderRadius: '50%',
+                    background: '#f8fafc',
+                    borderRadius: '16px',
+                    padding: '24px',
+                    border: '1px solid #e2e8f0',
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '32px'
+                    flexDirection: 'column',
+                    gap: '16px'
                 }}>
-                    <i className="fa-solid fa-fire"></i>
+                    <div style={{ display: 'flex', gap: '12px' }}>
+                        <div style={{ 
+                            minWidth: '32px', 
+                            height: '32px', 
+                            borderRadius: '8px', 
+                            background: '#fef3c7', 
+                            display: 'flex', 
+                            alignItems: 'center', 
+                            justifyContent: 'center',
+                            color: '#d97706'
+                        }}>
+                            <i className="fa-solid fa-lightbulb" style={{ margin: 'auto' }}></i>
+                        </div>
+                        <div>
+                            <div style={{ fontSize: '11px', fontWeight: '800', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '2px' }}>Top Insight</div>
+                            <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '500', lineHeight: '1.5' }}>{data.topInsight}</div>
+                        </div>
+                    </div>
                 </div>
+            )}
+
+            {/* Vertical Stack of Analysis Sections */}
+            <div className="flex flex-col gap-6">
+                {/* Hook Analysis Section */}
+                <AnalysisSection
+                    title="Hook Analysis"
+                    icon="fa-solid fa-person-rays"
+                    isExpanded={expandedSections.hook}
+                    onToggle={() => toggleSection('hook')}
+                >
+                    <div className="flex flex-col gap-6">
+                        <div>
+                            <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '600', marginBottom: '8px', textTransform: 'uppercase' }}>Opening Hook Text</div>
+                            <div style={{ fontSize: '15px', color: '#111827', fontStyle: 'italic', fontWeight: '500', padding: '12px', background: '#f8fafc', borderRadius: '8px', borderLeft: '4px solid #6366f1' }}>
+                                "{data.hook?.text}"
+                            </div>
+                            <div style={{ marginTop: '12px' }}>
+                                <span style={{ fontSize: '12px', background: '#f3e8ff', color: '#7e22ce', padding: '4px 12px', borderRadius: '20px', fontWeight: '600' }}>
+                                    {data.hook?.type}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                                <i className="fa-solid fa-circle-check" style={{ color: '#10b981', fontSize: '14px' }}></i>
+                                <span style={{ fontSize: '13px', fontWeight: '700', color: '#111827' }}>Strategic Strengths</span>
+                            </div>
+                            <ul className="flex flex-col gap-2">
+                                {data.hook?.strengths?.map((strength, i) => (
+                                    <li key={i} style={{ fontSize: '14px', color: '#374151', padding: '10px 14px', background: '#f0fdf4', borderRadius: '8px', borderLeft: '3px solid #10b981' }}>
+                                        {strength}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                </AnalysisSection>
+
+                {/* Structure Analysis Section */}
+                <AnalysisSection
+                    title="Structure Analysis"
+                    icon="fa-solid fa-table-columns"
+                    isExpanded={expandedSections.structure}
+                    onToggle={() => toggleSection('structure')}
+                >
+                    <div className="flex flex-col gap-6">
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '12px', background: '#ecfdf5', color: '#059669', padding: '6px 14px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>
+                                Format: {data.structure?.type}
+                            </span>
+                            <span style={{ fontSize: '12px', background: data.structure?.hasCTA ? '#f0f9ff' : '#fff1f2', color: data.structure?.hasCTA ? '#0284c7' : '#e11d48', padding: '6px 14px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>
+                                <i className={`fa-solid ${data.structure?.hasCTA ? 'fa-bullhorn' : 'fa-xmark'}`} style={{ marginRight: '6px' }}></i>
+                                {data.structure?.hasCTA ? 'Call to Action Detected' : 'No CTA Found'}
+                            </span>
+                        </div>
+
+                        <div>
+                            <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '600', marginBottom: '8px', textTransform: 'uppercase' }}>Format Description</div>
+                            <p style={{ fontSize: '14px', color: '#4b5563', lineHeight: '1.6', background: '#f9fafb', padding: '16px', borderRadius: '8px' }}>
+                                {data.structure?.description}
+                            </p>
+                        </div>
+
+                        <div>
+                            <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '600', marginBottom: '8px', textTransform: 'uppercase' }}>Strategic Justification</div>
+                            <p style={{ fontSize: '14px', color: '#4b5563', lineHeight: '1.6', background: '#f9fafb', padding: '16px', borderRadius: '8px' }}>
+                                {data.structure?.justification}
+                            </p>
+                        </div>
+
+                        <div>
+                            <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '600', marginBottom: '8px', textTransform: 'uppercase' }}>Best For</div>
+                            <p style={{ fontSize: '14px', color: '#4b5563', fontWeight: '500' }}>
+                                {data.structure?.bestFor}
+                            </p>
+                        </div>
+                    </div>
+                </AnalysisSection>
+
+                {/* Style Analysis Section */}
+                <AnalysisSection
+                    title="Style Analysis"
+                    icon="fa-solid fa-palette"
+                    isExpanded={expandedSections.style}
+                    onToggle={() => toggleSection('style')}
+                >
+                    <div className="flex flex-col gap-6">
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '12px', background: '#eff6ff', color: '#2563eb', padding: '6px 14px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>
+                                Tone: {data.style?.tone}
+                            </span>
+                            <span style={{ fontSize: '12px', background: '#fffbeb', color: '#b45309', padding: '6px 14px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>
+                                Energy: {data.style?.energy}
+                            </span>
+                            <span style={{ fontSize: '12px', background: '#f5f3ff', color: '#7c3aed', padding: '6px 14px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>
+                                Vocabulary: {data.style?.vocabularyLevel}
+                            </span>
+                        </div>
+
+                        <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                                <i className="fa-solid fa-wand-magic-sparkles" style={{ color: '#f59e0b', fontSize: '14px' }}></i>
+                                <span style={{ fontSize: '13px', fontWeight: '700', color: '#111827' }}>Personality Markers</span>
+                            </div>
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                {data.style?.personalityMarkers?.map((marker, i) => (
+                                    <span key={i} style={{ fontSize: '12px', background: '#fdf4ff', color: '#a21caf', padding: '6px 14px', borderRadius: '20px', fontWeight: '600', border: '1px solid #fae8ff' }}>
+                                        {marker}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                            <div style={{ fontSize: '14px', color: '#4b5563' }}>
+                                <span style={{ fontWeight: '700', color: '#1e293b', display: 'block', marginBottom: '4px', textTransform: 'uppercase', fontSize: '11px' }}>Comparable To:</span>
+                                <span style={{ fontSize: '15px', color: '#334155', fontWeight: '500' }}>{data.style?.comparableTo}</span>
+                            </div>
+                        </div>
+                    </div>
+                </AnalysisSection>
             </div>
 
-            {/* Hook Analysis Section */}
-            <AnalysisSection
-                title="Hook Analysis"
-                icon="fa-solid fa-person-rays"
-                score={data.hook?.score}
-                isExpanded={expandedSections.hook}
-                onToggle={() => toggleSection('hook')}
-            >
-                <div>
-                    <div style={{ marginBottom: '16px' }}>
-                        <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '600', marginBottom: '8px', textTransform: 'uppercase' }}>Opening Hook</div>
-                        <div style={{ fontSize: '15px', color: '#111827', fontStyle: 'italic', fontWeight: '500' }}>
-                            "{data.hook?.openingText}"
-                        </div>
-                        <div style={{ marginTop: '8px' }}>
-                            <span style={{ fontSize: '12px', background: '#f3e8ff', color: '#7e22ce', padding: '4px 12px', borderRadius: '20px', fontWeight: '600' }}>
-                                {data.hook?.type}
-                            </span>
-                        </div>
-                    </div>
-                    <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                            <i className="fa-solid fa-circle-check" style={{ color: '#10b981', fontSize: '14px' }}></i>
-                            <span style={{ fontSize: '13px', fontWeight: '700', color: '#111827' }}>Strengths</span>
-                        </div>
-                        <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-                            {data.hook?.strengths?.map((strength, i) => (
-                                <li key={i} style={{ fontSize: '13px', color: '#4b5563', marginBottom: '4px', display: 'flex', gap: '8px' }}>
-                                    <span style={{ color: '#d1d5db' }}>•</span> {strength}
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                </div>
-            </AnalysisSection>
-
-            {/* Structure Analysis Section */}
-            <AnalysisSection
-                title="Structure Analysis"
-                icon="fa-solid fa-table-columns"
-                score={data.structure?.score}
-                isExpanded={expandedSections.structure}
-                onToggle={() => toggleSection('structure')}
-            >
-                <div style={{ display: 'grid', gap: '20px' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
-                        <div>
-                            <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '600', marginBottom: '4px', textTransform: 'uppercase' }}>Type</div>
-                            <div style={{ fontSize: '14px', fontWeight: '600', color: '#111827' }}>{data.structure?.type}</div>
-                        </div>
-                    </div>
-                    <div>
-                        <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '600', marginBottom: '4px', textTransform: 'uppercase' }}>Description</div>
-                        <div style={{ fontSize: '14px', color: '#4b5563', lineHeight: '1.5' }}>{data.structure?.description}</div>
-                    </div>
-                    <div>
-                        <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '600', marginBottom: '4px', textTransform: 'uppercase' }}>Best For</div>
-                        <div style={{ fontSize: '14px', color: '#4b5563', lineHeight: '1.5' }}>{data.structure?.bestFor}</div>
-                    </div>
-                    <div>
-                        <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '600', marginBottom: '4px', textTransform: 'uppercase' }}>Justification</div>
-                        <div style={{ fontSize: '14px', color: '#4b5563', lineHeight: '1.5' }}>{data.structure?.justification}</div>
-                    </div>
-                    <div style={{ borderTop: '1px solid #f3f4f6', paddingTop: '16px' }}>
-                        <span style={{ fontSize: '12px', background: '#fee2e2', color: '#dc2626', padding: '6px 16px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>
-                            <i className="fa-solid fa-xmark" style={{ marginRight: '6px' }}></i> {data.structure?.ctaStatus}
-                        </span>
-                    </div>
-                </div>
-            </AnalysisSection>
-
-            {/* Style Analysis Section */}
-            <AnalysisSection
-                title="Style Analysis"
-                icon="fa-solid fa-palette"
-                score={data.style?.score}
-                isExpanded={expandedSections.style}
-                onToggle={() => toggleSection('style')}
-            >
-                <div style={{ display: 'grid', gap: '24px' }}>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {data.style?.tags?.map((tag, i) => (
-                            <span key={i} style={{ fontSize: '12px', background: '#fffbeb', color: '#b45309', padding: '6px 14px', borderRadius: '4px', fontWeight: '600', border: '1px solid #fde68a' }}>
-                                {tag}
-                            </span>
-                        ))}
-                    </div>
-                    <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                            <i className="fa-solid fa-wand-magic-sparkles" style={{ color: '#f59e0b', fontSize: '14px' }}></i>
-                            <span style={{ fontSize: '13px', fontWeight: '700', color: '#111827' }}>Personality Markers</span>
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                            {data.style?.personalityMarkers?.map((marker, i) => (
-                                <span key={i} style={{ fontSize: '12px', background: '#f5f3ff', color: '#7c3aed', padding: '6px 14px', borderRadius: '4px', fontWeight: '600' }}>
-                                    {marker}
-                                </span>
-                            ))}
-                        </div>
-                    </div>
-                    <div style={{ background: '#f9fafb', padding: '16px', borderRadius: '8px' }}>
-                        <div style={{ fontSize: '14px', color: '#4b5563' }}>
-                            <span style={{ fontWeight: '700', color: '#111827' }}>Style resembles:</span> {data.style?.styleResembles}
-                        </div>
-                    </div>
-                </div>
-            </AnalysisSection>
-
-            {/* Re-analyze Button */}
             <div style={{ display: 'flex', justifyContent: 'center', marginTop: '12px' }}>
                 <button
-                    onClick={() => window.location.reload()}
+                    onClick={onRunAnalysis}
                     style={{
                         padding: '10px 24px',
                         border: '1px solid #e5e7eb',
@@ -211,13 +287,7 @@ export default function ViralityAnalysis({ result }) {
     );
 }
 
-function AnalysisSection({ title, icon, score, children, isExpanded, onToggle }) {
-    const getScoreColor = (score) => {
-        if (score >= 8) return '#10b981';
-        if (score >= 6) return '#f59e0b';
-        return '#ef4444';
-    };
-
+function AnalysisSection({ title, icon, children, isExpanded, onToggle }) {
     return (
         <div style={{
             background: 'white',
@@ -244,16 +314,6 @@ function AnalysisSection({ title, icon, score, children, isExpanded, onToggle })
                     <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827' }}>{title}</h3>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <div style={{
-                        background: `${getScoreColor(score)}15`,
-                        color: getScoreColor(score),
-                        padding: '4px 8px',
-                        borderRadius: '4px',
-                        fontSize: '13px',
-                        fontWeight: '700'
-                    }}>
-                        {score}/10
-                    </div>
                     <i className={`fa-solid fa-chevron-${isExpanded ? 'up' : 'down'}`} style={{ fontSize: '14px', color: '#9ca3af' }}></i>
                 </div>
             </div>
