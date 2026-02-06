@@ -1,4 +1,9 @@
 import { supabase } from '../lib/supabase.js';
+import { interceptConsole } from '../lib/logger.js';
+
+// Initialize logging for this service
+interceptConsole("worker");
+
 import { creatorSyncQueue } from './queue.js';
 import {
   fetchCreatorStats,
