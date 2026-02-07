@@ -171,11 +171,30 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
             <Skeleton variant="text" width="90%" animation="wave" />
           )}
         </h4>
-        <div className="video-meta-line">
-          <span>@{video.channelTitle}</span>
-          <span>
+        <div className="video-meta-line" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px' }}>
+          <img 
+            src={
+              (video.platform === 'tiktok' || video.platform === 'instagram') && video.channelAvatar
+                ? `/api/image-proxy?url=${encodeURIComponent(video.channelAvatar)}`
+                : (video.channelAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(video.channelTitle)}&background=random`)
+            } 
+            alt="" 
+            style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }}
+            referrerPolicy="no-referrer"
+          />
+          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+            <span style={{ fontWeight: '600', fontSize: '13px', color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {video.channelTitle}
+            </span>
+            {video.channelHandle && (
+              <span style={{ fontSize: '11px', color: '#6b7280', marginTop: '-2px' }}>
+                @{video.channelHandle.replace('@', '')}
+              </span>
+            )}
+          </div>
+          <span style={{ marginLeft: 'auto', fontSize: '12px', color: '#9ca3af' }}>
             {video.has_content ? timeLabel : (
-              <Skeleton variant="text" width="60px" animation="wave" />
+              <Skeleton variant="text" width="40px" animation="wave" />
             )}
           </span>
         </div>

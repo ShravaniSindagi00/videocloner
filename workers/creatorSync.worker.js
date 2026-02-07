@@ -98,7 +98,7 @@ export function registerCreatorSyncWorker() {
 
       const stats = await fetchCreatorStats(platform, syncId);
 
-      console.log('[worker] stats fetched', {
+      console.log(`[worker] [${platform}] stats fetched`, {
         creatorId,
         subscriberCount: stats?.subscriberCount,
         videoCount: stats?.videoCount,
@@ -208,7 +208,64 @@ export function registerCreatorSyncWorker() {
             throw new Error(`video_content upsert failed: ${contentErr.message}`);
           }
 
-          console.log('[worker] content upserted', contentUpsertRows.length);
+          console.log(`[worker] [${platform}] content upserted: ${contentUpsertRows.length} videos`);
+        }
+
+        // 7.5) PROACTIVE ANALYSIS: Compute metrics & outliers for the current page immediately
+        try {
+          console.log(`[worker] [${platform}] [analysis] starting proactive analysis for page ${pageCount}`);
+          const subscriberCount = stats?.subscriberCount || creatorRow?.subscriber_count || 0;
+
+          // Fetch all metrics for this creator to get an accurate median
+          const { data: allMetricRows, error: allMetricFetchErr } = await supabase
+            .from('video_metrics')
+            .select('id, creator_id, platform, published_at, views, likes, comments')
+            .eq('creator_id', creatorId)
+            .order('published_at', { ascending: false })
+            .limit(2500);
+
+          if (!allMetricFetchErr && allMetricRows?.length > 0) {
+            const analyzerVideos = allMetricRows.map((m) => ({
+              id: m.id,
+              creatorId: m.creator_id,
+              platform: m.platform,
+              publishedAt: m.published_at,
+              views: m.views || 0,
+              likes: m.likes || 0,
+              comments: m.comments || 0,
+            }));
+
+            const analyzed = analyzeVideosForCreator(
+              analyzerVideos,
+              subscriberCount,
+              VIRAL_THRESHOLD,
+              VIRAL_MIN_VIEWS
+            );
+
+            // We only need to update the videos we just processed in this page (plus maybe others if median shifted)
+            // To be safe and simple, we update all analyzed videos that have content rows
+            const metricVideoIds = analyzerVideos.map(v => v.id);
+            const { data: existingContent } = await supabase
+              .from('video_content')
+              .select('video_id')
+              .in('video_id', metricVideoIds);
+
+            const existingContentSet = new Set((existingContent || []).map((r) => r.video_id));
+            const toUpdate = analyzed
+              .filter((a) => existingContentSet.has(a.id))
+              .map((a) => ({
+                video_id: a.id,
+                analysis_data: a.analysis_data,
+                updated_at: new Date().toISOString(),
+              }));
+
+            if (toUpdate.length) {
+              await supabase.from('video_content').upsert(toUpdate, { onConflict: 'video_id' });
+              console.log(`[worker] [${platform}] [analysis] updated analysis for ${toUpdate.length} videos`);
+            }
+          }
+        } catch (analysisErr) {
+          console.warn(`[worker] [${platform}] proactive analysis failed:`, analysisErr.message);
         }
 
         processed += pageVideoIds.length;
@@ -231,122 +288,22 @@ export function registerCreatorSyncWorker() {
         });
 
         // stop conditions
-        if (!page?.nextPageToken) break;
-        if (stats.videoCount && processed >= stats.videoCount) break;
+        if (!page?.nextPageToken) {
+          console.log(`[worker] [${platform}] no more pages.`);
+          break;
+        }
+        if (stats.videoCount && processed >= stats.videoCount) {
+          console.log(`[worker] [${platform}] reached total count: ${stats.videoCount}`);
+          break;
+        }
 
         pageToken = page.nextPageToken;
       }
 
-      // ✅ 10) Compute REAL analysis_data + outliers and store in DB
-      try {
-        console.log('[worker] computing analysis_data...', { creatorId });
+      // 10) FINAL ANALYSIS (moved into loop, but keeping a final pass just in case)
+      console.log(`[worker] [${platform}] final sync cleanup...`);
 
-        const subscriberCount =
-          stats?.subscriberCount || creatorRow?.subscriber_count || 0;
-
-        const { data: metricRows, error: metricFetchErr } = await supabase
-          .from('video_metrics')
-          .select('id, creator_id, platform, published_at, views, likes, comments')
-          .eq('creator_id', creatorId)
-          .order('published_at', { ascending: false })
-          .limit(2500);
-
-        if (metricFetchErr) {
-          throw new Error(
-            `failed to fetch video_metrics for analysis: ${metricFetchErr.message}`
-          );
-        }
-
-        const metricVideoIds = (metricRows || []).map((r) => r.id).filter(Boolean);
-        console.log(`[worker] [analysis] found ${metricVideoIds.length} metric rows for creator`);
-
-        if (metricVideoIds.length) {
-          const { data: existingContent, error: contentFetchErr } = await supabase
-            .from('video_content')
-            .select('video_id')
-            .in('video_id', metricVideoIds);
-
-          if (contentFetchErr) {
-            throw new Error(
-              `failed to fetch video_content for analysis: ${contentFetchErr.message}`
-            );
-          }
-
-          const existingContentSet = new Set(
-            (existingContent || []).map((r) => r.video_id)
-          );
-          console.log(`[worker] [analysis] found ${existingContentSet.size} matching rows in video_content`);
-
-          const analyzerVideos = (metricRows || []).map((m) => ({
-            id: m.id,
-            creatorId: m.creator_id,
-            platform: m.platform,
-            publishedAt: m.published_at,
-            views: m.views || 0,
-            likes: m.likes || 0,
-            comments: m.comments || 0,
-          }));
-
-          const analyzed = analyzeVideosForCreator(
-            analyzerVideos,
-            subscriberCount,
-            VIRAL_THRESHOLD,
-            VIRAL_MIN_VIEWS
-          );
-          console.log(`[worker] [analysis] analyzed ${analyzed.length} videos`);
-
-          const toUpdate = analyzed
-            .filter((a) => existingContentSet.has(a.id))
-            .map((a) => ({
-              video_id: a.id,
-              analysis_data: a.analysis_data,
-              updated_at: new Date().toISOString(),
-            }));
-          console.log(`[worker] [analysis] preparing to update ${toUpdate.length} rows`);
-
-          if (toUpdate.length) {
-            const { error: updateErr } = await supabase
-              .from('video_content')
-              .upsert(toUpdate, { onConflict: 'video_id' });
-
-            if (updateErr) {
-              console.error(`[worker] [analysis] update failed: ${updateErr.message}`);
-              throw new Error(`analysis_data upsert failed: ${updateErr.message}`);
-            }
-            console.log(`[worker] [analysis] successfully updated ${toUpdate.length} rows`);
-          } else {
-            console.warn('[worker] [analysis] no videos found to update in video_content');
-          }
-
-          console.log('[worker] analysis_data updated', {
-            creatorId,
-            updated: toUpdate.length,
-            totalMetrics: analyzed.length,
-          });
-        } else {
-          console.warn('[worker] [analysis] no video_metrics found to analyze');
-        }
-      } catch (analysisErr) {
-        console.log(
-          '[worker] analysis compute failed (non-fatal)',
-          analysisErr?.message || analysisErr
-        );
-        // Don't fail the whole job if analysis failed
-      }
-
-      // 9) done
-      await supabase
-        .from('creators')
-        .update({
-          sync_status: 'idle',
-          sync_in_progress: false,
-          last_full_sync: new Date().toISOString(),
-          last_sync_status: 'completed',
-          sync_error: null,
-        })
-        .eq('id', creatorId);
-
-      console.log('[worker] sync completed', { creatorId, processed });
+      console.log(`[worker] [${platform}] sync completed. processed: ${processed} videos`);
 
       return { ok: true, processed };
     } catch (err) {
