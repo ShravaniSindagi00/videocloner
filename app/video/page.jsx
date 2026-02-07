@@ -94,6 +94,7 @@ function VideosContent() {
       platform: c.platform,
       subscriberCount: c.subscriber_count,
       avatar: c.avatar_url,
+      handle: c.handle,
       description: c.description,
     }));
   }, []);
@@ -389,10 +390,15 @@ function VideosContent() {
     handleFilterChange({ ...filters, sort: sortKey, sortDirection: newDir });
   };
 
-  const mergedVideos = videos.map((v) => ({
-    ...v,
-    channelTitle: creators.find((c) => c.id === v.creatorId)?.name || "",
-  }));
+  const mergedVideos = videos.map((v) => {
+    const creator = creators.find((c) => c.id === v.creatorId);
+    return {
+      ...v,
+      channelTitle: creator?.name || "",
+      channelAvatar: creator?.avatar || "",
+      channelHandle: creator?.handle || "",
+    };
+  });
 
   const getFilteredVideos = () => {
     let vids = [...mergedVideos];
@@ -603,6 +609,8 @@ function VideosContent() {
                     borderRadius: "8px",
                     boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)",
                     minWidth: "200px",
+                    maxHeight: "300px",
+                    overflowY: "auto",
                     padding: "4px 0",
                     marginTop: "4px",
                   }}
@@ -618,8 +626,89 @@ function VideosContent() {
                       key={c.id}
                       className="dropdown-item"
                       onClick={() => updateFilter("channel", c.id)}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        padding: "8px 12px",
+                      }}
                     >
-                      {c.name}
+                      <div style={{ position: "relative" }}>
+                        <img
+                          src={
+                            (c.platform === "tiktok" || c.platform === "instagram") && c.avatar
+                              ? `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`
+                              : c.avatar ||
+                              `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`
+                          }
+                          alt=""
+                          style={{
+                            width: "28px",
+                            height: "28px",
+                            borderRadius: "50%",
+                            objectFit: "cover",
+                            border: "1px solid #e5e7eb",
+                          }}
+                          referrerPolicy="no-referrer"
+                        />
+                        <div
+                          style={{
+                            position: "absolute",
+                            bottom: "-2px",
+                            right: "-2px",
+                            width: "12px",
+                            height: "12px",
+                            borderRadius: "50%",
+                            background: "white",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: "7px",
+                            boxShadow: "0 1px 2px rgba(0,0,0,0.1)",
+                          }}
+                        >
+                          <i
+                            className={
+                              c.platform === "tiktok"
+                                ? "fa-brands fa-tiktok"
+                                : c.platform === "instagram"
+                                  ? "fa-brands fa-instagram"
+                                  : "fa-brands fa-youtube"
+                            }
+                            style={{
+                              color:
+                                c.platform === "youtube" ? "#ef4444" : "#374151",
+                            }}
+                          ></i>
+                        </div>
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontSize: "13px",
+                            fontWeight: "600",
+                            color: "#111827",
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          {c.name}
+                        </div>
+                        {c.handle && (
+                          <div
+                            style={{
+                              fontSize: "11px",
+                              color: "#6b7280",
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                          >
+                            @{c.handle.replace("@", "")}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
