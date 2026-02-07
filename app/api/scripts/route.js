@@ -18,11 +18,11 @@ export async function GET(req) {
         const token = cookieStore.get('session')?.value;
         const payload = await verifyToken(token);
 
-        if (!payload || !payload.id) {
+        if (!payload || !(payload.sub || payload.id)) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const userId = payload.id;
+        const userId = payload.sub || payload.id;
 
         const { data, error } = await supabase
             .from('scripts')
@@ -58,11 +58,11 @@ export async function POST(req) {
         const token = cookieStore.get('session')?.value;
         const payload = await verifyToken(token);
 
-        if (!payload || !payload.id) {
+        if (!payload || !(payload.sub || payload.id)) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const userId = payload.id;
+        const userId = payload.sub || payload.id;
         const body = await req.json();
         const {
             id,
