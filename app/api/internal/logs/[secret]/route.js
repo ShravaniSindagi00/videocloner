@@ -66,7 +66,7 @@ export async function GET(request, { params }) {
       }
       const rawOutput = results.slice(0, limit)
         .reverse()
-        .map(entry => entry.message)
+        .map(entry => `[${new Date(entry.timestamp).toUTCString()}] ${entry.message}`)
         .join('\n');
       return new Response(rawOutput, { headers: { 'Content-Type': 'text/plain' } });
     }
