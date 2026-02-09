@@ -353,7 +353,8 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        {/* Divider */}
+        {/* Social login UI temporarily removed - keep for easy restore */}
+        {/*
         <div style={{
           display: 'flex',
           alignItems: 'center',
@@ -365,7 +366,6 @@ export default function RegisterPage() {
           <div style={{ flex: 1, height: '1px', background: '#e5e7eb' }}></div>
         </div>
 
-        {/* Social Login */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
           <button style={{
             padding: '12px',
@@ -410,6 +410,7 @@ export default function RegisterPage() {
             GitHub
           </button>
         </div>
+        */}
 
         {/* Sign-in Link */}
         <p style={{
