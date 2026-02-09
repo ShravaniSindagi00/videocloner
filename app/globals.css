@@ -3542,4 +3542,19 @@ body {
     max-width: 480px !important;
     margin: 0 auto;
   }
+
+  .main-content:has(input[placeholder="Search scripts"]) div[style*="grid-template-columns: 3fr 1fr 1fr"][style*="background: #f9fafb"] {
+    display: none !important;
+  }
+
+  .main-content:has(input[placeholder="Search scripts"]) div[style*="grid-template-columns: 3fr 1fr 1fr"]:not([style*="background: #f9fafb"]) {
+    display: flex !important;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .main-content:has(input[placeholder="Search scripts"]) div[style*="grid-template-columns: 3fr 1fr 1fr"]:not([style*="background: #f9fafb"]) > div {
+    width: 100%;
+  }
 }
