@@ -1,93 +1,98 @@
-"use client";
+'use client'
 
-import { Suspense, useState, useEffect, useCallback, useRef } from "react";
-import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import Layout from "@/components/Layout";
-import VideoCard from "@/components/VideoCard";
-import { Storage } from "@/lib/storage";
-import { determineGenre } from "@/lib/utils";
-import useAuth from "@/hooks/useAuth";
-import { VideoGridSkeleton } from "@/components/VideoGridSkeleton";
+import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
+import { useSearchParams, useRouter, usePathname } from 'next/navigation'
+import Layout from '@/components/Layout'
+import VideoCard from '@/components/VideoCard'
+import { Storage } from '@/lib/storage'
+import { determineGenre } from '@/lib/utils'
+import useAuth from '@/hooks/useAuth'
+import { VideoGridSkeleton } from '@/components/VideoGridSkeleton'
 
 function VideosContent() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
+  const searchParams = useSearchParams()
+  const router = useRouter()
+  const pathname = usePathname()
 
-  const [videos, setVideos] = useState([]);
-  const [creators, setCreators] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [mounted, setMounted] = useState(false)
 
-  const [nextCursor, setNextCursor] = useState(null);
-  const [hasMore, setHasMore] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
-  const nextCursorRef = useRef(null);
-  const hasMoreRef = useRef(true);
-  const isFetchingRef = useRef(false);
-  const initDoneRef = useRef(false);
+  const [videos, setVideos] = useState([])
+  const [creators, setCreators] = useState([])
+  const [loading, setLoading] = useState(true)
 
-  const requestedContentIdsRef = useRef(new Set());
-  const contentCacheRef = useRef(new Map());
-  const abortControllerRef = useRef(null);
+  const [nextCursor, setNextCursor] = useState(null)
+  const [hasMore, setHasMore] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
 
-  const [search, setSearch] = useState("");
-  const [activeDropdown, setActiveDropdown] = useState(null);
+  const nextCursorRef = useRef(null)
+  const hasMoreRef = useRef(true)
+  const isFetchingRef = useRef(false)
+  const initDoneRef = useRef(false)
+
+  const requestedContentIdsRef = useRef(new Set())
+  const contentCacheRef = useRef(new Map())
+  const abortControllerRef = useRef(null)
+
+  const [search, setSearch] = useState('')
+  const [activeDropdown, setActiveDropdown] = useState(null)
 
   const [filters, setFilters] = useState({
-    search: searchParams.get("search") || "",
-    sort: searchParams.get("sort") || "date",
+    search: searchParams.get('search') || '',
+    sort: searchParams.get('sort') || 'date',
     outliersOnly:
-      searchParams.get("outliersOnly") === "true"
+      searchParams.get('outliersOnly') === 'true'
         ? true
-        : searchParams.get("outliersOnly") || false,
-    platform: searchParams.get("platform") || null,
-    genre: searchParams.get("genre") || null,
-    channel: searchParams.get("channel") || null,
-    dateRange: searchParams.get("dateRange") || null,
-    sortDirection: searchParams.get("sortDirection") || "desc",
-    savedFilter: searchParams.get("savedFilter") || null,
-    watchlist: searchParams.get("watchlist") || null,
-  });
+        : searchParams.get('outliersOnly') || false,
+    platform: searchParams.get('platform') || null,
+    genre: searchParams.get('genre') || null,
+    channel: searchParams.get('channel') || null,
+    dateRange: searchParams.get('dateRange') || null,
+    sortDirection: searchParams.get('sortDirection') || 'desc',
+    savedFilter: searchParams.get('savedFilter') || null,
+    watchlist: searchParams.get('watchlist') || null,
+  })
 
   const [settings, setSettings] = useState({
     viralThreshold: 3.0,
     viralMinViews: 2000,
-  });
+  })
 
-  const GENRES = ["All", "Tech", "Food", "Lifestyle", "Gaming"];
+  const GENRES = ['All', 'Tech', 'Food', 'Lifestyle', 'Gaming']
   const DATE_RANGES = [
-    { label: "All time", value: "All" },
-    { label: "Last 24 hours", value: "24h" },
-    { label: "Last 7 days", value: "7d" },
-    { label: "Last 30 days", value: "30d" },
-    { label: "Last 3 months", value: "3m" },
-  ];
+    { label: 'All time', value: 'All' },
+    { label: 'Last 24 hours', value: '24h' },
+    { label: 'Last 7 days', value: '7d' },
+    { label: 'Last 30 days', value: '30d' },
+    { label: 'Last 3 months', value: '3m' },
+  ]
   const OUTLIER_OPTIONS = [
-    { label: "All Videos", value: false },
-    { label: "🟢 Organic Viral", value: "viral" },
-    { label: "🟡 Potentially Boosted", value: "boosted" },
-    { label: "🟠 Engagement Bait", value: "engagement_bait" },
-  ];
+    { label: 'All Videos', value: false },
+    { label: '🟢 Organic Viral', value: 'viral' },
+    { label: '🟡 Potentially Boosted', value: 'boosted' },
+    { label: '🟠 Engagement Bait', value: 'engagement_bait' },
+  ]
   const SAVED_FILTERS = [
-    { id: "viral", label: "Viral Candidates" },
-    { id: "underrated", label: "Underrated Gems" },
-    { id: "recent-hits", label: "Recent Hits (7d)" },
-  ];
+    { id: 'viral', label: 'Viral Candidates' },
+    { id: 'underrated', label: 'Underrated Gems' },
+    { id: 'recent-hits', label: 'Recent Hits (7d)' },
+  ]
   const WATCHLISTS = [
-    { id: "favorites", label: "Favorites" },
-    { id: "competitors", label: "Direct Competitors" },
-    { id: "inspiration", label: "Inspiration" },
-  ];
+    { id: 'favorites', label: 'Favorites' },
+    { id: 'competitors', label: 'Direct Competitors' },
+    { id: 'inspiration', label: 'Inspiration' },
+  ]
 
-  const { user, loading: authLoading } = useAuth();
-
+  const { user, loading: authLoading } = useAuth()
 
   const loadCreators = useCallback(async (userId) => {
-    const res = await fetch(`/api/creators?userId=${userId}`);
-    if (!res.ok) return [];
+    const res = await fetch(`/api/creators?userId=${userId}`)
+    if (!res.ok) return []
 
-    const data = await res.json();
+    const data = await res.json()
     return (data || []).map((c) => ({
       id: c.id,
       name: c.name,
@@ -96,80 +101,80 @@ function VideosContent() {
       avatar: c.avatar_url,
       handle: c.handle,
       description: c.description,
-    }));
-  }, []);
+    }))
+  }, [])
 
   const fetchVideosPage = useCallback(
     async ({ reset = false } = {}) => {
-      if (!user?.id) return;
+      if (!user?.id) return
 
       // If resetting, abort any previous fetch
       if (reset && abortControllerRef.current) {
-        abortControllerRef.current.abort();
+        abortControllerRef.current.abort()
       }
 
       // If not resetting, don't allow overlapping fetches
-      if (!reset && isFetchingRef.current) return;
-      if (!reset && !hasMoreRef.current) return;
+      if (!reset && isFetchingRef.current) return
+      if (!reset && !hasMoreRef.current) return
 
-      let controller = null;
+      let controller = null
       if (reset) {
-        controller = new AbortController();
-        abortControllerRef.current = controller;
+        controller = new AbortController()
+        abortControllerRef.current = controller
       }
 
-      isFetchingRef.current = true;
+      isFetchingRef.current = true
 
       if (reset) {
-        setLoading(true);
-        setVideos([]);
-        setNextCursor(null);
-        setHasMore(true);
+        setLoading(true)
+        setVideos([])
+        setNextCursor(null)
+        setHasMore(true)
 
-        nextCursorRef.current = null;
-        hasMoreRef.current = true;
+        nextCursorRef.current = null
+        hasMoreRef.current = true
       } else {
-        setLoadingMore(true);
+        setLoadingMore(true)
       }
 
       try {
-        const params = new URLSearchParams();
-        params.set("userId", String(user.id));
-        params.set("limit", "20");
+        const params = new URLSearchParams()
+        params.set('userId', String(user.id))
+        params.set('limit', '20')
 
         // Server-side filters
-        if (filters.platform) params.set("platform", filters.platform);
-        if (filters.dateRange) params.set("dateRange", filters.dateRange);
-        if (filters.search) params.set("search", filters.search);
-        if (filters.channel) params.set("channel", filters.channel);
-        if (filters.sort) params.set("sort", filters.sort);
+        if (filters.platform) params.set('platform', filters.platform)
+        if (filters.dateRange) params.set('dateRange', filters.dateRange)
+        if (filters.search) params.set('search', filters.search)
+        if (filters.channel) params.set('channel', filters.channel)
+        if (filters.sort) params.set('sort', filters.sort)
         if (filters.sortDirection)
-          params.set("sortDirection", filters.sortDirection);
+          params.set('sortDirection', filters.sortDirection)
         if (filters.outliersOnly)
-          params.set("outliersOnly", String(filters.outliersOnly));
+          params.set('outliersOnly', String(filters.outliersOnly))
 
-        const cursor = nextCursorRef.current;
+        const cursor = nextCursorRef.current
         if (!reset && cursor?.cursorPublishedAt && cursor?.cursorVideoId) {
-          params.set("cursorPublishedAt", cursor.cursorPublishedAt);
-          params.set("cursorVideoId", String(cursor.cursorVideoId));
+          params.set('cursorPublishedAt', cursor.cursorPublishedAt)
+          params.set('cursorVideoId', String(cursor.cursorVideoId))
 
           if (cursor.cursorViews) {
-            params.set("cursorViews", String(cursor.cursorViews));
+            params.set('cursorViews', String(cursor.cursorViews))
           }
         }
 
         const res = await fetch(`/api/video?${params.toString()}`, {
-          signal: controller?.signal
-        });
-        if (!res.ok) throw new Error("Failed to fetch videos");
+          signal: controller?.signal,
+        })
+        if (!res.ok) throw new Error('Failed to fetch videos')
 
-        const json = await res.json();
+        const json = await res.json()
 
         const incoming = (json?.data || []).map((v) => ({
           id: v.id,
           creatorId: v.creator_id,
-          title: v.title || "",
-          description: v.description || "",
+          title: v.title || '',
+          description: v.description || '',
           platform: v.platform,
           publishedAt: v.published_at,
           thumbnail: v.thumbnail_url,
@@ -181,66 +186,66 @@ function VideosContent() {
           outlier: v.analysis_data?.outlier || null,
           outlierDetails: v.analysis_data?.outlierDetails || {},
           has_content: Boolean(v.has_content),
-        }));
+        }))
 
-        setVideos((prev) => (reset ? incoming : [...prev, ...incoming]));
+        setVideos((prev) => (reset ? incoming : [...prev, ...incoming]))
 
-        setNextCursor(json?.nextCursor || null);
-        nextCursorRef.current = json?.nextCursor || null;
+        setNextCursor(json?.nextCursor || null)
+        nextCursorRef.current = json?.nextCursor || null
 
-        const hm = Boolean(json?.hasMore);
-        setHasMore(hm);
-        hasMoreRef.current = hm;
+        const hm = Boolean(json?.hasMore)
+        setHasMore(hm)
+        hasMoreRef.current = hm
       } catch (err) {
-        if (err.name === 'AbortError') return;
-        console.error("fetchVideosPage error:", err);
+        if (err.name === 'AbortError') return
+        console.error('fetchVideosPage error:', err)
       } finally {
-        if (reset && abortControllerRef.current !== controller) return;
+        if (reset && abortControllerRef.current !== controller) return
 
-        isFetchingRef.current = false;
-        setLoading(false);
-        setLoadingMore(false);
+        isFetchingRef.current = false
+        setLoading(false)
+        setLoadingMore(false)
       }
     },
     [user, filters],
-  );
+  )
 
   const fetchVideoContent = useCallback(async (videoId, platform) => {
-    if (!videoId || !platform) return;
+    if (!videoId || !platform) return
 
-    if (contentCacheRef.current.has(videoId)) return;
-    if (requestedContentIdsRef.current.has(videoId)) return;
+    if (contentCacheRef.current.has(videoId)) return
+    if (requestedContentIdsRef.current.has(videoId)) return
 
-    requestedContentIdsRef.current.add(videoId);
+    requestedContentIdsRef.current.add(videoId)
 
     try {
       const res = await fetch(
         `/api/video/content?videoId=${encodeURIComponent(videoId)}&platform=${encodeURIComponent(platform)}`,
-      );
+      )
 
       if (!res.ok) {
-        requestedContentIdsRef.current.delete(videoId);
-        return;
+        requestedContentIdsRef.current.delete(videoId)
+        return
       }
 
-      const json = await res.json();
+      const json = await res.json()
 
       // if API returns no useful content, allow retry later
       const hasUseful =
         Boolean(json?.title) ||
         Boolean(json?.thumbnail_url) ||
-        Boolean(json?.description);
+        Boolean(json?.description)
 
       if (!hasUseful) {
-        requestedContentIdsRef.current.delete(videoId);
-        return;
+        requestedContentIdsRef.current.delete(videoId)
+        return
       }
 
-      contentCacheRef.current.set(videoId, json);
+      contentCacheRef.current.set(videoId, json)
 
       setVideos((prev) =>
         prev.map((v) => {
-          if (v.id !== videoId) return v;
+          if (v.id !== videoId) return v
 
           return {
             ...v,
@@ -253,70 +258,71 @@ function VideosContent() {
             outlierDetails:
               json?.analysis_data?.outlierDetails ?? v.outlierDetails,
             has_content: Boolean(json?.has_content),
-          };
+          }
         }),
-      );
+      )
     } catch (err) {
-      requestedContentIdsRef.current.delete(videoId);
-      console.error("fetchVideoContent error:", err);
+      requestedContentIdsRef.current.delete(videoId)
+      console.error('fetchVideoContent error:', err)
     }
-  }, []);
+  }, [])
 
   // Synchronize state with URL searchParams (handles back/forward and direct navigation)
   useEffect(() => {
     const newFilters = {
-      search: searchParams.get("search") || "",
-      sort: searchParams.get("sort") || "date",
-      outliersOnly: searchParams.get("outliersOnly") === "true"
-        ? true
-        : (searchParams.get("outliersOnly") || false),
-      platform: searchParams.get("platform") || null,
-      genre: searchParams.get("genre") || null,
-      channel: searchParams.get("channel") || null,
-      dateRange: searchParams.get("dateRange") || "All",
-      sortDirection: searchParams.get("sortDirection") || "desc",
-      savedFilter: searchParams.get("savedFilter") || null,
-      watchlist: searchParams.get("watchlist") || null,
-    };
-    setFilters(newFilters);
-  }, [searchParams]);
+      search: searchParams.get('search') || '',
+      sort: searchParams.get('sort') || 'date',
+      outliersOnly:
+        searchParams.get('outliersOnly') === 'true'
+          ? true
+          : searchParams.get('outliersOnly') || false,
+      platform: searchParams.get('platform') || null,
+      genre: searchParams.get('genre') || null,
+      channel: searchParams.get('channel') || null,
+      dateRange: searchParams.get('dateRange') || 'All',
+      sortDirection: searchParams.get('sortDirection') || 'desc',
+      savedFilter: searchParams.get('savedFilter') || null,
+      watchlist: searchParams.get('watchlist') || null,
+    }
+    setFilters(newFilters)
+  }, [searchParams])
 
   useEffect(() => {
     const init = async () => {
-      if (authLoading) return;
+      if (authLoading) return
       if (!user?.id) {
-        setLoading(false);
-        return;
+        setLoading(false)
+        return
       }
 
-      if (initDoneRef.current) return;
-      initDoneRef.current = true;
+      if (initDoneRef.current) return
+      initDoneRef.current = true
 
       try {
-        setLoading(true);
+        setLoading(true)
 
-        const savedSettings = Storage.get("sa_settings", {
+        const savedSettings = Storage.get('sa_settings', {
           viralThreshold: 3.0,
           viralMinViews: 2000,
-        });
-        setSettings(savedSettings);
+        })
+        setSettings(savedSettings)
 
-        const creatorList = await loadCreators(user.id);
-        setCreators(creatorList);
+        const creatorList = await loadCreators(user.id)
+        setCreators(creatorList)
       } catch (error) {
-        console.error("Error loading data:", error);
+        console.error('Error loading data:', error)
       } finally {
-        setLoading(false);
+        setLoading(false)
       }
-    };
+    }
 
-    init();
-  }, [user, authLoading, loadCreators]);
+    init()
+  }, [user, authLoading, loadCreators])
 
   // Handle re-fetch when filters change (including initial fetch)
   useEffect(() => {
-    if (!user?.id) return;
-    fetchVideosPage({ reset: true });
+    if (!user?.id) return
+    fetchVideosPage({ reset: true })
   }, [
     user?.id,
     filters.platform,
@@ -326,120 +332,127 @@ function VideosContent() {
     filters.sortDirection,
     filters.outliersOnly,
     filters.search, // Search is now included here, debouncing is handled by user typing -> URL update
-  ]);
+  ])
 
   // Handle re-fetch when mapping data is loaded
   useEffect(() => {
-    if (user?.id && creators.length > 0 && !videos.length && !isFetchingRef.current) {
-      fetchVideosPage({ reset: true });
+    if (
+      user?.id &&
+      creators.length > 0 &&
+      !videos.length &&
+      !isFetchingRef.current
+    ) {
+      fetchVideosPage({ reset: true })
     }
-  }, [creators.length]);
+  }, [creators.length])
 
   const updateFilterRoutes = (newFilters) => {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams()
     Object.entries(newFilters).forEach(([key, value]) => {
-      if (value !== null && value !== "" && value !== false) {
-        params.set(key, value);
+      if (value !== null && value !== '' && value !== false) {
+        params.set(key, value)
       }
-    });
-    router.push(`/video?${params.toString()}`);
-  };
+    })
+    router.push(`/video?${params.toString()}`)
+  }
 
   const handleFilterChange = (newFilters) => {
-    setFilters(newFilters);
-    updateFilterRoutes(newFilters);
-  };
+    setFilters(newFilters)
+    updateFilterRoutes(newFilters)
+  }
 
   const handleSearch = (value) => {
-    setSearch(value);
-  };
+    setSearch(value)
+  }
 
   // Debounced URL search param update
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (search === (searchParams.get("search") || "")) return;
+      if (search === (searchParams.get('search') || '')) return
 
-      const params = new URLSearchParams(searchParams);
-      if (search) params.set("search", search);
-      else params.delete("search");
-      router.push(`${pathname}?${params.toString()}`);
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [search, pathname, router, searchParams]);
+      const params = new URLSearchParams(searchParams)
+      if (search) params.set('search', search)
+      else params.delete('search')
+      router.push(`${pathname}?${params.toString()}`)
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [search, pathname, router, searchParams])
 
   const updateFilter = (key, value) => {
-    const newFilters = { ...filters, [key]: value };
-    setFilters(newFilters);
-    updateFilterRoutes(newFilters);
-    setActiveDropdown(null);
-  };
+    const newFilters = { ...filters, [key]: value }
+    setFilters(newFilters)
+    updateFilterRoutes(newFilters)
+    setActiveDropdown(null)
+  }
 
   const togglePlatform = (platform) => {
     handleFilterChange({
       ...filters,
       platform: filters.platform === platform ? null : platform,
-    });
-  };
+    })
+  }
 
   const handleSort = (sortKey) => {
-    const currentSort = filters.sort;
-    const currentDir = filters.sortDirection || "desc";
-    let newDir = "desc";
+    const currentSort = filters.sort
+    const currentDir = filters.sortDirection || 'desc'
+    let newDir = 'desc'
 
-    if (currentSort === sortKey && currentDir === "desc") newDir = "asc";
-    handleFilterChange({ ...filters, sort: sortKey, sortDirection: newDir });
-  };
+    if (currentSort === sortKey && currentDir === 'desc') newDir = 'asc'
+    handleFilterChange({ ...filters, sort: sortKey, sortDirection: newDir })
+  }
 
   const mergedVideos = videos.map((v) => {
-    const creator = creators.find((c) => c.id === v.creatorId);
+    const creator = creators.find((c) => c.id === v.creatorId)
     return {
       ...v,
-      channelTitle: creator?.name || "",
-      channelAvatar: creator?.avatar || "",
-      channelHandle: creator?.handle || "",
-    };
-  });
+      channelTitle: creator?.name || '',
+      channelAvatar: creator?.avatar || '',
+      channelHandle: creator?.handle || '',
+    }
+  })
 
   const getFilteredVideos = () => {
-    let vids = [...mergedVideos];
+    let vids = [...mergedVideos]
 
-    if (filters.genre && filters.genre !== "All") {
-      const creatorMap = new Map(creators.map((c) => [c.id, c]));
+    if (filters.genre && filters.genre !== 'All') {
+      const creatorMap = new Map(creators.map((c) => [c.id, c]))
       vids = vids.filter((v) => {
-        const creator = creatorMap.get(v.creatorId);
-        if (!creator) return false;
-        const genre = determineGenre(creator.name, creator.description);
-        return genre === filters.genre;
-      });
+        const creator = creatorMap.get(v.creatorId)
+        if (!creator) return false
+        const genre = determineGenre(creator.name, creator.description)
+        return genre === filters.genre
+      })
     }
 
-    return vids;
-  };
+    return vids
+  }
 
-  const filteredVideos = getFilteredVideos();
+  const filteredVideos = getFilteredVideos()
 
   useEffect(() => {
     const onScroll = () => {
-      if (isFetchingRef.current) return;
-      if (!hasMoreRef.current) return;
+      if (isFetchingRef.current) return
+      if (!hasMoreRef.current) return
 
-      const scrollTop = window.scrollY;
-      const viewportHeight = window.innerHeight;
-      const fullHeight = document.documentElement.scrollHeight;
+      const scrollTop = window.scrollY
+      const viewportHeight = window.innerHeight
+      const fullHeight = document.documentElement.scrollHeight
 
       if (scrollTop + viewportHeight >= fullHeight * 0.8) {
-        fetchVideosPage();
+        fetchVideosPage()
       }
-    };
+    }
 
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [fetchVideosPage]);
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [fetchVideosPage])
 
   const handleNavigate = (view) => {
-    if (view === "videos") return;
-    router.push(`/?view=${view}`);
-  };
+    if (view === 'videos') return
+    router.push(`/?view=${view}`)
+  }
+
+  if (!mounted) return null
 
   return (
     <Layout currentView="videos" onNavigate={handleNavigate}>
@@ -448,7 +461,7 @@ function VideosContent() {
           <div className="search-bar-full">
             <i
               className="fa-solid fa-magnifying-glass"
-              style={{ color: "#9ca3af", marginRight: "10px" }}
+              style={{ color: '#9ca3af', marginRight: '10px' }}
             ></i>
             <input
               type="text"
@@ -458,11 +471,11 @@ function VideosContent() {
             />
             <div
               style={{
-                fontSize: "12px",
-                background: "#f3f4f6",
-                padding: "2px 6px",
-                borderRadius: "4px",
-                border: "1px solid #e5e7eb",
+                fontSize: '12px',
+                background: '#f3f4f6',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                border: '1px solid #e5e7eb',
               }}
             >
               ⌘ K
@@ -472,41 +485,41 @@ function VideosContent() {
           <div className="filters-scroll-row">
             <div className="relative">
               <button
-                className={`filter-chip ${filters.savedFilter ? "active" : ""}`}
+                className={`filter-chip ${filters.savedFilter ? 'active' : ''}`}
                 onClick={() =>
-                  setActiveDropdown(activeDropdown === "saved" ? null : "saved")
+                  setActiveDropdown(activeDropdown === 'saved' ? null : 'saved')
                 }
               >
                 {filters.savedFilter
                   ? SAVED_FILTERS.find((f) => f.id === filters.savedFilter)
-                    ?.label
-                  : "Saved filters"}
+                      ?.label
+                  : 'Saved filters'}
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: "10px", marginLeft: "6px" }}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
                 ></i>
               </button>
 
-              {activeDropdown === "saved" && (
+              {activeDropdown === 'saved' && (
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: "absolute",
-                    top: "100%",
+                    position: 'absolute',
+                    top: '100%',
                     left: 0,
                     zIndex: 50,
-                    background: "white",
-                    border: "1px solid #e5e7eb",
-                    borderRadius: "8px",
-                    boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)",
-                    minWidth: "160px",
-                    padding: "4px 0",
-                    marginTop: "4px",
+                    background: 'white',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    minWidth: '160px',
+                    padding: '4px 0',
+                    marginTop: '4px',
                   }}
                 >
                   <div
                     className="dropdown-item"
-                    onClick={() => updateFilter("savedFilter", null)}
+                    onClick={() => updateFilter('savedFilter', null)}
                   >
                     None
                   </div>
@@ -514,7 +527,7 @@ function VideosContent() {
                     <div
                       key={f.id}
                       className="dropdown-item"
-                      onClick={() => updateFilter("savedFilter", f.id)}
+                      onClick={() => updateFilter('savedFilter', f.id)}
                     >
                       {f.label}
                     </div>
@@ -525,42 +538,42 @@ function VideosContent() {
 
             <div className="relative">
               <button
-                className={`filter-chip ${filters.watchlist ? "active" : ""}`}
+                className={`filter-chip ${filters.watchlist ? 'active' : ''}`}
                 onClick={() =>
                   setActiveDropdown(
-                    activeDropdown === "watchlist" ? null : "watchlist",
+                    activeDropdown === 'watchlist' ? null : 'watchlist',
                   )
                 }
               >
                 {filters.watchlist
                   ? WATCHLISTS.find((w) => w.id === filters.watchlist)?.label
-                  : "Watchlist"}
+                  : 'Watchlist'}
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: "10px", marginLeft: "6px" }}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
                 ></i>
               </button>
 
-              {activeDropdown === "watchlist" && (
+              {activeDropdown === 'watchlist' && (
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: "absolute",
-                    top: "100%",
+                    position: 'absolute',
+                    top: '100%',
                     left: 0,
                     zIndex: 50,
-                    background: "white",
-                    border: "1px solid #e5e7eb",
-                    borderRadius: "8px",
-                    boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)",
-                    minWidth: "160px",
-                    padding: "4px 0",
-                    marginTop: "4px",
+                    background: 'white',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    minWidth: '160px',
+                    padding: '4px 0',
+                    marginTop: '4px',
                   }}
                 >
                   <div
                     className="dropdown-item"
-                    onClick={() => updateFilter("watchlist", null)}
+                    onClick={() => updateFilter('watchlist', null)}
                   >
                     All
                   </div>
@@ -568,7 +581,7 @@ function VideosContent() {
                     <div
                       key={w.id}
                       className="dropdown-item"
-                      onClick={() => updateFilter("watchlist", w.id)}
+                      onClick={() => updateFilter('watchlist', w.id)}
                     >
                       {w.label}
                     </div>
@@ -579,45 +592,45 @@ function VideosContent() {
 
             <div className="relative">
               <button
-                className={`filter-chip ${filters.channel ? "active" : ""}`}
+                className={`filter-chip ${filters.channel ? 'active' : ''}`}
                 onClick={() =>
                   setActiveDropdown(
-                    activeDropdown === "channel" ? null : "channel",
+                    activeDropdown === 'channel' ? null : 'channel',
                   )
                 }
               >
                 {filters.channel
                   ? creators.find((c) => c.id === filters.channel)?.name ||
-                  "Channel"
-                  : "All Channels"}
+                    'Channel'
+                  : 'All Channels'}
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: "10px", marginLeft: "4px" }}
+                  style={{ fontSize: '10px', marginLeft: '4px' }}
                 ></i>
               </button>
 
-              {activeDropdown === "channel" && (
+              {activeDropdown === 'channel' && (
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: "absolute",
-                    top: "100%",
+                    position: 'absolute',
+                    top: '100%',
                     left: 0,
                     zIndex: 50,
-                    background: "white",
-                    border: "1px solid #e5e7eb",
-                    borderRadius: "8px",
-                    boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)",
-                    minWidth: "200px",
-                    maxHeight: "300px",
-                    overflowY: "auto",
-                    padding: "4px 0",
-                    marginTop: "4px",
+                    background: 'white',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    minWidth: '200px',
+                    maxHeight: '300px',
+                    overflowY: 'auto',
+                    padding: '4px 0',
+                    marginTop: '4px',
                   }}
                 >
                   <div
                     className="dropdown-item"
-                    onClick={() => updateFilter("channel", null)}
+                    onClick={() => updateFilter('channel', null)}
                   >
                     All Channels
                   </div>
@@ -625,59 +638,63 @@ function VideosContent() {
                     <div
                       key={c.id}
                       className="dropdown-item"
-                      onClick={() => updateFilter("channel", c.id)}
+                      onClick={() => updateFilter('channel', c.id)}
                       style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "10px",
-                        padding: "8px 12px",
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        padding: '8px 12px',
                       }}
                     >
-                      <div style={{ position: "relative" }}>
+                      <div style={{ position: 'relative' }}>
                         <img
                           src={
-                            (c.platform === "tiktok" || c.platform === "instagram") && c.avatar
+                            (c.platform === 'tiktok' ||
+                              c.platform === 'instagram') &&
+                            c.avatar
                               ? `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`
                               : c.avatar ||
-                              `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`
+                                `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`
                           }
                           alt=""
                           style={{
-                            width: "28px",
-                            height: "28px",
-                            borderRadius: "50%",
-                            objectFit: "cover",
-                            border: "1px solid #e5e7eb",
+                            width: '28px',
+                            height: '28px',
+                            borderRadius: '50%',
+                            objectFit: 'cover',
+                            border: '1px solid #e5e7eb',
                           }}
                           referrerPolicy="no-referrer"
                         />
                         <div
                           style={{
-                            position: "absolute",
-                            bottom: "-2px",
-                            right: "-2px",
-                            width: "12px",
-                            height: "12px",
-                            borderRadius: "50%",
-                            background: "white",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            fontSize: "7px",
-                            boxShadow: "0 1px 2px rgba(0,0,0,0.1)",
+                            position: 'absolute',
+                            bottom: '-2px',
+                            right: '-2px',
+                            width: '12px',
+                            height: '12px',
+                            borderRadius: '50%',
+                            background: 'white',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '7px',
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
                           }}
                         >
                           <i
                             className={
-                              c.platform === "tiktok"
-                                ? "fa-brands fa-tiktok"
-                                : c.platform === "instagram"
-                                  ? "fa-brands fa-instagram"
-                                  : "fa-brands fa-youtube"
+                              c.platform === 'tiktok'
+                                ? 'fa-brands fa-tiktok'
+                                : c.platform === 'instagram'
+                                  ? 'fa-brands fa-instagram'
+                                  : 'fa-brands fa-youtube'
                             }
                             style={{
                               color:
-                                c.platform === "youtube" ? "#ef4444" : "#374151",
+                                c.platform === 'youtube'
+                                  ? '#ef4444'
+                                  : '#374151',
                             }}
                           ></i>
                         </div>
@@ -685,12 +702,12 @@ function VideosContent() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div
                           style={{
-                            fontSize: "13px",
-                            fontWeight: "600",
-                            color: "#111827",
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
+                            fontSize: '13px',
+                            fontWeight: '600',
+                            color: '#111827',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
                           }}
                         >
                           {c.name}
@@ -698,14 +715,14 @@ function VideosContent() {
                         {c.handle && (
                           <div
                             style={{
-                              fontSize: "11px",
-                              color: "#6b7280",
-                              whiteSpace: "nowrap",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
+                              fontSize: '11px',
+                              color: '#6b7280',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
                             }}
                           >
-                            @{c.handle.replace("@", "")}
+                            @{c.handle.replace('@', '')}
                           </div>
                         )}
                       </div>
@@ -717,41 +734,42 @@ function VideosContent() {
 
             <div className="relative">
               <button
-                className={`filter-chip ${filters.genre && filters.genre !== "All" ? "active" : ""
-                  }`}
+                className={`filter-chip ${
+                  filters.genre && filters.genre !== 'All' ? 'active' : ''
+                }`}
                 onClick={() =>
-                  setActiveDropdown(activeDropdown === "genre" ? null : "genre")
+                  setActiveDropdown(activeDropdown === 'genre' ? null : 'genre')
                 }
               >
-                {filters.genre || "Genre"}{" "}
+                {filters.genre || 'Genre'}{' '}
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: "10px", marginLeft: "4px" }}
+                  style={{ fontSize: '10px', marginLeft: '4px' }}
                 ></i>
               </button>
 
-              {activeDropdown === "genre" && (
+              {activeDropdown === 'genre' && (
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: "absolute",
-                    top: "100%",
+                    position: 'absolute',
+                    top: '100%',
                     left: 0,
                     zIndex: 50,
-                    background: "white",
-                    border: "1px solid #e5e7eb",
-                    borderRadius: "8px",
-                    boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)",
-                    minWidth: "150px",
-                    padding: "4px 0",
-                    marginTop: "4px",
+                    background: 'white',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    minWidth: '150px',
+                    padding: '4px 0',
+                    marginTop: '4px',
                   }}
                 >
                   {GENRES.map((g) => (
                     <div
                       key={g}
                       className="dropdown-item"
-                      onClick={() => updateFilter("genre", g)}
+                      onClick={() => updateFilter('genre', g)}
                     >
                       {g}
                     </div>
@@ -762,44 +780,45 @@ function VideosContent() {
 
             <div className="relative">
               <button
-                className={`filter-chip ${filters.dateRange && filters.dateRange !== "All"
-                  ? "active"
-                  : ""
-                  }`}
+                className={`filter-chip ${
+                  filters.dateRange && filters.dateRange !== 'All'
+                    ? 'active'
+                    : ''
+                }`}
                 onClick={() =>
-                  setActiveDropdown(activeDropdown === "date" ? null : "date")
+                  setActiveDropdown(activeDropdown === 'date' ? null : 'date')
                 }
               >
                 {DATE_RANGES.find((d) => d.value === filters.dateRange)
-                  ?.label || "Posted date"}
+                  ?.label || 'Posted date'}
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: "10px", marginLeft: "4px" }}
+                  style={{ fontSize: '10px', marginLeft: '4px' }}
                 ></i>
               </button>
 
-              {activeDropdown === "date" && (
+              {activeDropdown === 'date' && (
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: "absolute",
-                    top: "100%",
+                    position: 'absolute',
+                    top: '100%',
                     left: 0,
                     zIndex: 50,
-                    background: "white",
-                    border: "1px solid #e5e7eb",
-                    borderRadius: "8px",
-                    boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1)",
-                    minWidth: "180px",
-                    padding: "4px 0",
-                    marginTop: "4px",
+                    background: 'white',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    minWidth: '180px',
+                    padding: '4px 0',
+                    marginTop: '4px',
                   }}
                 >
                   {DATE_RANGES.map((d) => (
                     <div
                       key={d.value}
                       className="dropdown-item"
-                      onClick={() => updateFilter("dateRange", d.value)}
+                      onClick={() => updateFilter('dateRange', d.value)}
                     >
                       {d.label}
                     </div>
@@ -809,98 +828,98 @@ function VideosContent() {
             </div>
 
             <div
-              style={{ width: "1px", background: "#e5e7eb", margin: "0 8px" }}
+              style={{ width: '1px', background: '#e5e7eb', margin: '0 8px' }}
             />
 
             <button
-              className={`filter-chip ${filters.platform === "tiktok" ? "active" : ""}`}
-              onClick={() => togglePlatform("tiktok")}
+              className={`filter-chip ${filters.platform === 'tiktok' ? 'active' : ''}`}
+              onClick={() => togglePlatform('tiktok')}
             >
               <i className="fa-brands fa-tiktok"></i>
             </button>
             <button
-              className={`filter-chip ${filters.platform === "instagram" ? "active" : ""}`}
-              onClick={() => togglePlatform("instagram")}
+              className={`filter-chip ${filters.platform === 'instagram' ? 'active' : ''}`}
+              onClick={() => togglePlatform('instagram')}
             >
               <i className="fa-brands fa-instagram"></i>
             </button>
             <button
-              className={`filter-chip ${filters.platform === "youtube" ? "active" : ""}`}
-              onClick={() => togglePlatform("youtube")}
+              className={`filter-chip ${filters.platform === 'youtube' ? 'active' : ''}`}
+              onClick={() => togglePlatform('youtube')}
               style={{
-                color: filters.platform === "youtube" ? "white" : "red",
+                color: filters.platform === 'youtube' ? 'white' : 'red',
               }}
             >
               <i className="fa-brands fa-youtube"></i>
             </button>
 
             <div
-              style={{ width: "1px", background: "#e5e7eb", margin: "0 8px" }}
+              style={{ width: '1px', background: '#e5e7eb', margin: '0 8px' }}
             />
 
             <div className="relative">
               <button
-                className={`filter-chip ${filters.outliersOnly ? "active" : ""}`}
+                className={`filter-chip ${filters.outliersOnly ? 'active' : ''}`}
                 onClick={() =>
                   setActiveDropdown(
-                    activeDropdown === "outliers" ? null : "outliers",
+                    activeDropdown === 'outliers' ? null : 'outliers',
                   )
                 }
                 style={{
                   border: filters.outliersOnly
-                    ? "2px solid #2563eb"
-                    : "1px solid #d1d5db",
-                  borderRadius: "20px",
-                  padding: "8px 16px",
-                  background: filters.outliersOnly ? "#eff6ff" : "white",
-                  color: filters.outliersOnly ? "#2563eb" : "#6b7280",
-                  fontWeight: filters.outliersOnly ? "600" : "500",
-                  fontSize: "14px",
+                    ? '2px solid #2563eb'
+                    : '1px solid #d1d5db',
+                  borderRadius: '20px',
+                  padding: '8px 16px',
+                  background: filters.outliersOnly ? '#eff6ff' : 'white',
+                  color: filters.outliersOnly ? '#2563eb' : '#6b7280',
+                  fontWeight: filters.outliersOnly ? '600' : '500',
+                  fontSize: '14px',
                 }}
               >
                 {OUTLIER_OPTIONS.find((o) => o.value === filters.outliersOnly)
-                  ?.label || "All Videos"}
+                  ?.label || 'All Videos'}
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: "10px", marginLeft: "6px" }}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
                 ></i>
               </button>
 
-              {activeDropdown === "outliers" && (
+              {activeDropdown === 'outliers' && (
                 <div
                   style={{
-                    position: "absolute",
-                    top: "100%",
+                    position: 'absolute',
+                    top: '100%',
                     right: 0,
                     zIndex: 50,
-                    background: "white",
-                    border: "1px solid #e5e7eb",
-                    borderRadius: "12px",
-                    boxShadow: "0 10px 25px rgba(0,0,0,0.1)",
-                    minWidth: "180px",
-                    padding: "8px",
-                    marginTop: "8px",
+                    background: 'white',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '12px',
+                    boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
+                    minWidth: '180px',
+                    padding: '8px',
+                    marginTop: '8px',
                   }}
                 >
                   {OUTLIER_OPTIONS.map((o) => (
                     <div
                       key={String(o.value)}
-                      onClick={() => updateFilter("outliersOnly", o.value)}
+                      onClick={() => updateFilter('outliersOnly', o.value)}
                       style={{
-                        padding: "10px 14px",
-                        fontSize: "15px",
-                        color: "#111827",
-                        cursor: "pointer",
-                        borderRadius: "6px",
-                        transition: "background 0.15s",
+                        padding: '10px 14px',
+                        fontSize: '15px',
+                        color: '#111827',
+                        cursor: 'pointer',
+                        borderRadius: '6px',
+                        transition: 'background 0.15s',
                         fontWeight:
-                          filters.outliersOnly === o.value ? "600" : "400",
+                          filters.outliersOnly === o.value ? '600' : '400',
                       }}
                       onMouseEnter={(e) =>
-                        (e.currentTarget.style.background = "#f3f4f6")
+                        (e.currentTarget.style.background = '#f3f4f6')
                       }
                       onMouseLeave={(e) =>
-                        (e.currentTarget.style.background = "transparent")
+                        (e.currentTarget.style.background = 'transparent')
                       }
                     >
                       {o.label}
@@ -911,29 +930,31 @@ function VideosContent() {
             </div>
 
             <button
-              className={`filter-chip ${filters.sort === "views" ? "active" : ""}`}
-              onClick={() => handleSort("views")}
+              className={`filter-chip ${filters.sort === 'views' ? 'active' : ''}`}
+              onClick={() => handleSort('views')}
             >
               Views
-              {filters.sort === "views" && (
+              {filters.sort === 'views' && (
                 <i
-                  className={`fa-solid fa-arrow-${filters.sortDirection === "asc" ? "up" : "down"
-                    }`}
-                  style={{ fontSize: "10px", marginLeft: "6px" }}
+                  className={`fa-solid fa-arrow-${
+                    filters.sortDirection === 'asc' ? 'up' : 'down'
+                  }`}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
                 ></i>
               )}
             </button>
 
             <button
-              className={`filter-chip ${filters.sort === "engagement" ? "active" : ""}`}
-              onClick={() => handleSort("engagement")}
+              className={`filter-chip ${filters.sort === 'engagement' ? 'active' : ''}`}
+              onClick={() => handleSort('engagement')}
             >
               Engagement rate
-              {filters.sort === "engagement" && (
+              {filters.sort === 'engagement' && (
                 <i
-                  className={`fa-solid fa-arrow-${filters.sortDirection === "asc" ? "up" : "down"
-                    }`}
-                  style={{ fontSize: "10px", marginLeft: "6px" }}
+                  className={`fa-solid fa-arrow-${
+                    filters.sortDirection === 'asc' ? 'up' : 'down'
+                  }`}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
                 ></i>
               )}
             </button>
@@ -953,12 +974,11 @@ function VideosContent() {
               ) : (
                 filteredVideos.map((v, index) => (
                   <VideoCard
-                    key={`${v.id}-${v.platform || "unknown"}-${index}`}
+                    key={`${v.id}-${v.platform || 'unknown'}-${index}`}
                     video={v}
                     onVisible={() => {
-                      const missing =
-                        !v.has_content || !v.thumbnail || !v.title;
-                      if (missing) fetchVideoContent(v.id, v.platform);
+                      const missing = !v.has_content || !v.thumbnail || !v.title
+                      if (missing) fetchVideoContent(v.id, v.platform)
                     }}
                   />
                 ))
@@ -968,9 +988,9 @@ function VideosContent() {
             {loadingMore && (
               <div
                 style={{
-                  padding: "30px",
-                  textAlign: "center",
-                  color: "#6b7280",
+                  padding: '30px',
+                  textAlign: 'center',
+                  color: '#6b7280',
                 }}
               >
                 Loading more...
@@ -980,9 +1000,9 @@ function VideosContent() {
             {!hasMore && videos.length > 0 && (
               <div
                 style={{
-                  padding: "30px",
-                  textAlign: "center",
-                  color: "#9ca3af",
+                  padding: '30px',
+                  textAlign: 'center',
+                  color: '#9ca3af',
                 }}
               >
                 You reached the end ✅
@@ -1004,7 +1024,7 @@ function VideosContent() {
         `}</style>
       </div>
     </Layout>
-  );
+  )
 }
 
 export default function VideoPage() {
@@ -1012,5 +1032,5 @@ export default function VideoPage() {
     <Suspense fallback={<div>Loading...</div>}>
       <VideosContent />
     </Suspense>
-  );
+  )
 }
