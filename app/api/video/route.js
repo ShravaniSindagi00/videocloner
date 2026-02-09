@@ -76,10 +76,7 @@ export async function GET(request) {
     const cursorVideoId = searchParams.get("cursorVideoId");
     const cursorViews = searchParams.get("cursorViews"); // only used for sort=views
 
-    /**
-     * 1) Get creators mapped to this user
-     * IMPORTANT: Do NOT Number(userId) because supabase auth user.id is UUID string.
-     */
+    // Get user's creators
     const { data: mapping, error: mapErr } = await supabase
       .from("user_creators")
       .select("creator_id")
@@ -92,7 +89,7 @@ export async function GET(request) {
 
     let creatorIds = (mapping || []).map((m) => String(m.creator_id)).filter(Boolean);
 
-    // channel filter = restrict to a single creator id
+    // Channel filter
     if (channel) {
       if (creatorIds.includes(String(channel))) creatorIds = [String(channel)];
       else creatorIds = [];
@@ -109,42 +106,22 @@ export async function GET(request) {
     }
 
     /**
-     * 2) If we need search/outlier filtering, grab matching video IDs from video_content first
+     * 2) Search pre-filter; outliers use post-filter
      */
     let contentMatchedVideoIds = null;
 
-    if (search || isTruthyParam(outliersOnly)) {
+    if (search) {
       let contentFilter = supabase
         .from("video_content")
-        .select("video_id");
-
-      if (search) {
-        contentFilter = contentFilter.ilike("title", `%${search}%`);
-      }
-
-      // outliersOnly can be:
-      // - "viral"
-      // - "boosted"
-      // - "engagement_bait"
-      // or "true" if you want any outlier — but your UI passes string values
-      if (isTruthyParam(outliersOnly)) {
-        // If just "true", you can treat as "any outlier"
-        const v = String(outliersOnly).toLowerCase();
-        if (v === "true") {
-          contentFilter = contentFilter.not("analysis_data->>outlier", "is", null);
-        } else {
-          contentFilter = contentFilter.eq("analysis_data->>outlier", outliersOnly);
-        }
-      }
+        .select("video_id")
+        .ilike("title", `%${search}%`);
 
       const { data: contentMatches, error: contentMatchErr } = await contentFilter;
 
       if (contentMatchErr) {
         console.error("Content filter error:", contentMatchErr);
-        // Don't fail whole request, just ignore this filter if error
       } else {
         contentMatchedVideoIds = (contentMatches || []).map((v) => v.video_id).filter(Boolean);
-        // If filter yields nothing -> return empty immediately
         if (!contentMatchedVideoIds.length) {
           return NextResponse.json({
             data: [],
@@ -177,15 +154,20 @@ export async function GET(request) {
       }
     }
 
-    // apply content filter IDs
+    // Overfetch to mitigate starvation during syncs
+    const overfetchLimit = Math.min(limit * 3, 150);
+    let hasContentFilter = false;
+
     if (Array.isArray(contentMatchedVideoIds)) {
-      metricsQuery = metricsQuery.in("id", contentMatchedVideoIds);
+      const fetchLimit = Math.max(overfetchLimit, contentMatchedVideoIds.length);
+      metricsQuery = metricsQuery
+        .in("id", contentMatchedVideoIds)
+        .limit(fetchLimit);
+      hasContentFilter = true;
     }
 
     /**
      * 4) Sorting + Keyset pagination
-     *
-     * Important: stable ordering always includes deterministic tie-breakers.
      */
     if (sort === "views") {
       // Sort by views, then published_at, then id
@@ -223,7 +205,10 @@ export async function GET(request) {
       }
     }
 
-    metricsQuery = metricsQuery.limit(limit);
+    // Only apply overfetch limit if we haven't already set a custom limit for content filtering
+    if (!hasContentFilter) {
+      metricsQuery = metricsQuery.limit(overfetchLimit);
+    }
 
     const { data: metricsRows, error: metricsErr } = await metricsQuery;
 
@@ -287,10 +272,24 @@ export async function GET(request) {
       };
     });
 
+    // Guard rail: only show videos with completed analysis
+    let filtered = merged.filter((video) => video.analysis_data?.outlier !== undefined);
+
+    // Apply outlier filter
+    if (isTruthyParam(outliersOnly)) {
+      const desired = String(outliersOnly).toLowerCase();
+      filtered = filtered.filter((video) => {
+        const cls = String(video.analysis_data?.outlier || '').toLowerCase();
+        if (desired === 'true') return !!cls;
+        return cls === desired;
+      });
+    }
+    const dataPage = filtered.slice(0, limit);
+
     /**
      * 6) Next cursor
      */
-    const last = merged[merged.length - 1];
+    const last = dataPage[dataPage.length - 1];
     const nextCursor = last
       ? {
           cursorPublishedAt: last.published_at,
@@ -300,14 +299,14 @@ export async function GET(request) {
       : null;
 
     return NextResponse.json({
-      data: merged,
+      data: dataPage,
       limit,
       cursor:
         cursorPublishedAt
           ? { cursorPublishedAt, cursorVideoId, cursorViews }
           : null,
       nextCursor,
-      hasMore: merged.length === limit,
+      hasMore: filtered.length > limit || rows.length === overfetchLimit,
     });
   } catch (err) {
     console.error("API Error:", err);
