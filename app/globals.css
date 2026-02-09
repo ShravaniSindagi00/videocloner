@@ -3423,6 +3423,14 @@ body {
 }
 
 @media (max-width: 768px) {
+  .app-container:has(.sidebar-nav.mobile-open) .sidebar-nav {
+    z-index: 2000;
+  }
+
+  .app-container:has(.sidebar-nav.mobile-open) .controls-header {
+    z-index: 1;
+  }
+
   .main-content:has(button[title="Remove from watchlist"]) > div > div:first-child {
     flex-wrap: wrap;
     gap: 12px;
