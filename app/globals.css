@@ -3532,4 +3532,14 @@ body {
     justify-content: flex-start;
     flex-wrap: wrap;
   }
+
+  .modal-overlay {
+    padding: 16px;
+  }
+
+  .modal-content {
+    width: 100% !important;
+    max-width: 480px !important;
+    margin: 0 auto;
+  }
 }
