@@ -14,8 +14,10 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: '20px'
+                gap: 'var(--spacing-4)'
             }}>
+                {/* Brain icon temporarily removed */}
+                {/*
                 <div style={{
                     width: '64px',
                     height: '64px',
@@ -29,6 +31,7 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
                 }}>
                     <i className="fa-solid fa-brain"></i>
                 </div>
+                */}
                 <div>
                     <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#111827', marginBottom: '8px' }}>Deep Virality Analysis</h3>
                     <p style={{ fontSize: '14px', color: '#6b7280', maxWidth: '320px', margin: '0 auto' }}>
