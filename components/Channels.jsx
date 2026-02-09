@@ -183,7 +183,7 @@ export default function Channels({
           </Link>
 
           {/* Genre Filter */}
-          <div className="relative" style={{ flex: '1', minWidth: '150px' }}>
+          <div className="relative" style={{ flex: '0 0 140px', minWidth: '140px' }}>
             <select
               value={selectedGenre}
               onChange={(e) => setSelectedGenre(e.target.value)}
