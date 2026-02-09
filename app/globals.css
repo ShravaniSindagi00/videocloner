@@ -3421,3 +3421,107 @@ body {
     gap: 20px !important;
   }
 }
+
+@media (max-width: 768px) {
+  .main-content:has(button[title="Remove from watchlist"]) > div > div:first-child {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) > div > div:first-child > div:last-child {
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) > div > div:first-child > div:last-child > button {
+    flex: 1 1 160px;
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) table {
+    width: 100%;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) thead {
+    display: none;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody,
+  .main-content:has(button[title="Remove from watchlist"]) tr,
+  .main-content:has(button[title="Remove from watchlist"]) td {
+    display: block;
+    width: 100%;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody tr {
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 12px;
+    background: #ffffff;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody td {
+    padding: 8px 0 !important;
+    text-align: left !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody td::before {
+    font-size: 12px;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody td:nth-child(1) {
+    display: block;
+    padding-top: 0 !important;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody td:nth-child(1)::before {
+    content: "Channel";
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody td:nth-child(2)::before {
+    content: "Platform";
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody td:nth-child(3)::before {
+    content: "Followers";
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody td:nth-child(4)::before {
+    content: "Velocity";
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody td:nth-child(5)::before {
+    content: "Engagement";
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody td:nth-child(6)::before {
+    content: "Alerts";
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody td:nth-child(7)::before {
+    content: "Actions";
+  }
+
+  .main-content:has(button[title="Remove from watchlist"]) tbody td:nth-child(7) {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
