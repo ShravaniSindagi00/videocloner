@@ -114,6 +114,7 @@ const MORE_TOOLS_ITEMS = [
 const PROFILE_ITEMS = [
   { id: 'my-social', icon: 'fa-link', label: 'My Social', color: '#3b82f6' },
   { id: 'my-style', icon: 'fa-pen-nib', label: 'My Style', color: '#8b5cf6' },
+  { id: 'billing', icon: 'fa-credit-card', label: 'Billing', color: '#eab308' },
 ]
 
 function NavigationContent({
@@ -192,6 +193,7 @@ function NavigationContent({
       'brand-kit': '/brand-kit',
       'blueprint-studio': '/blueprint-studio',
       transcripts: '/transcripts',
+      billing: '/billing',
     }
 
     if (routes[view]) {
@@ -220,6 +222,7 @@ function NavigationContent({
       feeds: '/feeds',
       'brand-kit': '/brand-kit',
       'blueprint-studio': '/blueprint-studio',
+      billing: '/billing',
     }
 
     // Special handling for audience-insights which is a query param on home
