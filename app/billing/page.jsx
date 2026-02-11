@@ -1,0 +1,318 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import useAuth from '@/hooks/useAuth'
+import { getCredits, getSubscription, getTransactionHistory } from '@/lib/credits'
+import { motion } from 'framer-motion'
+import Layout from '@/components/Layout'
+import { loadStripe } from '@stripe/stripe-js'
+
+export default function BillingPage() {
+    const { user, loading: authLoading } = useAuth()
+    const [credits, setCredits] = useState(null)
+    const [tokenBalance, setTokenBalance] = useState(0)
+    const [subscription, setSubscription] = useState(null)
+    const [transactions, setTransactions] = useState([])
+    const [loading, setLoading] = useState(true)
+
+    useEffect(() => {
+        if (user) {
+            loadBillingData()
+        }
+    }, [user])
+
+    const loadBillingData = async () => {
+        setLoading(true)
+        try {
+            const [creditsData, subData, historyData] = await Promise.all([
+                getCredits(user.id),
+                getSubscription(user.id),
+                getTransactionHistory(user.id)
+            ])
+            setCredits(creditsData)
+            setSubscription(subData)
+            setTransactions(historyData)
+
+            // Fetch from new credits API
+            const creditsRes = await fetch(`/api/credits?userId=${user.id}`);
+            const creditsJson = await creditsRes.json();
+
+            if (creditsJson.balance !== undefined) {
+                setTokenBalance(creditsJson.balance);
+            } else if (creditsData) {
+                setTokenBalance(creditsData.balance);
+            }
+
+        } catch (error) {
+            console.error('Error loading billing data:', error)
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const handleUpgrade = async (planName, price) => {
+        try {
+            const response = await fetch('/api/checkout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    planName,
+                    price,
+                    userId: user.id
+                })
+            });
+
+            const { url, error } = await response.json();
+            if (error) throw new Error(error);
+            if (url) window.location.href = url;
+
+        } catch (err) {
+            console.error('Checkout error:', err);
+            alert('Failed to start checkout. Please try again.');
+        }
+    };
+
+    if (authLoading || loading) {
+        return (
+            <Layout currentView="billing">
+                <div className="view-container">
+                    <div className="dashboard-container">
+                        <div className="skeleton-pulse" style={{ height: '40px', width: '200px', marginBottom: '24px', background: '#e5e7eb', borderRadius: '8px' }} />
+                        <div className="grid-channels-pills">
+                            {[1, 2, 3].map(i => (
+                                <div key={i} className="skeleton-pulse" style={{ height: '120px', background: '#e5e7eb', borderRadius: '12px' }} />
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </Layout>
+        )
+    }
+
+    const plans = [
+        {
+            name: 'Free',
+            price: '$0',
+            credits: '20 credits/mo',
+            features: ['Basic Analysis', 'Standard Support', 'Public Transcripts'],
+            current: subscription?.tier === 'free' || !subscription?.tier,
+            color: '#6b7280'
+        },
+        {
+            name: 'Starter',
+            price: '$29',
+            credits: '175 credits/mo',
+            features: ['Advanced Analytics', 'Priority Support', 'Private Transcripts', 'Export Data'],
+            current: subscription?.tier === 'starter',
+            color: '#3b82f6'
+        },
+        {
+            name: 'Pro',
+            price: '$79',
+            credits: '500 credits/mo',
+            features: ['Everything in Starter', 'Bulk Processing', 'Custom Brand Kits', 'API Access'],
+            current: subscription?.tier === 'pro',
+            color: '#8b5cf6',
+            popular: true
+        },
+        {
+            name: 'Agency',
+            price: '$199',
+            credits: '1500 credits/mo',
+            features: ['Everything in Pro', 'Team Collaboration', 'White-label Reports', 'Dedicated Account Manager'],
+            current: subscription?.tier === 'agency',
+            color: '#db2777'
+        }
+    ]
+
+    return (
+        <Layout currentView="billing">
+            <div className="view-container">
+                <div className="dashboard-container">
+                    <header className="welcome-header">
+                        <motion.h1
+                            className="dashboard-title"
+                            initial={{ opacity: 0, y: -20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                        >
+                            Billing & Usage
+                        </motion.h1>
+                        <p className="dashboard-subtitle">Manage your subscription and credits</p>
+                    </header>
+
+                    {/* Status Messages */}
+                    {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('success') && (
+                        <div style={{ background: '#ecfdf5', color: '#065f46', padding: '16px', borderRadius: '8px', marginBottom: '24px', border: '1px solid #a7f3d0' }}>
+                            <i className="fa-solid fa-circle-check" style={{ marginRight: '8px' }} />
+                            Payment successful! Your credits will be updated shortly.
+                        </div>
+                    )}
+                    {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('canceled') && (
+                        <div style={{ background: '#fef2f2', color: '#991b1b', padding: '16px', borderRadius: '8px', marginBottom: '24px', border: '1px solid #fecaca' }}>
+                            <i className="fa-solid fa-circle-xmark" style={{ marginRight: '8px' }} />
+                            Payment canceled. No charges were made.
+                        </div>
+                    )}
+
+                    {/* Usage Overview */}
+                    <div className="action-cards-row" style={{ marginBottom: '48px' }}>
+                        <div className="action-card">
+                            <div className="action-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
+                                <i className="fa-solid fa-coins" />
+                            </div>
+                            <h3>Current Balance</h3>
+                            <p style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: '8px 0' }}>
+                                {tokenBalance ?? 0} Credits
+                            </p>
+                            <p>Monthly Allowance: {credits?.monthly_allowance ?? 0}</p>
+                        </div>
+
+                        <div className="action-card">
+                            <div className="action-icon" style={{ background: '#faf5ff', color: '#8b5cf6' }}>
+                                <i className="fa-solid fa-crown" />
+                            </div>
+                            <h3>Active Plan</h3>
+                            <p style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: '8px 0' }}>
+                                {subscription?.tier ? subscription.tier.charAt(0).toUpperCase() + subscription.tier.slice(1) : 'Free'}
+                            </p>
+                            <p>Status: <span style={{ color: '#10b981', fontWeight: 600 }}>{subscription?.status || 'Active'}</span></p>
+                        </div>
+
+                        <div className="action-card">
+                            <div className="action-icon" style={{ background: '#f0fdf4', color: '#10b981' }}>
+                                <i className="fa-solid fa-calendar-check" />
+                            </div>
+                            <h3>Next Refill</h3>
+                            <p style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: '8px 0' }}>
+                                {credits?.last_refill_at ? new Date(new Date(credits.last_refill_at).getTime() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString() : 'N/A'}
+                            </p>
+                            <p>Automatically resets monthly</p>
+                        </div>
+                    </div>
+
+                    {/* Pricing Table */}
+                    <section style={{ marginBottom: '64px' }}>
+                        <h2 style={{ fontSize: '24px', fontWeight: 700, marginBottom: '24px', color: '#111827' }}>Choose a Plan</h2>
+                        <div className="action-cards-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+                            {plans.map((plan) => (
+                                <motion.div
+                                    key={plan.name}
+                                    className={`action-card ${plan.current ? 'active-plan' : ''}`}
+                                    whileHover={{ scale: 1.02 }}
+                                    style={{
+                                        position: 'relative',
+                                        border: plan.current ? `2px solid ${plan.color}` : '1px solid #e5e7eb',
+                                        display: 'flex',
+                                        flexDirection: 'column'
+                                    }}
+                                >
+                                    {plan.popular && (
+                                        <span style={{
+                                            position: 'absolute',
+                                            top: '-12px',
+                                            left: '50%',
+                                            transform: 'translateX(-50%)',
+                                            background: plan.color,
+                                            color: 'white',
+                                            padding: '4px 12px',
+                                            borderRadius: '20px',
+                                            fontSize: '12px',
+                                            fontWeight: 700
+                                        }}>
+                                            MOST POPULAR
+                                        </span>
+                                    )}
+                                    <h3 style={{ color: plan.color }}>{plan.name}</h3>
+                                    <div style={{ margin: '16px 0' }}>
+                                        <span style={{ fontSize: '32px', fontWeight: 800, color: '#111827' }}>{plan.price}</span>
+                                        <span style={{ color: '#6b7280' }}>/month</span>
+                                    </div>
+                                    <p style={{ fontWeight: 600, color: '#111827', marginBottom: '16px' }}>{plan.credits}</p>
+                                    <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 24px 0', flex: 1 }}>
+                                        {plan.features.map(feature => (
+                                            <li key={feature} style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', fontSize: '14px', color: '#4b5563' }}>
+                                                <i className="fa-solid fa-check" style={{ color: '#10b981', fontSize: '12px' }} />
+                                                {feature}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    <button
+                                        className={plan.current ? 'btn-secondary' : 'btn-discover'}
+                                        disabled={plan.current}
+                                        onClick={() => !plan.current && handleUpgrade(plan.name, plan.price)}
+                                        style={{ width: '100%', justifyContent: 'center' }}
+                                    >
+                                        {plan.current ? 'Current Plan' : 'Upgrade Now'}
+                                    </button>
+                                </motion.div>
+                            ))}
+                        </div>
+                    </section>
+
+                    {/* Transaction History */}
+                    <section>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                            <h2 style={{ fontSize: '24px', fontWeight: 700, color: '#111827' }}>Transaction History</h2>
+                            <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '13px' }}>
+                                <i className="fa-solid fa-download" /> Download Invoices
+                            </button>
+                        </div>
+                        <div style={{ background: 'white', borderRadius: '12px', border: '1px solid #e5e7eb', overflow: 'hidden' }}>
+                            {transactions.length > 0 ? (
+                                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                                    <thead>
+                                        <tr style={{ background: '#f9fafb', borderBottom: '1px solid #e5e7eb' }}>
+                                            <th style={{ padding: '16px', fontWeight: 600, fontSize: '14px', color: '#4b5563' }}>Date</th>
+                                            <th style={{ padding: '16px', fontWeight: 600, fontSize: '14px', color: '#4b5563' }}>Action</th>
+                                            <th style={{ padding: '16px', fontWeight: 600, fontSize: '14px', color: '#4b5563' }}>Amount</th>
+                                            <th style={{ padding: '16px', fontWeight: 600, fontSize: '14px', color: '#4b5563' }}>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {transactions.map((tx, idx) => (
+                                            <tr key={tx.id || idx} style={{ borderBottom: idx === transactions.length - 1 ? 'none' : '1px solid #f3f4f6' }}>
+                                                <td style={{ padding: '16px', fontSize: '14px', color: '#111827' }}>
+                                                    {new Date(tx.created_at).toLocaleDateString()}
+                                                </td>
+                                                <td style={{ padding: '16px', fontSize: '14px', color: '#111827' }}>
+                                                    <div style={{ fontWeight: 500 }}>{tx.action.replace('_', ' ').charAt(0).toUpperCase() + tx.action.replace('_', ' ').slice(1)}</div>
+                                                    <div style={{ fontSize: '12px', color: '#6b7280' }}>{tx.description}</div>
+                                                </td>
+                                                <td style={{ padding: '16px', fontSize: '14px', fontWeight: 600, color: tx.amount < 0 ? '#ef4444' : '#10b981' }}>
+                                                    {tx.amount > 0 ? '+' : ''}{tx.amount} Credits
+                                                </td>
+                                                <td style={{ padding: '16px' }}>
+                                                    <span style={{
+                                                        padding: '4px 8px',
+                                                        borderRadius: '12px',
+                                                        fontSize: '12px',
+                                                        fontWeight: 500,
+                                                        background: '#ecfdf5',
+                                                        color: '#065f46'
+                                                    }}>
+                                                        Completed
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            ) : (
+                                <div style={{ padding: '48px', textAlign: 'center', color: '#6b7280' }}>
+                                    <i className="fa-solid fa-receipt" style={{ fontSize: '32px', marginBottom: '16px', opacity: 0.5 }} />
+                                    <p>No transactions found</p>
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <style jsx>{`
+        .active-plan {
+          box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.1), 0 4px 6px -2px rgba(37, 99, 235, 0.05) !important;
+        }
+      `}</style>
+        </Layout>
+    )
+}
