@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import ResearchDisplay from '@/components/Scripts/ResearchDisplay';
+import ResearchDisplay from '@/components/scripts/ResearchDisplay.jsx';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 
