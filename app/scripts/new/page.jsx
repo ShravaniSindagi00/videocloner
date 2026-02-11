@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import ResearchDisplay from '@/components/Scripts/ResearchDisplay';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 
@@ -416,23 +417,16 @@ export default function NewScriptPage() {
                                 <>
                                     <div
                                         style={{
-                                            background: '#f9fafb',
-                                            border: '1px solid #e5e7eb',
-                                            borderRadius: '8px',
-                                            padding: '20px',
-                                            maxHeight: '400px',
+                                            maxHeight: '600px',
                                             overflowY: 'auto',
-                                            fontSize: '14px',
-                                            lineHeight: '1.6',
-                                            direction: language === 'Arabic' ? 'rtl' : 'ltr'
+                                            padding: '4px'
                                         }}
-                                        dangerouslySetInnerHTML={{
-                                            __html: (typeof research.summary === 'string' ? research.summary : '')
-                                                .replace(/```html\n?([\s\S]*?)\n?```/g, '$1')
-                                                .replace(/```\n?([\s\S]*?)\n?```/g, '$1')
-                                                .trim()
-                                        }}
-                                    />
+                                    >
+                                        <ResearchDisplay 
+                                            data={research} 
+                                            language={language} 
+                                        />
+                                    </div>
                                     {!completedSteps.research && (
                                         <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
                                             <button

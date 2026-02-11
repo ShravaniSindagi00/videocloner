@@ -20,70 +20,53 @@ export async function POST(req) {
     // If a prompt is provided, use Gemini to extract insights
     if (prompt && prompt.trim().length > 0) {
       console.log('Research API: Using Gemini to extract insights from prompt');
-      const systemPrompt = `You are a world-class viral content researcher. Your task is to analyze the provided CONTENT (transcript and instructions) and extract key research insights.
+      const systemPrompt = `You are an expert content researcher specializing in viral video briefings. Your task is to analyze the provided CONTENT and extract key research insights for high-retention video scripts as a structured JSON object.
             
-            CRITICAL: You must generate the research findings in ${language}.
+            CATEGORIZE THE TOPIC:
+            - Technical/Business: Focus on Stats, Use Cases, Misconceptions.
+            - Creative: Focus on Examples, Techniques, Common Mistakes.
+            - Historical: Focus on Timeline, Lasting Impact.
             
-            STRUCTURE YOUR OUTPUT AS CLEAN HTML (NO MARKDOWN CODE BLOCKS).
-            Use this exact structure:
-            
-            <div class="research-output" dir="${language === 'Arabic' ? 'rtl' : 'ltr'}">
-              <section class="summary">
-                <h3>📋 Executive Summary</h3>
-                <p>[Extract a high-energy summary of the main idea]</p>
-              </section>
-            
-              <section class="context">
-                <h3>🌍 Key Context</h3>
-                <p>[Extract relevant background info from the content]</p>
-              </section>
-            
-              <section class="facts">
-                <h3>⚡ Key Facts & Shock Scores</h3>
-                <ul>
-                  <li><strong>[Fact Title]</strong> ▸ [Description]. <span style="color:#d97706; font-weight:bold;">(Shock Score: [1-10]/10)</span></li>
-                  <!-- 3-5 facts -->
-                </ul>
-              </section>
-            
-              <section class="stats">
-                <h3>📈 Interesting Stats & Findings</h3>
-                <ul>
-                  <li><strong>[Stat Title]</strong> ▸ [Number]. <span style="color:#d97706; font-weight:bold;">(Shock Score: [1-10]/10)</span></li>
-                  <!-- 2-3 stats if available, else omit this section -->
-                </ul>
-              </section>
-            
-              <section class="misconceptions">
-                <h3>❌ Common Misconception vs Reality</h3>
-                <ul>
-                  <li><strong>Most people think</strong> [Myth], <strong>but actually</strong> [Truth].</li>
-                </ul>
-              </section>
-            
-              <section class="eli5">
-                <h3>👶 How It Works (ELI5)</h3>
-                <p>[Explain the core concept simply based on the content]</p>
-              </section>
-            </div>
-            
-            Output ONLY the HTML. No extra text.`;
+            CRITICAL: Generate in ${language}. RETURN ONLY VALID JSON.
+            Structure:
+            {
+              "topicType": "technical" | "creative" | "historical" | "business",
+              "summary": {
+                "bigIdea": "One-sentence core insight",
+                "whyNow": "Summary of importance",
+                "targetRelevance": "Why audience should care"
+              },
+              "keyFacts": [{ "title": "Fact", "description": "Desc", "analogy": "Comparison", "shockScore": 1-10, "visualCue": "How to show on screen", "source": "Source" }],
+              "viralAngles": [{ "hookIdea": "Title/Hook", "strategy": "Retention strategy", "shockScore": 8-10, "platform": "Platform" }],
+              
+              "stats": [], "keyContext": [], "timeline": [],
+              "techniques": [], "examples": [], "commonMistakes": [],
+              "misconceptions": [], "eli5": "", "realWorldCases": [], "contrastMoments": [], "lastingImpact": "", "platformNotes": { "tiktok": "", "youtube": "", "instagram": "" }
+            }`;
 
       const userPrompt = `TOPIC: ${topic}\n\nCONTENT TO ANALYZE:\n${prompt}`;
 
       const result = await AIAgent.generate({
         systemPrompt,
         userPrompt,
-        temperature: 0.3
+        temperature: 0.1
       });
 
-      // Clean the result of markdown code blocks
-      const cleanResult = result.replace(/```html\n?([\s\S]*?)\n?```/g, '$1').replace(/```\n?([\s\S]*?)\n?```/g, '$1').trim();
+      // Clean the result and parse JSON
+      let parsedData;
+      try {
+        const jsonMatch = result.match(/\{[\s\S]*\}/);
+        const jsonStr = jsonMatch ? jsonMatch[0] : result;
+        parsedData = JSON.parse(jsonStr);
+      } catch (e) {
+        console.error('Gemini extraction parse error:', e);
+        parsedData = { summary: result, howItWorks: "Unable to parse structure" };
+      }
 
       return NextResponse.json({
         success: true,
         data: {
-          summary: cleanResult,
+          summary: parsedData,
           citations: [],
           topic: topic.trim(),
           source: 'gemini_extraction'
@@ -94,13 +77,10 @@ export async function POST(req) {
     // Use Perplexity for real web research
     const result = await perplexity.research(topic.trim(), language);
 
-    // Clean the summary of markdown code blocks
-    const cleanSummary = result.summary.replace(/```html\n?([\s\S]*?)\n?```/g, '$1').replace(/```\n?([\s\S]*?)\n?```/g, '$1').trim();
-
     return NextResponse.json({
       success: true,
       data: {
-        summary: cleanSummary,
+        summary: result.summary,
         citations: result.citations || [],
         topic: topic.trim(),
         source: 'perplexity_research'
