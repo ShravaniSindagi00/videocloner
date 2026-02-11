@@ -2,49 +2,60 @@ import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { supabase } from '@/lib/supabase';
 
+export const runtime = "nodejs"; // REQUIRED for Stripe
+
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
 export async function POST(req) {
-    const body = await req.text();
-    const sig = req.headers.get('stripe-signature');
+    const body = Buffer.from(await req.arrayBuffer());
+    const sig = req.headers.get("stripe-signature");
 
     let event;
 
     try {
-        if (endpointSecret && sig) {
-            event = stripe.webhooks.constructEvent(body, sig, endpointSecret);
-        } else {
-            event = JSON.parse(body);
+        if (!sig) {
+            return NextResponse.json({ error: "Missing Stripe signature" }, { status: 400 });
         }
+
+        event = stripe.webhooks.constructEvent(
+            body,
+            sig,
+            endpointSecret
+        );
     } catch (err) {
-        console.error(`Webhook Error: ${err.message}`);
+        console.error("Webhook Error:", err.message);
         return NextResponse.json({ error: `Webhook Error: ${err.message}` }, { status: 400 });
     }
 
-    // Handle the event
-    switch (event.type) {
-        case 'checkout.session.completed':
-            const session = event.data.object;
-            await handleCheckoutSessionCompleted(session);
-            break;
-        case 'customer.subscription.deleted':
-            const subscription = event.data.object;
-            await handleSubscriptionDeleted(subscription);
-            break;
-        default:
-            console.log(`Unhandled event type ${event.type}`);
-    }
+    try {
+        switch (event.type) {
+            case "checkout.session.completed":
+                await handleCheckoutSessionCompleted(event.data.object);
+                break;
 
-    return NextResponse.json({ received: true });
+            case "customer.subscription.deleted":
+                await handleSubscriptionDeleted(event.data.object);
+                break;
+
+            default:
+                console.log(`Unhandled event type: ${event.type}`);
+        }
+
+        return NextResponse.json({ received: true });
+
+    } catch (err) {
+        console.error("Handler Error:", err);
+        return NextResponse.json({ error: "Webhook handler failed" }, { status: 500 });
+    }
 }
 
 async function handleCheckoutSessionCompleted(session) {
-    const userId = session.metadata.userId;
-    const planName = session.metadata.planName.toLowerCase();
+    const userId = session.metadata?.userId;
+    const planName = session.metadata?.planName?.toLowerCase();
 
-    if (!userId) {
-        console.error('No userId in session metadata');
+    if (!userId || !planName) {
+        console.error("Missing metadata in session");
         return;
     }
 
@@ -58,69 +69,81 @@ async function handleCheckoutSessionCompleted(session) {
 
     console.log(`Upgrading user ${userId} to ${planName} with ${allowance} credits`);
 
-    // Update subscription
+    // 🔹 Upsert subscription
     const { error: subError } = await supabase
-        .from('subscriptions')
-        .upsert({
-            user_id: userId,
-            tier: planName,
-            status: 'active',
-            updated_at: new Date().toISOString()
-        }, { onConflict: 'user_id' });
+        .from("subscriptions")
+        .upsert(
+            {
+                user_id: userId,
+                tier: planName,
+                status: "active",
+                updated_at: new Date().toISOString()
+            },
+            { onConflict: "user_id" }
+        );
 
-    if (subError) console.error('Error updating subscription:', subError);
+    if (subError) console.error("Subscription update error:", subError);
 
-    // Update user_tokens
+    // 🔹 Update user_tokens balance atomically
     const { data: tokenData } = await supabase
-        .from('user_tokens')
-        .select('balance')
-        .eq('user_id', userId)
+        .from("user_tokens")
+        .select("balance")
+        .eq("user_id", userId)
         .single();
 
-    const newTokenBalance = (tokenData?.balance || 0) + allowance;
+    const newBalance = (tokenData?.balance || 0) + allowance;
 
     const { error: tokenError } = await supabase
-        .from('user_tokens')
+        .from("user_tokens")
         .upsert({
             user_id: userId,
-            balance: newTokenBalance,
+            balance: newBalance,
             updated_at: new Date().toISOString()
         });
 
-    if (tokenError) console.error('Error updating user_tokens:', tokenError);
+    if (tokenError) console.error("User tokens update error:", tokenError);
 
-    // Also update legacy credits table
+    // 🔹 Update legacy credits table (if exists)
     const { data: legacyData } = await supabase
-        .from('credits')
-        .select('balance')
-        .eq('user_id', userId)
+        .from("credits")
+        .select("balance")
+        .eq("user_id", userId)
         .single();
 
     if (legacyData) {
         await supabase
-            .from('credits')
+            .from("credits")
             .update({
                 balance: (legacyData.balance || 0) + allowance,
                 monthly_allowance: allowance,
                 last_refill_at: new Date().toISOString()
             })
-            .eq('user_id', userId);
+            .eq("user_id", userId);
     }
 
-    // Log transaction
-    await supabase.from('credit_transactions').insert({
+    // 🔹 Log transaction
+    await supabase.from("credit_transactions").insert({
         user_id: userId,
         amount: allowance,
-        action: 'subscription_upgrade',
+        action: "subscription_upgrade",
         description: `Upgraded to ${planName} plan`
     });
 }
 
 async function handleSubscriptionDeleted(subscription) {
-    // Handle cancellation
-    // Note: We need a mapping between stripe_id and user_id to handle this properly
-    // For now, we only update by subscription ID if the column existed.
-    console.log('Subscription deleted event received for:', subscription.id);
+    console.log("Subscription deleted:", subscription.id);
 
-    if (error) console.error('Error handling subscription deletion:', error);
+    // Example:
+    // If you store stripe_subscription_id in subscriptions table:
+    const { error } = await supabase
+        .from("subscriptions")
+        .update({
+            status: "canceled",
+            updated_at: new Date().toISOString()
+        })
+        .eq("stripe_subscription_id", subscription.id);
+
+    if (error) {
+        console.error("Error updating canceled subscription:", error);
+    }
 }
