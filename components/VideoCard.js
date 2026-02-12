@@ -31,7 +31,7 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
     const displays = {
       'viral': { text: 'Viral', color: '#10b981', bgColor: '#10b98115' },
       'boosted': { text: 'Potentially Boosted', color: '#f59e0b', bgColor: '#f59e0b15' },
-      'engagement_bait': { text: 'Engagement Bait', color: '#f97316', bgColor: '#f9731615' }
+      'engagement_bait': { text: 'PotentialEngagement Bait', color: '#f97316', bgColor: '#f9731615' }
     };
 
     return displays[video.outlier] || null;
