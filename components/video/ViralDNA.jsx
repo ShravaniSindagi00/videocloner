@@ -116,12 +116,84 @@ export default function ViralDNA({ video, analysis }) {
     };
 
     return (
-        <div style={{ background: '#fff', borderRadius: 16, border: '1px solid #e5e7eb', padding: 32, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', position: 'relative', overflow: 'hidden' }}>
-            {/* Background Blob */}
-            <div style={{ position: 'absolute', top: -128, right: -128, width: 256, height: 256, background: '#eff6ff', borderRadius: '50%', filter: 'blur(80px)', opacity: 0.6, pointerEvents: 'none' }} />
+        <>
+            {/* Responsive CSS */}
+            <style jsx>{`
+                .viral-dna-container {
+                    background: #fff;
+                    border-radius: 16px;
+                    border: 1px solid #e5e7eb;
+                    padding: 32px;
+                    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+                    position: relative;
+                    overflow: hidden;
+                }
+                
+                .viral-dna-header {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    margin-bottom: 32px;
+                    position: relative;
+                    z-index: 1;
+                }
+                
+                .viral-dna-grid {
+                    display: grid;
+                    grid-template-columns: 1fr 1fr;
+                    gap: 32px;
+                    position: relative;
+                    z-index: 1;
+                }
+                
+                @media (max-width: 767px) {
+                    .viral-dna-container {
+                        padding: 20px;
+                        margin: 0 -10px;
+                        border-radius: 12px;
+                    }
+                    
+                    .viral-dna-header {
+                        flex-direction: column;
+                        gap: 16px;
+                        margin-bottom: 24px;
+                        text-align: center;
+                    }
+                    
+                    .viral-dna-header h2 {
+                        font-size: 20px !important;
+                    }
+                    
+                    .viral-dna-grid {
+                        grid-template-columns: 1fr;
+                        gap: 20px;
+                    }
+                    
+                    .viral-summary-card {
+                        padding: 16px !important;
+                        margin-bottom: 20px !important;
+                    }
+                    
+                    .pacing-card, .hook-card, .ingredients-section {
+                        padding: 20px !important;
+                    }
+                    
+                    .hook-card h3 {
+                        font-size: 16px !important;
+                    }
+                    
+                    .hook-score {
+                        font-size: 28px !important;
+                    }
+                }
+            `}</style>
+            
+            <div className="viral-dna-container">
+                {/* Background Blob */}
+                <div style={{ position: 'absolute', top: -128, right: -128, width: 256, height: 256, background: '#eff6ff', borderRadius: '50%', filter: 'blur(80px)', opacity: 0.6, pointerEvents: 'none' }} />
 
-            {/* Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32, position: 'relative', zIndex: 1 }}>
+                {/* Header */}
+                <div className="viral-dna-header">
                 <div>
                     <h2 style={{ fontSize: 24, fontWeight: 700, display: 'flex', gap: 12, alignItems: 'center', color: '#111827' }}>
                         <span style={{ background: '#dbeafe', width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb', fontSize: 18 }}>
@@ -139,7 +211,7 @@ export default function ViralDNA({ video, analysis }) {
             </div>
 
             {/* Why It Went Viral Summary */}
-            <div style={{ background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)', border: '1px solid #bbf7d0', borderRadius: 12, padding: 20, marginBottom: 24, position: 'relative', zIndex: 1 }}>
+            <div className="viral-summary-card" style={{ background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)', border: '1px solid #bbf7d0', borderRadius: 12, padding: 20, marginBottom: 24, position: 'relative', zIndex: 1 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
                     <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: 16 }}>
                         <i className="fa-solid fa-lightbulb" />
@@ -157,13 +229,13 @@ export default function ViralDNA({ video, analysis }) {
             </div>
 
             {/* Content Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 32, position: 'relative', zIndex: 1 }}>
+            <div className="viral-dna-grid">
 
                 {/* Left Column: Pacing + Hook */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
 
                     {/* Pacing Analysis (Real AI) */}
-                    <div style={{ background: '#f8fafc', border: '1px solid #e5e7eb', borderRadius: 12, padding: 24 }}>
+                    <div className="pacing-card" style={{ background: '#f8fafc', border: '1px solid #e5e7eb', borderRadius: 12, padding: 24 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16, alignItems: 'flex-end' }}>
                             <h3 style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: '#334155' }}>
                                 <i className="fa-solid fa-heart-pulse" /> Content Pacing
@@ -216,14 +288,14 @@ export default function ViralDNA({ video, analysis }) {
                     </div>
 
                     {/* Hook Score Card */}
-                    <div style={{ background: 'linear-gradient(135deg, #020617, #1e293b)', color: '#fff', borderRadius: 12, padding: 24, boxShadow: '0 20px 40px rgba(15,23,42,.2)', position: 'relative', overflow: 'hidden' }}>
+                    <div className="hook-card" style={{ background: 'linear-gradient(135deg, #020617, #1e293b)', color: '#fff', borderRadius: 12, padding: 24, boxShadow: '0 20px 40px rgba(15,23,42,.2)', position: 'relative', overflow: 'hidden' }}>
                         <h3 style={{ fontFamily: 'serif', fontSize: 18, fontStyle: 'italic', lineHeight: 1.4, marginBottom: 20, color: '#e2e8f0' }}>
                             "{video.title.length > 60 ? video.title.substring(0, 60) + '...' : video.title}"
                         </h3>
                         <div style={{ display: 'flex', gap: 24, alignItems: 'center', borderTop: '1px solid rgba(255,255,255,.1)', paddingTop: 16 }}>
                             <div>
                                 <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 700, marginBottom: 4 }}>HOOK SCORE</div>
-                                <div style={{ fontSize: 36, fontWeight: 700, background: hookAnalysis.score >= 70 ? 'linear-gradient(90deg,#4ade80,#10b981)' : hookAnalysis.score >= 50 ? 'linear-gradient(90deg,#fbbf24,#f59e0b)' : 'linear-gradient(90deg,#f87171,#ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                                <div className="hook-score" style={{ fontSize: 36, fontWeight: 700, background: hookAnalysis.score >= 70 ? 'linear-gradient(90deg,#4ade80,#10b981)' : hookAnalysis.score >= 50 ? 'linear-gradient(90deg,#fbbf24,#f59e0b)' : 'linear-gradient(90deg,#f87171,#ef4444)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
                                     {hookAnalysis.score}
                                 </div>
                             </div>
@@ -242,7 +314,7 @@ export default function ViralDNA({ video, analysis }) {
                 </div>
 
                 {/* Right Column: Viral Ingredients */}
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <div className="ingredients-section" style={{ display: 'flex', flexDirection: 'column' }}>
                     <h3 style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: '#6b7280', marginBottom: 16 }}>
                         <i className="fa-solid fa-flask" /> Viral Ingredients
                     </h3>
@@ -262,5 +334,6 @@ export default function ViralDNA({ video, analysis }) {
                 </div>
             </div>
         </div>
+        </>
     );
 }
