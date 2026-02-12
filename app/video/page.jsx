@@ -392,6 +392,20 @@ function VideosContent() {
     return () => window.removeEventListener('resize', checkIsMobile)
   }, [])
 
+  // Close dropdown on scroll
+  useEffect(() => {
+    const handleScroll = () => {
+      if (activeDropdown) {
+        setActiveDropdown(null)
+      }
+    }
+
+    if (activeDropdown) {
+      window.addEventListener('scroll', handleScroll, { passive: true })
+      return () => window.removeEventListener('scroll', handleScroll)
+    }
+  }, [activeDropdown])
+
   const calculateDropdownPosition = (buttonElement) => {
     if (!buttonElement || !isMobile) return { top: 0, left: 0 }
     
