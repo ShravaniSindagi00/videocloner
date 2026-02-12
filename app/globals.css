@@ -447,6 +447,8 @@ body {
 .view-container {
   max-width: 1400px;
   margin: 0 auto;
+  position: relative;
+  overflow: visible;
 }
 
 /* Welcome/Dashboard */
@@ -807,6 +809,7 @@ body {
   margin: 0 auto;
   width: 100%;
   box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 .add-channel-header {
@@ -820,6 +823,9 @@ body {
   background: white;
   border-radius: 12px;
   padding: 40px;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   max-width: 100%;
   overflow: hidden;
@@ -848,6 +854,8 @@ body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
+  width: 100%;
+  max-width: 100%;
 }
 
 .platform-card {
@@ -861,7 +869,9 @@ body {
   transition: all 0.2s;
   background: white;
   min-width: 0;
+  max-width: 100%;
   box-sizing: border-box;
+  word-wrap: break-word;
 }
 
 .discover-filters {
@@ -1418,6 +1428,34 @@ body {
   border-color: var(--color-primary-500);
   color: var(--color-primary-600);
   font-weight: 600;
+}
+
+/* Dropdown menu styles */
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1000;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+  min-width: 160px;
+  padding: 4px 0;
+  margin-top: 4px;
+}
+
+.dropdown-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 14px;
+  color: #374151;
+  transition: background-color 0.15s ease-in-out;
+}
+
+.dropdown-item:hover {
+  background-color: #f3f4f6;
+  color: #1f2937;
 }
 
 .grid-videos {
@@ -2240,18 +2278,29 @@ body {
   .platform-grid {
     grid-template-columns: 1fr;
     gap: 12px;
+    width: 100%;
+    max-width: 100%;
   }
 
   .platform-card {
     flex-direction: row;
     justify-content: flex-start;
+    align-items: center;
     padding: 16px;
     gap: 12px;
+    width: 100%;
+    max-width: 100%;
   }
 
   .platform-card i {
     font-size: 20px !important;
     margin-bottom: 0 !important;
+    flex-shrink: 0;
+  }
+
+  .platform-card span {
+    font-size: 14px;
+    line-height: 1.3;
   }
 
   .discover-filters {
@@ -2582,11 +2631,38 @@ body {
     flex-wrap: nowrap;
     -webkit-overflow-scrolling: touch;
     padding-bottom: 8px;
+    overflow-y: visible;
   }
 
   .filter-chip {
     white-space: nowrap;
     flex-shrink: 0;
+  }
+
+  /* Ensure dropdowns are visible on mobile */
+  .filters-scroll-row .relative {
+    position: static;
+  }
+
+  .dropdown-menu {
+    position: fixed !important;
+    z-index: 9999 !important;
+    max-height: 250px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .dropdown-item {
+    padding: 12px 16px;
+    font-size: 16px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .dropdown-item:last-child {
+    border-bottom: none;
   }
 
   /* Adjust right side panels to be off-screen on mobile when minimized */
@@ -2988,12 +3064,20 @@ body {
   }
 
   .platform-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 12px;
+    max-width: 100%;
   }
 
   .platform-card {
-    padding: 20px;
+    padding: 14px 12px;
+    min-height: auto;
+  }
+
+  .platform-card span {
+    font-size: 13px;
+    text-align: center;
+    line-height: 1.2;
   }
 
   .discover-filters {
@@ -3517,6 +3601,37 @@ body {
   }
 }
 
+@media (max-width: 480px) {
+  .platform-grid {
+    grid-template-columns: 1fr !important;
+    gap: 8px;
+  }
+
+  .platform-card {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    padding: 12px 16px;
+    gap: 12px;
+    text-align: left;
+  }
+
+  .platform-card i {
+    font-size: 18px !important;
+    margin-bottom: 0 !important;
+    flex-shrink: 0;
+  }
+
+  .platform-card span {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .add-channel-card {
+    padding: 20px 16px;
+  }
+}
+
 @media (max-width: 768px) {
   .app-container:has(.sidebar-nav.mobile-open) .sidebar-nav {
     z-index: 2000;
@@ -3651,5 +3766,36 @@ body {
 
   .main-content:has(input[placeholder="Search scripts"]) div[style*="grid-template-columns: 3fr 1fr 1fr"]:not([style*="background: #f9fafb"])>div {
     width: 100%;
+  }
+}
+
+/* Very small mobile devices (≤430px) - iPhone specific fixes */
+@media (max-width: 430px) {
+  .add-channel-container {
+    padding: 12px;
+  }
+
+  .add-channel-card {
+    padding: 16px;
+    border-radius: 8px;
+  }
+
+  .platform-grid {
+    gap: 8px;
+  }
+
+  .platform-card {
+    padding: 12px;
+    gap: 8px;
+    border-width: 1px;
+  }
+
+  .platform-card i {
+    font-size: 18px !important;
+  }
+
+  .platform-card span {
+    font-size: 13px;
+    font-weight: 600;
   }
 }
