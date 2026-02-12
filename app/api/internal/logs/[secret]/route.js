@@ -22,7 +22,7 @@ export async function GET(request, { params }) {
   const format = searchParams.get('format');
   const limit = Math.min(parseInt(searchParams.get('limit') || '100'), 1000);
   const filterLevel = searchParams.get('level');
-  const filterService = searchParams.get('service') || 'worker';
+  const filterService = searchParams.get('service') || 'all';
   const filterContains = searchParams.get('contains')?.toLowerCase();
   const filterSince = searchParams.get('since');
   const filterUntil = searchParams.get('until');
@@ -105,7 +105,7 @@ async function readLogsFromFile(filePath, limit, filters) {
         if (new Date(entry.timestamp) > new Date(filters.filterUntil)) continue;
       }
       lines.push(entry);
-    } catch (e) {}
+    } catch (e) { }
   }
   return lines.reverse().slice(0, limit);
 }
