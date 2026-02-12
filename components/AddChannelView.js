@@ -220,11 +220,13 @@ export default function AddChannelView({
                   : '2px solid transparent',
                 borderRadius: '16px',
                 padding: effectiveLoading ? '20px' : '0',
-                margin: effectiveLoading ? '-22px' : '0', // negate padding to keep layout stable
-                marginBottom: effectiveLoading ? '10px' : '0',
+                margin: effectiveLoading ? '0 0 10px 0' : '0', // Remove negative margin
                 background: effectiveLoading ? '#fffbeb' : 'transparent',
                 position: 'relative',
                 transition: 'all 0.3s',
+                width: '100%',
+                maxWidth: '100%',
+                boxSizing: 'border-box',
               }}
             >
               {effectiveLoading && (
@@ -250,7 +252,7 @@ export default function AddChannelView({
                 </div>
               )}
 
-              <div style={{ marginBottom: '32px' }}>
+              <div style={{ marginBottom: '32px', width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
                 <label
                   style={{
                     display: 'block',
@@ -267,6 +269,8 @@ export default function AddChannelView({
                   style={{
                     opacity: effectiveLoading ? 0.6 : 1,
                     pointerEvents: effectiveLoading ? 'none' : 'auto',
+                    width: '100%',
+                    maxWidth: '100%',
                   }}
                 >
                   {platforms.map((p) => (

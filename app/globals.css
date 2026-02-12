@@ -725,6 +725,7 @@ body {
   margin: 0 auto;
   width: 100%;
   box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 .add-channel-header {
@@ -738,6 +739,9 @@ body {
   background: white;
   border-radius: 12px;
   padding: 40px;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   max-width: 100%;
   overflow: hidden;
@@ -766,6 +770,8 @@ body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
+  width: 100%;
+  max-width: 100%;
 }
 
 .platform-card {
@@ -779,7 +785,9 @@ body {
   transition: all 0.2s;
   background: white;
   min-width: 0;
+  max-width: 100%;
   box-sizing: border-box;
+  word-wrap: break-word;
 }
 
 .discover-filters {
@@ -2150,18 +2158,29 @@ body {
   .platform-grid {
     grid-template-columns: 1fr;
     gap: 12px;
+    width: 100%;
+    max-width: 100%;
   }
 
   .platform-card {
     flex-direction: row;
     justify-content: flex-start;
+    align-items: center;
     padding: 16px;
     gap: 12px;
+    width: 100%;
+    max-width: 100%;
   }
 
   .platform-card i {
     font-size: 20px !important;
     margin-bottom: 0 !important;
+    flex-shrink: 0;
+  }
+
+  .platform-card span {
+    font-size: 14px;
+    line-height: 1.3;
   }
 
   .discover-filters {
@@ -2896,12 +2915,20 @@ body {
   }
 
   .platform-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 12px;
+    max-width: 100%;
   }
 
   .platform-card {
-    padding: 20px;
+    padding: 14px 12px;
+    min-height: auto;
+  }
+
+  .platform-card span {
+    font-size: 13px;
+    text-align: center;
+    line-height: 1.2;
   }
 
   .discover-filters {
@@ -3422,6 +3449,37 @@ body {
   }
 }
 
+@media (max-width: 480px) {
+  .platform-grid {
+    grid-template-columns: 1fr !important;
+    gap: 8px;
+  }
+
+  .platform-card {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    padding: 12px 16px;
+    gap: 12px;
+    text-align: left;
+  }
+
+  .platform-card i {
+    font-size: 18px !important;
+    margin-bottom: 0 !important;
+    flex-shrink: 0;
+  }
+
+  .platform-card span {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .add-channel-card {
+    padding: 20px 16px;
+  }
+}
+
 @media (max-width: 768px) {
   .app-container:has(.sidebar-nav.mobile-open) .sidebar-nav {
     z-index: 2000;
@@ -3556,5 +3614,36 @@ body {
 
   .main-content:has(input[placeholder="Search scripts"]) div[style*="grid-template-columns: 3fr 1fr 1fr"]:not([style*="background: #f9fafb"]) > div {
     width: 100%;
+  }
+}
+
+/* Very small mobile devices (≤430px) - iPhone specific fixes */
+@media (max-width: 430px) {
+  .add-channel-container {
+    padding: 12px;
+  }
+
+  .add-channel-card {
+    padding: 16px;
+    border-radius: 8px;
+  }
+
+  .platform-grid {
+    gap: 8px;
+  }
+
+  .platform-card {
+    padding: 12px;
+    gap: 8px;
+    border-width: 1px;
+  }
+
+  .platform-card i {
+    font-size: 18px !important;
+  }
+
+  .platform-card span {
+    font-size: 13px;
+    font-weight: 600;
   }
 }
