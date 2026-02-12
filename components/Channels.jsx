@@ -248,9 +248,8 @@ export default function Channels({
 
           {/* Genre Filter */}
           <div className="relative channels-filter-wrapper">
-            <select
-              value={selectedGenre}
-              onChange={(e) => setSelectedGenre(e.target.value)}
+            <button
+              onClick={handleDropdownToggle}
               className="channels-filter-select"
             >
               {selectedGenre}
