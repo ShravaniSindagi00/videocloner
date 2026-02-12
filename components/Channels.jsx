@@ -22,6 +22,12 @@ export default function Channels({
   // Custom watchlists persistence: { "My List": ["creator_id_1", "creator_id_2"] }
   const [customAssignments, setCustomAssignments] = useState({})
 
+  // Dropdown state for responsive genre filter
+  const [activeDropdown, setActiveDropdown] = useState(null)
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 })
+  const [isMobile, setIsMobile] = useState(false)
+  const [dropdownHovered, setDropdownHovered] = useState(false)
+
   useEffect(() => {
     // Load local first for immediate UI
     const local = Storage.get('sa_custom_watchlists', {})
@@ -59,6 +65,64 @@ export default function Channels({
   const saveAssignments = (newAssignments) => {
     setCustomAssignments(newAssignments)
     Storage.set('sa_custom_watchlists', newAssignments)
+  }
+
+  // Mobile detection
+  useEffect(() => {
+    const checkIsMobile = () => setIsMobile(window.innerWidth < 768)
+    checkIsMobile()
+    window.addEventListener('resize', checkIsMobile)
+    return () => window.removeEventListener('resize', checkIsMobile)
+  }, [])
+
+  // Close dropdown on scroll
+  useEffect(() => {
+    const handleScroll = () => {
+      if (activeDropdown) {
+        setActiveDropdown(null)
+      }
+    }
+
+    if (activeDropdown) {
+      window.addEventListener('scroll', handleScroll, { passive: true })
+      return () => window.removeEventListener('scroll', handleScroll)
+    }
+  }, [activeDropdown])
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (activeDropdown && !event.target.closest('.relative')) {
+        setActiveDropdown(null)
+      }
+    }
+
+    if (activeDropdown) {
+      document.addEventListener('click', handleClickOutside)
+      return () => document.removeEventListener('click', handleClickOutside)
+    }
+  }, [activeDropdown])
+
+  const calculateDropdownPosition = (buttonElement) => {
+    if (!buttonElement || !isMobile) return { top: 0, left: 0 }
+    
+    const rect = buttonElement.getBoundingClientRect()
+    return {
+      top: rect.bottom + window.scrollY + 4,
+      left: Math.max(16, rect.left + window.scrollX),
+    }
+  }
+
+  const handleDropdownToggle = (event) => {
+    if (activeDropdown === 'genre') {
+      setActiveDropdown(null)
+    } else {
+      if (isMobile && event?.currentTarget) {
+        const position = calculateDropdownPosition(event.currentTarget)
+        setDropdownPosition(position)
+      }
+      setActiveDropdown('genre')
+    }
   }
 
   // Derive genres from creators
@@ -184,26 +248,76 @@ export default function Channels({
 
           {/* Genre Filter */}
           <div className="relative" style={{ flex: '0 0 140px', minWidth: '140px' }}>
-            <select
-              value={selectedGenre}
-              onChange={(e) => setSelectedGenre(e.target.value)}
+            <button
+              onClick={handleDropdownToggle}
+              onMouseEnter={() => setDropdownHovered(true)}
+              onMouseLeave={() => setDropdownHovered(false)}
               style={{
                 width: '100%',
-                padding: '0.5rem 1rem',
-                borderRadius: '0.5rem',
-                border: '1px solid #e5e7eb',
-                backgroundColor: 'white',
-                fontSize: '0.875rem',
+                padding: '10px 20px',
+                borderRadius: '8px',
+                border: '1px solid #d1d5db',
+                backgroundColor: dropdownHovered ? '#f9fafb' : 'white',
+                fontSize: '14px',
+                fontWeight: '500',
+                color: '#374151',
                 cursor: 'pointer',
                 outline: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                textAlign: 'center',
+                whiteSpace: 'nowrap',
+                transition: 'all 0.2s',
+                borderColor: dropdownHovered ? '#9ca3af' : '#d1d5db'
               }}
             >
-              {genres.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
+              {selectedGenre}
+              <i 
+                className="fa-solid fa-chevron-down" 
+                style={{ fontSize: '10px', marginLeft: '4px' }}
+              />
+            </button>
+
+            {activeDropdown === 'genre' && (
+              <div
+                className="dropdown-menu"
+                style={{
+                  position: isMobile ? 'fixed' : 'absolute',
+                  top: isMobile ? dropdownPosition.top : '100%',
+                  left: isMobile ? dropdownPosition.left : 0,
+                  zIndex: isMobile ? 9999 : 50,
+                  background: 'white',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: '8px',
+                  boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                  minWidth: '140px',
+                  maxWidth: isMobile ? 'calc(100vw - 32px)' : '140px',
+                  padding: '4px 0',
+                  marginTop: isMobile ? 0 : '4px',
+                }}
+              >
+                {genres.map((g) => (
+                  <div
+                    key={g}
+                    className="dropdown-item"
+                    onClick={() => {
+                      setSelectedGenre(g)
+                      setActiveDropdown(null)
+                    }}
+                    style={{
+                      padding: '8px 12px',
+                      cursor: 'pointer',
+                      fontSize: '14px',
+                      color: '#374151',
+                      backgroundColor: selectedGenre === g ? '#f3f4f6' : 'transparent'
+                    }}
+                  >
+                    {g}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
