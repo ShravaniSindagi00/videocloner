@@ -11,10 +11,10 @@ const failedImageCache = new Set();
 export default function VideoCard({ video, onClick, badge, onVisible }) {
   const [imageError, setImageError] = useState(false);
   const metrics = video.metrics || { engagement: 0, multiplier: 1 };
-  
+
   const multiplier = metrics.multiplier;
   const isMultiplierValid = multiplier !== undefined && multiplier !== null && !isNaN(Number(multiplier)) && video.has_content;
-  
+
   const engagement = metrics.engagement;
   const isEngagementValid = engagement !== undefined && engagement !== null && !isNaN(Number(engagement)) && video.has_content;
   const engPercent = isEngagementValid ? (Number(engagement) * 100).toFixed(0) : null;
@@ -23,20 +23,20 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
   const isViewsValid = views !== undefined && views !== null && !isNaN(Number(views));
 
   const timeLabel = formatDate(video.publishedAt);
-  
+
   // Get outlier classification label and color
   const getOutlierDisplay = () => {
     if (!video.outlier || video.outlier === 'normal') return null;
-    
+
     const displays = {
       'viral': { text: 'Viral', color: '#10b981', bgColor: '#10b98115' },
       'boosted': { text: 'Potentially Boosted', color: '#f59e0b', bgColor: '#f59e0b15' },
-      'engagement_bait': { text: 'Engagement Bait', color: '#f97316', bgColor: '#f9731615' }
+      'engagement_bait': { text: 'PotentialEngagement Bait', color: '#f97316', bgColor: '#f9731615' }
     };
-    
+
     return displays[video.outlier] || null;
   };
-  
+
   const outlierDisplay = getOutlierDisplay();
 
   const cardRef = useRef(null);
@@ -83,6 +83,9 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
     if (video.thumbnail) failedImageCache.add(video.thumbnail);
   };
 
+  const isDown = isMultiplierValid && multiplier < 1;
+
+
   return (
     <Link
       href={`/video/${video.id}`}
@@ -91,18 +94,18 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
       onClick={
         onClick
           ? (e) => {
-              e.preventDefault();
-              onClick(video);
-            }
+            e.preventDefault();
+            onClick(video);
+          }
           : undefined
       }
     >
       <div className="video-thumbnail">
         {!hasValidThumbnail ? (
-          <Skeleton 
-            variant="rectangular" 
-            width="100%" 
-            height="100%" 
+          <Skeleton
+            variant="rectangular"
+            width="100%"
+            height="100%"
             sx={{ bgcolor: '#f3f4f6' }}
             animation="wave"
           />
@@ -135,7 +138,7 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
             onError={handleImageError}
           />
         )}
-        
+
         {/* Platform Badge - top right */}
 
         <div className="platform-badge-overlay ${video.platform}">
@@ -172,13 +175,13 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
           )}
         </h4>
         <div className="video-meta-line" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px' }}>
-          <img 
+          <img
             src={
               (video.platform === 'tiktok' || video.platform === 'instagram') && video.channelAvatar
                 ? `/api/image-proxy?url=${encodeURIComponent(video.channelAvatar)}`
                 : (video.channelAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(video.channelTitle)}&background=random`)
-            } 
-            alt="" 
+            }
+            alt=""
             style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }}
             referrerPolicy="no-referrer"
           />
@@ -200,11 +203,23 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
         </div>
 
         <div className="video-stats-pills">
-          <div className="stat-pill pill-green">
-            <i className="fa-solid fa-arrow-trend-up"></i> {isMultiplierValid ? `${multiplier}x` : (
-              <Skeleton variant="text" width="24px" animation="wave" sx={{ ml: 0.5 }} />
+          <div className={`stat-pill ${isDown ? 'pill-red' : 'pill-green'}`}>
+            <i
+              className={`fa-solid ${isDown ? 'fa-arrow-trend-down' : 'fa-arrow-trend-up'
+                }`}
+            />
+            {isMultiplierValid ? (
+              `${multiplier}x`
+            ) : (
+              <Skeleton
+                variant="text"
+                width="24px"
+                animation="wave"
+                sx={{ ml: 0.5 }}
+              />
             )}
           </div>
+
           <div className="stat-pill pill-blue">
             <i className="fa-regular fa-eye"></i> {isViewsValid ? formatNumber(views) : (
               <Skeleton variant="text" width="40px" animation="wave" sx={{ ml: 0.5 }} />
@@ -215,10 +230,10 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
               <Skeleton variant="text" width="28px" animation="wave" sx={{ ml: 0.5 }} />
             )}
           </div>
-          
+
           {/* Outlier Classification Pill */}
           {outlierDisplay && (
-            <div 
+            <div
               className="stat-pill"
               style={{
                 backgroundColor: outlierDisplay.bgColor,
