@@ -204,7 +204,7 @@ function NavigationContent({
 
   const isActive = (view) => {
     if (pathname === '/') {
-      return activeView === view || currentView === view
+      return currentView === view
     }
 
     const routeMap = {
@@ -340,7 +340,12 @@ function NavigationContent({
       >
         {/* Header */}
         <div className="nav-header">
-          <h1 className="nav-logo">Channels Analytics</h1>
+          <div className="nav-brand">
+            <div className="nav-logo-icon" aria-hidden="true">
+              <img src="/favicon.ico" alt="" />
+            </div>
+            <span className="nav-logo-text nav-logo">Emuliance</span>
+          </div>
           <button
             className="nav-toggle-btn"
             onClick={onToggle}
@@ -470,7 +475,12 @@ function NavigationSkeleton({ isCollapsed, onToggle, onOpenSettings }) {
   return (
     <nav className={`sidebar-nav ${isCollapsed ? 'collapsed' : ''}`}>
       <div className="nav-header">
-        <h1 className="nav-logo">Channels Analytics</h1>
+        <div className="nav-brand">
+          <div className="nav-logo-icon" aria-hidden="true">
+            <img src="/favicon.ico" alt="" />
+          </div>
+          <span className="nav-logo-text nav-logo">Sandcastles</span>
+        </div>
         <button className="nav-toggle-btn" onClick={onToggle}>
           <i className="fa-solid fa-chevron-left" />
         </button>
