@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import ResearchDisplay from '@/components/scripts/ResearchDisplay.jsx';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
+import ScriptRefinement from '@/components/scripts/ScriptRefinement.jsx';
 
 export default function NewScriptPage() {
     const router = useRouter();
@@ -18,6 +19,7 @@ export default function NewScriptPage() {
     const [language, setLanguage] = useState('English');
     const [scriptId, setScriptId] = useState(null);
     const [finalScript, setFinalScript] = useState('');
+    const [viewMode, setViewMode] = useState('editor'); // 'editor' or 'preview'
 
     // UI states
     const [loading, setLoading] = useState({ research: false, hooks: false, script: false });
@@ -366,7 +368,7 @@ export default function NewScriptPage() {
                 {/* Header */}
                 <div className="new-script-header">
                     <h1 style={{ fontSize: '20px', fontWeight: '600', color: '#111827', margin: 0 }}>
-                        New script
+                        {finalScript ? 'Refine your script' : 'New script'}
                     </h1>
                     <button
                         onClick={() => router.push('/scripts')}
@@ -380,35 +382,41 @@ export default function NewScriptPage() {
                             cursor: 'pointer'
                         }}
                     >
-                        Cancel
+                        {finalScript ? 'Done' : 'Cancel'}
                     </button>
                 </div>
 
-                {/* Step Indicators */}
-                <div className="new-script-step-indicators">
-                    <div className="step-indicators-container">
-                        {['Topic', 'Research', 'Hook', 'Style', 'Script'].map((step, i) => {
-                            const stepKey = step.toLowerCase();
-                            const isCompleted = completedSteps[stepKey];
-                            return (
-                                <div key={step} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <div style={{
-                                        padding: '6px 12px',
-                                        fontSize: '13px',
-                                        fontWeight: '500',
-                                        background: isCompleted ? '#dbeafe' : '#f3f4f6',
-                                        color: isCompleted ? '#1d4ed8' : '#6b7280',
-                                        borderRadius: '16px',
-                                        border: isCompleted ? '1px solid #93c5fd' : '1px solid #e5e7eb'
-                                    }}>
-                                        {isCompleted ? '✓' : ''} {step}
+                {/* Progress Header (Only show if not final) */}
+                {!finalScript && (
+                    <div style={{
+                        background: 'white',
+                        borderBottom: '1px solid #e5e7eb',
+                        padding: '16px 32px'
+                    }}>
+                        <div style={{ display: 'flex', gap: '8px', maxWidth: '800px', margin: '0 auto', justifyContent: 'center' }}>
+                            {['Topic', 'Research', 'Hook', 'Style', 'Script'].map((step, i) => {
+                                const stepKey = step.toLowerCase();
+                                const isCompleted = completedSteps[stepKey];
+                                return (
+                                    <div key={step} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <div style={{
+                                            padding: '6px 12px',
+                                            fontSize: '13px',
+                                            fontWeight: '500',
+                                            background: isCompleted ? '#dbeafe' : '#f3f4f6',
+                                            color: isCompleted ? '#1d4ed8' : '#6b7280',
+                                            borderRadius: '16px',
+                                            border: isCompleted ? '1px solid #93c5fd' : '1px solid #e5e7eb'
+                                        }}>
+                                            {isCompleted ? '✓' : ''} {step}
+                                        </div>
+                                        {i < 4 && <span style={{ color: '#d1d5db' }}>→</span>}
                                     </div>
-                                    {i < 4 && <span style={{ color: '#d1d5db' }}>→</span>}
-                                </div>
-                            );
-                        })}
+                                );
+                            })}
+                        </div>
                     </div>
-                </div>
+                )}
 
                 {/* Main Content */}
                 <div className="main-content-container">
@@ -425,110 +433,108 @@ export default function NewScriptPage() {
                         </div>
                     )}
 
-                    {/* ═══════════════════════════════════════════════════════════════ */}
                     {/* STEP 1: Topic */}
-                    {/* ═══════════════════════════════════════════════════════════════ */}
-                    <Section
-                        icon="✏️"
-                        title="Topic"
-                        subtitle="What do you want to make a video about?"
-                        isCompleted={completedSteps.topic}
-                    >
-                        <div style={{ marginBottom: '16px' }}>
-                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
-                                Video Title / Topic
-                            </label>
-                            <input
-                                type="text"
-                                value={topic}
-                                onChange={(e) => setTopic(e.target.value)}
-                                placeholder="E.g., The psychology behind why people procrastinate"
-                                disabled={completedSteps.topic}
-                                style={{
-                                    width: '100%',
-                                    padding: '12px',
-                                    fontSize: '14px',
-                                    border: '1px solid #e5e7eb',
-                                    borderRadius: '8px',
-                                    outline: 'none',
-                                    background: completedSteps.topic ? '#f9fafb' : 'white'
-                                }}
-                            />
-                        </div>
-
-                        <div style={{ marginBottom: '16px' }}>
-                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
-                                Target Language
-                            </label>
-                            <select
-                                value={language}
-                                onChange={(e) => setLanguage(e.target.value)}
-                                disabled={completedSteps.topic}
-                                style={{
-                                    width: '100%',
-                                    padding: '12px',
-                                    fontSize: '14px',
-                                    border: '1px solid #e5e7eb',
-                                    borderRadius: '8px',
-                                    outline: 'none',
-                                    background: completedSteps.topic ? '#f9fafb' : 'white'
-                                }}
-                            >
-                                {languages.map(lang => (
-                                    <option key={lang} value={lang}>{lang}</option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div style={{ marginBottom: '16px' }}>
-                            <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
-                                Script Source / AI Instructions (Optional)
-                            </label>
-                            <textarea
-                                value={prompt}
-                                onChange={(e) => setPrompt(e.target.value)}
-                                placeholder="Paste a transcript or specific instructions for Gemini here..."
-                                disabled={completedSteps.topic}
-                                style={{
-                                    width: '100%',
-                                    minHeight: '150px',
-                                    padding: '12px',
-                                    fontSize: '14px',
-                                    border: '1px solid #e5e7eb',
-                                    borderRadius: '8px',
-                                    resize: 'vertical',
-                                    outline: 'none',
-                                    fontFamily: 'inherit',
-                                    background: completedSteps.topic ? '#f9fafb' : 'white'
-                                }}
-                            />
-                        </div>
-                        {!completedSteps.topic && (
-                            <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
-                                <button
-                                    onClick={handleSaveTopic}
-                                    disabled={loading.research || !topic.trim()}
+                    {!finalScript && (
+                        <Section
+                            icon="✏️"
+                            title="Topic"
+                            subtitle="What do you want to make a video about?"
+                            isCompleted={completedSteps.topic}
+                        >
+                            <div style={{ marginBottom: '16px' }}>
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
+                                    Video Title / Topic
+                                </label>
+                                <input
+                                    type="text"
+                                    value={topic}
+                                    onChange={(e) => setTopic(e.target.value)}
+                                    placeholder="E.g., The psychology behind why people procrastinate"
+                                    disabled={completedSteps.topic}
                                     style={{
-                                        padding: '10px 20px',
+                                        width: '100%',
+                                        padding: '12px',
                                         fontSize: '14px',
-                                        fontWeight: '600',
-                                        color: 'white',
-                                        background: loading.research || !topic.trim() ? '#9ca3af' : '#2563eb',
-                                        border: 'none',
-                                        borderRadius: '6px',
-                                        cursor: loading.research || !topic.trim() ? 'not-allowed' : 'pointer'
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '8px',
+                                        outline: 'none',
+                                        background: completedSteps.topic ? '#f9fafb' : 'white'
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ marginBottom: '16px' }}>
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
+                                    Target Language
+                                </label>
+                                <select
+                                    value={language}
+                                    onChange={(e) => setLanguage(e.target.value)}
+                                    disabled={completedSteps.topic}
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px',
+                                        fontSize: '14px',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '8px',
+                                        outline: 'none',
+                                        background: completedSteps.topic ? '#f9fafb' : 'white'
                                     }}
                                 >
-                                    {loading.research ? 'Researching...' : 'Save & Continue'}
-                                </button>
+                                    {languages.map(lang => (
+                                        <option key={lang} value={lang}>{lang}</option>
+                                    ))}
+                                </select>
                             </div>
-                        )}
-                    </Section>
 
-                    {/* ═══════════════════════════════════════════════════════════════ */}
+                            <div style={{ marginBottom: '16px' }}>
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
+                                    Script Source / AI Instructions (Optional)
+                                </label>
+                                <textarea
+                                    value={prompt}
+                                    onChange={(e) => setPrompt(e.target.value)}
+                                    placeholder="Paste a transcript or specific instructions for Gemini here..."
+                                    disabled={completedSteps.topic}
+                                    style={{
+                                        width: '100%',
+                                        minHeight: '150px',
+                                        padding: '12px',
+                                        fontSize: '14px',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '8px',
+                                        resize: 'vertical',
+                                        outline: 'none',
+                                        fontFamily: 'inherit',
+                                        background: completedSteps.topic ? '#f9fafb' : 'white'
+                                    }}
+                                />
+                            </div>
+                            {!completedSteps.topic && (
+                                <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
+                                    <button
+                                        onClick={handleSaveTopic}
+                                        disabled={loading.research || !topic.trim()}
+                                        style={{
+                                            padding: '10px 20px',
+                                            fontSize: '14px',
+                                            fontWeight: '600',
+                                            color: 'white',
+                                            background: loading.research || !topic.trim() ? '#9ca3af' : '#2563eb',
+                                            border: 'none',
+                                            borderRadius: '6px',
+                                            cursor: loading.research || !topic.trim() ? 'not-allowed' : 'pointer'
+                                        }}
+                                    >
+                                        {loading.research ? 'Researching...' : 'Save & Continue'}
+                                    </button>
+                                </div>
+                            )}
+                        </Section>
+                    )}
+
                     {/* STEP 2: Research */}
-                    {/* ═══════════════════════════════════════════════════════════════ */}
-                    {completedSteps.topic && (
+                    {completedSteps.topic && !finalScript && (
                         <Section
                             icon="🔬"
                             title="Review the research"
@@ -574,10 +580,8 @@ export default function NewScriptPage() {
                         </Section>
                     )}
 
-                    {/* ═══════════════════════════════════════════════════════════════ */}
-                    {/* STEP 3: Pick Hook */}
-                    {/* ═══════════════════════════════════════════════════════════════ */}
-                    {completedSteps.research && hooks.length > 0 && (
+                    {/* STEP 3: Select Hook */}
+                    {completedSteps.research && hooks.length > 0 && !finalScript && (
                         <Section
                             icon="🎣"
                             title="Pick your favorite hook"
@@ -621,10 +625,8 @@ export default function NewScriptPage() {
                         </Section>
                     )}
 
-                    {/* ═══════════════════════════════════════════════════════════════ */}
                     {/* STEP 4: Choose Style */}
-                    {/* ═══════════════════════════════════════════════════════════════ */}
-                    {completedSteps.hook && (
+                    {completedSteps.hook && !finalScript && (
                         <Section
                             icon="🎨"
                             title="Choose a style"
@@ -655,15 +657,57 @@ export default function NewScriptPage() {
                         </Section>
                     )}
 
-                    {/* ═══════════════════════════════════════════════════════════════ */}
                     {/* STEP 5: Write Script */}
-                    {/* ═══════════════════════════════════════════════════════════════ */}
                     {completedSteps.style && (
                         <Section
                             icon="📝"
                             title="Write the script"
-                            subtitle="Generate your viral video script"
-                            isCompleted={completedSteps.script}
+                            subtitle="Generate and refine your viral video script"
+                            isCompleted={completedSteps.script || !!finalScript}
+                            actions={finalScript && (
+                                <div style={{ 
+                                    background: '#f3f4f6', 
+                                    borderRadius: '8px', 
+                                    padding: '4px', 
+                                    display: 'flex', 
+                                    gap: '2px' 
+                                }}>
+                                    <button 
+                                        onClick={() => setViewMode('editor')}
+                                        style={{
+                                            padding: '6px 14px',
+                                            borderRadius: '6px',
+                                            fontSize: '13px',
+                                            fontWeight: '500',
+                                            border: 'none',
+                                            cursor: 'pointer',
+                                            background: viewMode === 'editor' ? 'white' : 'transparent',
+                                            color: viewMode === 'editor' ? '#111827' : '#6b7280',
+                                            boxShadow: viewMode === 'editor' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
+                                            transition: 'all 0.1s'
+                                        }}
+                                    >
+                                        Editor
+                                    </button>
+                                    <button 
+                                        onClick={() => setViewMode('preview')}
+                                        style={{
+                                            padding: '6px 14px',
+                                            borderRadius: '6px',
+                                            fontSize: '13px',
+                                            fontWeight: '500',
+                                            border: 'none',
+                                            cursor: 'pointer',
+                                            background: viewMode === 'preview' ? 'white' : 'transparent',
+                                            color: viewMode === 'preview' ? '#111827' : '#6b7280',
+                                            boxShadow: viewMode === 'preview' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
+                                            transition: 'all 0.1s'
+                                        }}
+                                    >
+                                        Preview
+                                    </button>
+                                </div>
+                            )}
                         >
                             {!finalScript && !loading.script && (
                                 <div style={{ textAlign: 'center', padding: '40px' }}>
@@ -695,23 +739,17 @@ export default function NewScriptPage() {
 
                             {finalScript && (
                                 <>
-                                    <div style={{
-                                        background: 'white',
-                                        border: '1px solid #e5e7eb',
-                                        borderRadius: '8px',
-                                        padding: '24px',
-                                        whiteSpace: 'pre-wrap',
-                                        fontSize: '14px',
-                                        lineHeight: '1.8',
-                                        color: '#111827',
-                                        maxHeight: '500px',
-                                        overflowY: 'auto',
-                                        direction: language === 'Arabic' ? 'rtl' : 'ltr',
-                                        textAlign: language === 'Arabic' ? 'right' : 'left'
-                                    }}>
-                                        {finalScript}
-                                    </div>
-                                    <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
+                                    <ScriptRefinement 
+                                        scriptId={scriptId}
+                                        initialContent={finalScript}
+                                        topic={topic}
+                                        language={language}
+                                        viewMode={viewMode}
+                                        onViewModeChange={setViewMode}
+                                        onUpdate={(newContent) => setFinalScript(newContent)}
+                                    />
+                                    
+                                    <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
                                         <button
                                             onClick={handleFinish}
                                             style={{
@@ -725,7 +763,7 @@ export default function NewScriptPage() {
                                                 cursor: 'pointer'
                                             }}
                                         >
-                                            View Script
+                                            Save & Finish
                                         </button>
                                     </div>
                                 </>
@@ -741,7 +779,7 @@ export default function NewScriptPage() {
 // ═══════════════════════════════════════════════════════════════
 // Section Component
 // ═══════════════════════════════════════════════════════════════
-function Section({ icon, title, subtitle, isCompleted, children }) {
+function Section({ icon, title, subtitle, isCompleted, actions, children }) {
     return (
         <div style={{
             background: 'white',
@@ -750,31 +788,33 @@ function Section({ icon, title, subtitle, isCompleted, children }) {
             marginBottom: '16px',
             overflow: 'hidden'
         }}>
-            <div 
-                className="section-header"
-                style={{
-                    padding: '16px 20px',
-                    borderBottom: '1px solid #e5e7eb',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    background: isCompleted ? '#f0fdf4' : '#fafafa'
-                }}
-            >
-                <div>
+            <div style={{
+                padding: '16px 20px',
+                borderBottom: '1px solid #e5e7eb',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: isCompleted ? '#f0fdf4' : '#fafafa'
+            }}>
+                <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '18px' }}>{icon}</span>
+                        {icon && <span style={{ fontSize: '18px' }}>{icon}</span>}
                         <h3 style={{ fontSize: '16px', fontWeight: '600', color: '#111827', margin: 0 }}>
                             {title}
                         </h3>
                         {isCompleted && <span style={{ color: '#16a34a', fontSize: '14px' }}>✓</span>}
                     </div>
                     {subtitle && (
-                        <p style={{ fontSize: '13px', color: '#6b7280', margin: '4px 0 0 26px' }}>
+                        <p style={{ fontSize: '13px', color: '#6b7280', margin: icon ? '4px 0 0 26px' : '4px 0 0 0' }}>
                             {subtitle}
                         </p>
                     )}
                 </div>
+                {actions && (
+                    <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                        {actions}
+                    </div>
+                )}
             </div>
             <div className="section-content" style={{ padding: '20px' }}>
                 {children}

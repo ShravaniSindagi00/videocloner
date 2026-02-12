@@ -7,7 +7,15 @@ import { AIAgent } from '@/lib/ai-agent';
  */
 export async function POST(req) {
     try {
-        const { topic, research, language = 'English' } = await req.json();
+        const { 
+            topic, 
+            research, 
+            language = 'English', 
+            platform = 'YouTube Shorts',
+            audience = 'General viral video viewers',
+            tone = 'educational',
+            styleNotes = ''
+        } = await req.json();
 
         if (!topic || !research) {
             return NextResponse.json(
@@ -16,15 +24,19 @@ export async function POST(req) {
             );
         }
 
-        const systemPrompt = buildHookGenerationPrompt(language);
-        const userPrompt = buildHookUserPrompt(topic, research, language);
+        // Condense research intelligently if it's too large
+        const condensedResearch = await summarizeForHooks(research);
+
+        const systemPrompt = buildHookGenerationPrompt(language, platform);
+        const userPrompt = buildHookUserPrompt(topic, condensedResearch, language, platform, audience, tone, styleNotes);
 
         // Generate hooks using AI
         const response = await AIAgent.generate({
             systemPrompt,
             userPrompt,
             temperature: 0.8,
-            provider: 'gemini'
+            provider: 'gemini',
+            modelName: 'gemini-2.5-flash'
         });
 
         // Parse the response to extract hooks
@@ -50,59 +62,83 @@ export async function POST(req) {
 /**
  * Builds robust system prompt for hook generation
  */
-function buildHookGenerationPrompt(language = 'English') {
-    return `You are a viral video hook specialist with expertise in YouTube Shorts, TikTok, and Instagram Reels. Your hooks achieve 80%+ 3-second retention rates.
+function buildHookGenerationPrompt(language = 'English', platform = 'YouTube Shorts') {
+    let platformGuideline = "";
+    let maxWords = 25;
+
+    if (platform === 'TikTok') {
+        platformGuideline = "TikTok: 5-12 words MAX. Immediate hook, no setup. Statement or single question. 'This changed everything.'";
+        maxWords = 12;
+    } else if (platform === 'YouTube Shorts') {
+        platformGuideline = "YouTube Shorts: 10-20 words. Can build tension. 'What if I told you...', 'This is why...', question-answer tease.";
+        maxWords = 20;
+    } else if (platform === 'Instagram Reels') {
+        platformGuideline = "Instagram Reels: 12-18 words. Visual-forward. POV, scenario, visual reveal. 'POV: You just discovered...'";
+        maxWords = 18;
+    }
+
+    return `You are a viral video hook specialist. Your hooks achieve 80%+ 3-second retention rates by stopping the scroll immediately.
 
 CRITICAL: You MUST generate the hooks in ${language}.
+PLATFORM: ${platform}
 
 ═══════════════════════════════════════════════════════════════
-HOOK PSYCHOLOGY PRINCIPLES
+HOOK PSYCHOLOGY FRAMEWORK
 ═══════════════════════════════════════════════════════════════
+1. Pattern Interrupt: Break expectations/scroll behavior immediately.
+2. Curiosity Gap: Tease information without revealing it too soon.
+3. Emotional Trigger: Tap into fear, surprise, FOMO, or controversy.
+4. Immediate Value: Promise a clear payoff in the first 3 seconds.
+5. Relatability: Create a "that's me!" moment.
 
-1. **Pattern Interrupt** - Break the scroll with unexpected openings
-2. **Curiosity Gap** - Tease information without revealing it
-3. **Emotional Trigger** - Fear, surprise, excitement, or controversy
-4. **Immediate Value** - Promise a clear payoff in the first 3 seconds
-5. **Relatability** - Create a "that's me" moment
+═══════════════════════════════════════════════════════════════
+PLATFORM CONSTRAINTS (${platform})
+═══════════════════════════════════════════════════════════════
+${platformGuideline}
+Adhere strictly to the word count and stylistic pacing for ${platform}.
 
 ═══════════════════════════════════════════════════════════════
 HOOK TYPES TO USE
 ═══════════════════════════════════════════════════════════════
-
-• **Question Hook**: "What if I told you..." / "Have you ever noticed..."
-• **Shock Hook**: "Nobody talks about..." / "This is actually illegal..."
-• **Story Hook**: "Three days ago, I discovered..." / "I used to think..."
-• **Stat Hook**: "97% of people don't know..." / "Studies show..."
-• **Challenge Hook**: "This is impossible but..." / "I bet you can't..."
-• **POV Hook**: "POV: You just realized..." / "POV: When you find out..."
-• **Myth-Buster Hook**: "Everything you know about X is wrong..."
-• **Secret Hook**: "The industry doesn't want you to know..."
+• Stat Shock: "97% of people don't know..."
+• Myth Buster: "Everything you know about X is wrong"
+• Secret Reveal: "The industry hides this..."
+• Challenge: "This seems impossible, but..."
+• Story Tease: "Three days ago, I discovered..."
+• POV: "POV: When you realize..."
+• Question: "What if I told you..."
+• Contrast: "You think it's X, but it's actually Y"
 
 ═══════════════════════════════════════════════════════════════
-OUTPUT FORMAT
+OUTPUT FORMAT (JSON)
 ═══════════════════════════════════════════════════════════════
-
 Generate exactly 5 diverse hooks. Return as a valid JSON array:
 
 [
   {
-    "text": "The actual hook text (15-25 words max, conversational, punchy)",
-    "type": "Hook Type (from list above)",
-    "reasoning": "Why this works (mention specific psychology principle)",
-    "retention_score": 85
+    "text": "The hook text (max ${maxWords} words)",
+    "type": "Hook type from list above",
+    "reasoning": "Why this works (reference specific psychology + research insight)",
+    "platform": "${platform}",
+    "confidence": {
+      "specificityScore": 1-10,
+      "psychologyScore": 1-10,
+      "platformFitScore": 1-10,
+      "voiceMatchScore": 1-10
+    },
+    "visualSuggestion": "Opening shot idea to pair with this hook"
   }
 ]
 
 ═══════════════════════════════════════════════════════════════
-QUALITY RULES
+QUALITY REQUIREMENTS
 ═══════════════════════════════════════════════════════════════
-
-- Keep hooks UNDER 25 words
-- Use conversational, natural language
-- Avoid clickbait that doesn't deliver
-- Each hook should use a DIFFERENT type
-- Make hooks specific to the topic (not generic)
-- Include a number or specific detail when possible
+✓ Each hook uses a DIFFERENT type
+✓ Each hook references SPECIFIC details from research (number, name, fact)
+✓ Length adheres strictly to platform constraints (MAX ${maxWords} words)
+✓ No generic templates ("In this video" ❌)
+✓ No clickbait that doesn't deliver
+✓ Matches creator voice profile
 
 Return ONLY the JSON array, nothing else.`;
 }
@@ -110,23 +146,70 @@ Return ONLY the JSON array, nothing else.`;
 /**
  * Builds the user prompt with topic and research context
  */
-function buildHookUserPrompt(topic, research, language = 'English') {
-    // Extract text content from research (handle HTML or plain text)
-    const researchText = typeof research === 'string'
-        ? research.replace(/<[^>]*>/g, ' ').substring(0, 2000)
-        : JSON.stringify(research).substring(0, 2000);
-
+function buildHookUserPrompt(topic, researchText, language = 'English', platform = 'YouTube Shorts', audience = '', tone = 'educational', styleNotes = '') {
     return `
 TOPIC: ${topic}
+PLATFORM: ${platform}
+AUDIENCE: ${audience}
 
-RESEARCH CONTEXT:
+CREATOR VOICE MATCHING:
+- Tone: ${tone}
+- Style Notes: ${styleNotes}
+
+RESEARCH KEY INSIGHTS (Ammunition):
 ${researchText}
 
-Generate 5 diverse, high-retention hooks for a video about this topic in ${language}.
-Use insights from the research to make hooks specific and compelling.
+Generate 5 diverse, high-retention hooks for a video about this topic in ${language} specifically optimized for ${platform}.
+Ensure each hook uses 'ammunition' from the research insights above.
 
 Return ONLY valid JSON array.
 `.trim();
+}
+
+/**
+ * Intelligently condenses research to preserve high-value ammunition for hooks
+ */
+async function summarizeForHooks(research, maxChars = 2000) {
+    // Extract text content from research (handle HTML or plain text)
+    let rawText = typeof research === 'string'
+        ? research.replace(/<[^>]*>/g, ' ')
+        : JSON.stringify(research);
+
+    // If research is small enough, return as is (but cleaned)
+    if (rawText.length <= maxChars) {
+        return rawText.trim();
+    }
+
+    try {
+        console.log(`Summarizing research (original length: ${rawText.length})...`);
+        
+        const systemPrompt = `You are a research analyst for a viral content creator. 
+Your goal is to condense long research data into a "Hook Ammunition" sheet.
+Focus EXCLUSIVELY on:
+1. Surprising statistics or data points
+2. Common misconceptions being debunked
+3. "Shock" factors or counter-intuitive findings
+4. Specific, vivid examples or stories
+
+Keep the output under 1500 characters. Use bullet points. 
+Do not include fluff, introductions, or conclusions. Just the raw 'ammunition'.`;
+
+        const userPrompt = `CONDENSE THIS RESEARCH INTO HOOK AMMUNITION:
+${rawText}`;
+
+        const condensed = await AIAgent.generate({
+            systemPrompt,
+            userPrompt,
+            temperature: 0.3, // Low temperature for factual extraction
+            provider: 'gemini'
+        });
+
+        return condensed;
+    } catch (error) {
+        console.error('Error in summarizeForHooks:', error);
+        // Fallback to truncation if AI summarization fails
+        return rawText.substring(0, maxChars);
+    }
 }
 
 /**
@@ -144,7 +227,15 @@ function parseHooksFromResponse(response) {
                     text: hook.text || '',
                     type: hook.type || 'General',
                     reasoning: hook.reasoning || '',
-                    retention_score: hook.retention_score || 75
+                    platform: hook.platform || '',
+                    confidence: hook.confidence || {
+                        specificityScore: 7,
+                        psychologyScore: 7,
+                        platformFitScore: 7,
+                        voiceMatchScore: 7
+                    },
+                    visualSuggestion: hook.visualSuggestion || '',
+                    retention_score: hook.retention_score || 85 // Maintain for backward compatibility
                 }));
             }
         }

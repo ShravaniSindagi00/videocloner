@@ -236,7 +236,7 @@ export default function Channels({
   return (
     <div>
       <div className="channels-header-actions">
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+        <div className="channels-header-group">
           <Link
             href="/channels/discover"
             className="btn-discover"
@@ -247,30 +247,11 @@ export default function Channels({
           </Link>
 
           {/* Genre Filter */}
-          <div className="relative" style={{ flex: '0 0 140px', minWidth: '140px' }}>
-            <button
-              onClick={handleDropdownToggle}
-              onMouseEnter={() => setDropdownHovered(true)}
-              onMouseLeave={() => setDropdownHovered(false)}
-              style={{
-                width: '100%',
-                padding: '10px 20px',
-                borderRadius: '8px',
-                border: '1px solid #d1d5db',
-                backgroundColor: dropdownHovered ? '#f9fafb' : 'white',
-                fontSize: '14px',
-                fontWeight: '500',
-                color: '#374151',
-                cursor: 'pointer',
-                outline: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                textAlign: 'center',
-                whiteSpace: 'nowrap',
-                transition: 'all 0.2s',
-                borderColor: dropdownHovered ? '#9ca3af' : '#d1d5db'
-              }}
+          <div className="relative channels-filter-wrapper">
+            <select
+              value={selectedGenre}
+              onChange={(e) => setSelectedGenre(e.target.value)}
+              className="channels-filter-select"
             >
               {selectedGenre}
               <i 

@@ -885,11 +885,8 @@ function VideosContent() {
               <i className="fa-brands fa-instagram"></i>
             </button>
             <button
-              className={`filter-chip ${filters.platform === 'youtube' ? 'active' : ''}`}
+              className={`filter-chip youtube-chip ${filters.platform === 'youtube' ? 'active' : ''}`}
               onClick={() => togglePlatform('youtube')}
-              style={{
-                color: filters.platform === 'youtube' ? 'white' : 'red',
-              }}
             >
               <i className="fa-brands fa-youtube"></i>
             </button>
