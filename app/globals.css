@@ -399,6 +399,8 @@ body {
 .view-container {
   max-width: 1400px;
   margin: 0 auto;
+  position: relative;
+  overflow: visible;
 }
 
 /* Welcome/Dashboard */
@@ -1343,6 +1345,34 @@ body {
   border-color: var(--color-primary-500);
   color: var(--color-primary-600);
   font-weight: 600;
+}
+
+/* Dropdown menu styles */
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1000;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+  min-width: 160px;
+  padding: 4px 0;
+  margin-top: 4px;
+}
+
+.dropdown-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 14px;
+  color: #374151;
+  transition: background-color 0.15s ease-in-out;
+}
+
+.dropdown-item:hover {
+  background-color: #f3f4f6;
+  color: #1f2937;
 }
 
 .grid-videos {
@@ -2509,11 +2539,38 @@ body {
     flex-wrap: nowrap;
     -webkit-overflow-scrolling: touch;
     padding-bottom: 8px;
+    overflow-y: visible;
   }
 
   .filter-chip {
     white-space: nowrap;
     flex-shrink: 0;
+  }
+
+  /* Ensure dropdowns are visible on mobile */
+  .filters-scroll-row .relative {
+    position: static;
+  }
+
+  .dropdown-menu {
+    position: fixed !important;
+    z-index: 9999 !important;
+    max-height: 250px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .dropdown-item {
+    padding: 12px 16px;
+    font-size: 16px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .dropdown-item:last-child {
+    border-bottom: none;
   }
 
   /* Adjust right side panels to be off-screen on mobile when minimized */

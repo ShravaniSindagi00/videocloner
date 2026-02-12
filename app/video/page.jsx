@@ -39,6 +39,8 @@ function VideosContent() {
 
   const [search, setSearch] = useState('')
   const [activeDropdown, setActiveDropdown] = useState(null)
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 })
+  const [isMobile, setIsMobile] = useState(false)
 
   const [filters, setFilters] = useState({
     search: searchParams.get('search') || '',
@@ -378,6 +380,40 @@ function VideosContent() {
     return () => clearTimeout(timer)
   }, [search, pathname, router, searchParams])
 
+  // Mobile detection and dropdown positioning
+  useEffect(() => {
+    const checkIsMobile = () => {
+      setIsMobile(window.innerWidth <= 767)
+    }
+    
+    checkIsMobile()
+    window.addEventListener('resize', checkIsMobile)
+    
+    return () => window.removeEventListener('resize', checkIsMobile)
+  }, [])
+
+  const calculateDropdownPosition = (buttonElement) => {
+    if (!buttonElement || !isMobile) return { top: 0, left: 0 }
+    
+    const rect = buttonElement.getBoundingClientRect()
+    return {
+      top: rect.bottom + window.scrollY + 4,
+      left: Math.max(16, rect.left + window.scrollX),
+    }
+  }
+
+  const handleDropdownToggle = (dropdownType, event) => {
+    if (activeDropdown === dropdownType) {
+      setActiveDropdown(null)
+    } else {
+      if (isMobile && event?.currentTarget) {
+        const position = calculateDropdownPosition(event.currentTarget)
+        setDropdownPosition(position)
+      }
+      setActiveDropdown(dropdownType)
+    }
+  }
+
   const updateFilter = (key, value) => {
     const newFilters = { ...filters, [key]: value }
     setFilters(newFilters)
@@ -486,9 +522,7 @@ function VideosContent() {
             <div className="relative">
               <button
                 className={`filter-chip ${filters.savedFilter ? 'active' : ''}`}
-                onClick={() =>
-                  setActiveDropdown(activeDropdown === 'saved' ? null : 'saved')
-                }
+                onClick={(e) => handleDropdownToggle('saved', e)}
               >
                 {filters.savedFilter
                   ? SAVED_FILTERS.find((f) => f.id === filters.savedFilter)
@@ -504,17 +538,18 @@ function VideosContent() {
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    zIndex: 50,
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 0,
+                    zIndex: isMobile ? 9999 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                     minWidth: '160px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '160px',
                     padding: '4px 0',
-                    marginTop: '4px',
+                    marginTop: isMobile ? 0 : '4px',
                   }}
                 >
                   <div
@@ -539,11 +574,7 @@ function VideosContent() {
             <div className="relative">
               <button
                 className={`filter-chip ${filters.watchlist ? 'active' : ''}`}
-                onClick={() =>
-                  setActiveDropdown(
-                    activeDropdown === 'watchlist' ? null : 'watchlist',
-                  )
-                }
+                onClick={(e) => handleDropdownToggle('watchlist', e)}
               >
                 {filters.watchlist
                   ? WATCHLISTS.find((w) => w.id === filters.watchlist)?.label
@@ -558,17 +589,18 @@ function VideosContent() {
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    zIndex: 50,
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 0,
+                    zIndex: isMobile ? 9999 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                     minWidth: '160px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '160px',
                     padding: '4px 0',
-                    marginTop: '4px',
+                    marginTop: isMobile ? 0 : '4px',
                   }}
                 >
                   <div
@@ -593,11 +625,7 @@ function VideosContent() {
             <div className="relative">
               <button
                 className={`filter-chip ${filters.channel ? 'active' : ''}`}
-                onClick={() =>
-                  setActiveDropdown(
-                    activeDropdown === 'channel' ? null : 'channel',
-                  )
-                }
+                onClick={(e) => handleDropdownToggle('channel', e)}
               >
                 {filters.channel
                   ? creators.find((c) => c.id === filters.channel)?.name ||
@@ -613,19 +641,20 @@ function VideosContent() {
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    zIndex: 50,
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 0,
+                    zIndex: isMobile ? 9999 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                     minWidth: '200px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '200px',
                     maxHeight: '300px',
                     overflowY: 'auto',
                     padding: '4px 0',
-                    marginTop: '4px',
+                    marginTop: isMobile ? 0 : '4px',
                   }}
                 >
                   <div
@@ -737,9 +766,7 @@ function VideosContent() {
                 className={`filter-chip ${
                   filters.genre && filters.genre !== 'All' ? 'active' : ''
                 }`}
-                onClick={() =>
-                  setActiveDropdown(activeDropdown === 'genre' ? null : 'genre')
-                }
+                onClick={(e) => handleDropdownToggle('genre', e)}
               >
                 {filters.genre || 'Genre'}{' '}
                 <i
@@ -752,17 +779,18 @@ function VideosContent() {
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    zIndex: 50,
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 0,
+                    zIndex: isMobile ? 9999 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                     minWidth: '150px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
                     padding: '4px 0',
-                    marginTop: '4px',
+                    marginTop: isMobile ? 0 : '4px',
                   }}
                 >
                   {GENRES.map((g) => (
@@ -785,9 +813,7 @@ function VideosContent() {
                     ? 'active'
                     : ''
                 }`}
-                onClick={() =>
-                  setActiveDropdown(activeDropdown === 'date' ? null : 'date')
-                }
+                onClick={(e) => handleDropdownToggle('date', e)}
               >
                 {DATE_RANGES.find((d) => d.value === filters.dateRange)
                   ?.label || 'Posted date'}
@@ -801,17 +827,18 @@ function VideosContent() {
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    zIndex: 50,
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 0,
+                    zIndex: isMobile ? 9999 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                     minWidth: '180px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '180px',
                     padding: '4px 0',
-                    marginTop: '4px',
+                    marginTop: isMobile ? 0 : '4px',
                   }}
                 >
                   {DATE_RANGES.map((d) => (
