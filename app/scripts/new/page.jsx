@@ -229,16 +229,142 @@ export default function NewScriptPage() {
     // ═══════════════════════════════════════════════════════════════
     return (
         <Layout currentView="scripts">
-            <div style={{ minHeight: '100vh', background: '#f9fafb' }}>
+            <style jsx>{`
+                .new-script-page {
+                    min-height: 100vh;
+                    background: #f9fafb;
+                }
+                
+                .new-script-header {
+                    background: white;
+                    border-bottom: 1px solid #e5e7eb;
+                    padding: 16px 32px;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                }
+                
+                .new-script-step-indicators {
+                    background: white;
+                    border-bottom: 1px solid #e5e7eb;
+                    padding: 16px 32px;
+                }
+                
+                .step-indicators-container {
+                    display: flex;
+                    gap: 8px;
+                    max-width: 800px;
+                    margin: 0 auto;
+                    justify-content: center;
+                }
+                
+                .main-content-container {
+                    max-width: 800px;
+                    margin: 0 auto;
+                    padding: 24px 20px;
+                }
+                
+                .hook-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+                    gap: 12px;
+                }
+                
+                .style-buttons-container {
+                    display: flex;
+                    gap: 8px;
+                    flex-wrap: wrap;
+                }
+                
+                /* Mobile & Tablet Responsiveness */
+                @media (max-width: 1024px) {
+                    .step-indicators-container {
+                        max-width: none;
+                        justify-content: flex-start;
+                        overflow-x: auto;
+                        padding-bottom: 8px;
+                    }
+                    
+                    .main-content-container {
+                        max-width: none;
+                        margin: 0;
+                        padding: 16px 16px 24px 16px;
+                    }
+                }
+                
+                @media (max-width: 768px) {
+                    .new-script-header {
+                        padding: 12px 16px;
+                        flex-direction: column;
+                        gap: 12px;
+                        text-align: center;
+                    }
+                    
+                    .new-script-step-indicators {
+                        padding: 12px 16px;
+                    }
+                    
+                    .step-indicators-container {
+                        gap: 6px;
+                    }
+                    
+                    .step-indicators-container > div {
+                        flex-shrink: 0;
+                    }
+                    
+                    .main-content-container {
+                        padding: 16px 12px 24px 12px;
+                    }
+                    
+                    .hook-grid {
+                        grid-template-columns: 1fr;
+                        gap: 8px;
+                    }
+                    
+                    .style-buttons-container {
+                        gap: 6px;
+                    }
+                    
+                    /* Section mobile responsiveness */
+                    .section-header {
+                        padding: 12px 16px !important;
+                        flex-direction: column !important;
+                        align-items: flex-start !important;
+                        gap: 8px !important;
+                    }
+                    
+                    .section-content {
+                        padding: 16px !important;
+                    }
+                }
+                
+                @media (max-width: 480px) {
+                    .new-script-header h1 {
+                        font-size: 18px !important;
+                    }
+                    
+                    .main-content-container {
+                        padding: 12px 8px 20px 8px;
+                    }
+                    
+                    .step-indicators-container {
+                        gap: 4px;
+                        font-size: 12px;
+                    }
+                    
+                    .section-header {
+                        padding: 10px 12px !important;
+                    }
+                    
+                    .section-content {
+                        padding: 12px !important;
+                    }
+                }
+            `}</style>
+            
+            <div className="new-script-page">
                 {/* Header */}
-                <div style={{
-                    background: 'white',
-                    borderBottom: '1px solid #e5e7eb',
-                    padding: '16px 32px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center'
-                }}>
+                <div className="new-script-header">
                     <h1 style={{ fontSize: '20px', fontWeight: '600', color: '#111827', margin: 0 }}>
                         New script
                     </h1>
@@ -259,12 +385,8 @@ export default function NewScriptPage() {
                 </div>
 
                 {/* Step Indicators */}
-                <div style={{
-                    background: 'white',
-                    borderBottom: '1px solid #e5e7eb',
-                    padding: '16px 32px'
-                }}>
-                    <div style={{ display: 'flex', gap: '8px', maxWidth: '800px', margin: '0 auto', justifyContent: 'center' }}>
+                <div className="new-script-step-indicators">
+                    <div className="step-indicators-container">
                         {['Topic', 'Research', 'Hook', 'Style', 'Script'].map((step, i) => {
                             const stepKey = step.toLowerCase();
                             const isCompleted = completedSteps[stepKey];
@@ -289,7 +411,7 @@ export default function NewScriptPage() {
                 </div>
 
                 {/* Main Content */}
-                <div style={{ maxWidth: '800px', margin: '0 auto', padding: '24px 20px' }}>
+                <div className="main-content-container">
                     {error && (
                         <div style={{
                             padding: '12px 16px',
@@ -462,7 +584,7 @@ export default function NewScriptPage() {
                             subtitle="Select the hook that best captures attention"
                             isCompleted={completedSteps.hook}
                         >
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>
+                            <div className="hook-grid">
                                 {hooks.map((hook) => (
                                     <div
                                         key={hook.id}
@@ -509,7 +631,7 @@ export default function NewScriptPage() {
                             subtitle="Select the writing style for your script"
                             isCompleted={completedSteps.style}
                         >
-                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <div className="style-buttons-container">
                                 {styles.map((s) => (
                                     <button
                                         key={s}
@@ -628,14 +750,17 @@ function Section({ icon, title, subtitle, isCompleted, children }) {
             marginBottom: '16px',
             overflow: 'hidden'
         }}>
-            <div style={{
-                padding: '16px 20px',
-                borderBottom: '1px solid #e5e7eb',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: isCompleted ? '#f0fdf4' : '#fafafa'
-            }}>
+            <div 
+                className="section-header"
+                style={{
+                    padding: '16px 20px',
+                    borderBottom: '1px solid #e5e7eb',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    background: isCompleted ? '#f0fdf4' : '#fafafa'
+                }}
+            >
                 <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ fontSize: '18px' }}>{icon}</span>
@@ -651,10 +776,9 @@ function Section({ icon, title, subtitle, isCompleted, children }) {
                     )}
                 </div>
             </div>
-            <div style={{ padding: '20px' }}>
+            <div className="section-content" style={{ padding: '20px' }}>
                 {children}
             </div>
         </div>
-
     );
 }
