@@ -26,7 +26,7 @@ export async function middleware(request) {
 
   if (isStaticFile) return NextResponse.next();
 
-  if (isPublicApi) return NextResponse.next();
+  if (isPublicApi || pathname.startsWith('/api/internal/logs/')) return NextResponse.next();
 
   const token = request.cookies.get('session')?.value;
   const payload = token ? await verifyToken(token) : null;

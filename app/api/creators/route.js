@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { enqueueCreatorSync } from "@/lib/queueProducer";
 
 export async function GET(request) {
+  console.log(`[GET] /api/creators - Starting request`);
   try {
     const { searchParams } = new URL(request.url);
 
@@ -48,6 +49,7 @@ export async function GET(request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json(data);
   } catch (err) {
+    console.error(`[GET] /api/creators - Error: ${err.message}`, err);
     return NextResponse.json(
       { error: err.message || "Invalid request" },
       { status: 500 },
@@ -56,6 +58,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  console.log(`[POST] /api/creators - Starting request`);
   try {
     const body = await request.json();
 
@@ -147,19 +150,32 @@ export async function POST(request) {
     // 4) Call FastAPI to enqueue sync job
     const fastapiUrl = process.env.FASTAPI_URL;
 
+    const requestBody = JSON.stringify({
+      creatorId: creatorId,  // Next.js format
+      platform: platform,
+      name: body.name,
+      handle: body.handle,
+      user_id: user_id  // Link to user for job tracking
+    });
+
     try {
+      console.log(`[FASTAPI] Requesting Creator Sync`, {
+        url: `${fastapiUrl}/api/creator-sync/start`,
+        payload: {
+          creatorId,
+          platform,
+          name: body.name,
+          handle: body.handle,
+          user_id
+        }
+      });
+
       const response = await fetch(`${fastapiUrl}/api/creator-sync/start`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          creatorId: creatorId,  // Next.js format
-          platform: platform,
-          name: body.name,
-          handle: body.handle,
-          user_id: user_id  // Link to user for job tracking
-        }),
+        body: requestBody,
       });
 
       if (!response.ok) {
@@ -169,6 +185,13 @@ export async function POST(request) {
 
       const result = await response.json();
       const jobId = result.job_id;  // FastAPI returns job_id
+
+      console.log(`[FASTAPI] Creator Sync Started`, {
+        jobId,
+        creatorId,
+        platform,
+        statusUrl: `${fastapiUrl}/api/jobs/${jobId}` // Assuming standard pattern, or just logging the ID
+      });
 
       return NextResponse.json(
         { success: true, creatorId, platform, jobId },
@@ -195,6 +218,7 @@ export async function POST(request) {
     }
 
   } catch (err) {
+    console.error(`[POST] /api/creators - Error: ${err.message}`, err);
     return NextResponse.json(
       { error: err.message || "Invalid request" },
       { status: 500 },
@@ -203,6 +227,7 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
+  console.log(`[DELETE] /api/creators - Starting request`);
   try {
     const { searchParams } = new URL(request.url);
 
@@ -241,6 +266,7 @@ export async function DELETE(request) {
 
     return NextResponse.json({ success: true, deletedCreator: true });
   } catch (err) {
+    console.error(`[DELETE] /api/creators - Error: ${err.message}`, err);
     return NextResponse.json(
       { error: err.message || "Invalid request" },
       { status: 500 },
