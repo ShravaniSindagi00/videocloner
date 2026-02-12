@@ -144,18 +144,55 @@ export async function POST(request) {
       })
       .eq("id", creatorId);
 
-    // 4) enqueue sync job (NO DUPLICATES)
-    const jobId = await enqueueCreatorSync({
-      creatorId,
-      platform,
-      name: body.name,
-      handle: body.handle,
-    });
+    // 4) Call FastAPI to enqueue sync job
+    const fastapiUrl = process.env.FASTAPI_URL;
 
-    return NextResponse.json(
-  { success: true, creatorId, platform, jobId },
-  { status: 201 }
-);
+    try {
+      const response = await fetch(`${fastapiUrl}/api/creator-sync/start`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          creatorId: creatorId,  // Next.js format
+          platform: platform,
+          name: body.name,
+          handle: body.handle,
+          user_id: user_id  // Link to user for job tracking
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || `FastAPI returned ${response.status}`);
+      }
+
+      const result = await response.json();
+      const jobId = result.job_id;  // FastAPI returns job_id
+
+      return NextResponse.json(
+        { success: true, creatorId, platform, jobId },
+        { status: 201 }
+      );
+    } catch (error) {
+      console.error('FastAPI sync call failed:', error);
+
+      // Update status to failed
+      await supabase
+        .from("creators")
+        .update({
+          sync_status: "failed",
+          sync_error: error.message,
+          last_sync_status: "failed",
+          sync_in_progress: false,
+        })
+        .eq("id", creatorId);
+
+      return NextResponse.json(
+        { error: `Sync failed: ${error.message}` },
+        { status: 500 }
+      );
+    }
 
   } catch (err) {
     return NextResponse.json(

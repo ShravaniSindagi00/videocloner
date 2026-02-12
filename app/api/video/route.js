@@ -292,10 +292,10 @@ export async function GET(request) {
     const last = dataPage[dataPage.length - 1];
     const nextCursor = last
       ? {
-          cursorPublishedAt: last.published_at,
-          cursorVideoId: last.id,
-          cursorViews: sort === "views" ? String(last.views || 0) : undefined,
-        }
+        cursorPublishedAt: last.published_at,
+        cursorVideoId: last.id,
+        cursorViews: sort === "views" ? String(last.views || 0) : undefined,
+      }
       : null;
 
     return NextResponse.json({
