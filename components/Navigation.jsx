@@ -114,6 +114,7 @@ const MORE_TOOLS_ITEMS = [
 const PROFILE_ITEMS = [
   { id: 'my-social', icon: 'fa-link', label: 'My Social', color: '#3b82f6' },
   { id: 'my-style', icon: 'fa-pen-nib', label: 'My Style', color: '#8b5cf6' },
+  { id: 'billing', icon: 'fa-credit-card', label: 'Billing', color: '#eab308' },
 ]
 
 function NavigationContent({
@@ -192,6 +193,7 @@ function NavigationContent({
       'brand-kit': '/brand-kit',
       'blueprint-studio': '/blueprint-studio',
       transcripts: '/transcripts',
+      billing: '/billing',
     }
 
     if (routes[view]) {
@@ -204,7 +206,7 @@ function NavigationContent({
 
   const isActive = (view) => {
     if (pathname === '/') {
-      return activeView === view || currentView === view
+      return currentView === view
     }
 
     const routeMap = {
@@ -220,6 +222,7 @@ function NavigationContent({
       feeds: '/feeds',
       'brand-kit': '/brand-kit',
       'blueprint-studio': '/blueprint-studio',
+      billing: '/billing',
     }
 
     // Special handling for audience-insights which is a query param on home
@@ -340,7 +343,12 @@ function NavigationContent({
       >
         {/* Header */}
         <div className="nav-header">
-          <h1 className="nav-logo">Channels Analytics</h1>
+          <div className="nav-brand">
+            <div className="nav-logo-icon" aria-hidden="true">
+              <img src="/favicon.ico" alt="" />
+            </div>
+            <span className="nav-logo-text nav-logo">Emuliance</span>
+          </div>
           <button
             className="nav-toggle-btn"
             onClick={onToggle}
@@ -470,7 +478,12 @@ function NavigationSkeleton({ isCollapsed, onToggle, onOpenSettings }) {
   return (
     <nav className={`sidebar-nav ${isCollapsed ? 'collapsed' : ''}`}>
       <div className="nav-header">
-        <h1 className="nav-logo">Channels Analytics</h1>
+        <div className="nav-brand">
+          <div className="nav-logo-icon" aria-hidden="true">
+            <img src="/favicon.ico" alt="" />
+          </div>
+          <span className="nav-logo-text nav-logo">Sandcastles</span>
+        </div>
         <button className="nav-toggle-btn" onClick={onToggle}>
           <i className="fa-solid fa-chevron-left" />
         </button>

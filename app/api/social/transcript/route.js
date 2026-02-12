@@ -99,7 +99,8 @@ export async function POST(req) {
                         params: {
                             url: platform === "instagram" ? "https://www.instagram.com/reel/" + url : url,
                             text: true, // Request plain text directly
-                            mode: 'auto' // Try native first, fallback to AI
+                            mode: 'auto', // Try native first, fallback to AI
+                            lang: "en",
                         },
                         headers: { 'x-api-key': SUPADATA_API_KEY || '' }
                     }

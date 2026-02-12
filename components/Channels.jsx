@@ -172,7 +172,7 @@ export default function Channels({
   return (
     <div>
       <div className="channels-header-actions">
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+        <div className="channels-header-group">
           <Link
             href="/channels/discover"
             className="btn-discover"
@@ -183,20 +183,11 @@ export default function Channels({
           </Link>
 
           {/* Genre Filter */}
-          <div className="relative" style={{ flex: '0 0 140px', minWidth: '140px' }}>
+          <div className="relative channels-filter-wrapper">
             <select
               value={selectedGenre}
               onChange={(e) => setSelectedGenre(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '0.5rem 1rem',
-                borderRadius: '0.5rem',
-                border: '1px solid #e5e7eb',
-                backgroundColor: 'white',
-                fontSize: '0.875rem',
-                cursor: 'pointer',
-                outline: 'none',
-              }}
+              className="channels-filter-select"
             >
               {genres.map((g) => (
                 <option key={g} value={g}>

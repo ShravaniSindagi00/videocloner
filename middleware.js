@@ -11,7 +11,8 @@ export async function middleware(request) {
     '/api/auth/signup',
     '/api/auth/logout',
     '/api/auth/me',
-    '/api/health'
+    '/api/health',
+    '/api/webhooks/stripe'
   ];
 
   const isPublicPage = publicPages.includes(pathname);

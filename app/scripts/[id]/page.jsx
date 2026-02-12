@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import ResearchDisplay from '@/components/scripts/ResearchDisplay.jsx';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 import ReactMarkdown from 'react-markdown';
@@ -328,6 +329,25 @@ export default function ScriptEditorPage({ params }) {
                                     .markdown-preview strong, .research-html-output strong { font-weight: 600; color: #111827; }
                                     .markdown-preview hr, .research-html-output hr { border: 0; border-top: 1px solid #e5e7eb; margin: 2em 0; }
                                     
+                                    /* Highlight Boxes Styling */
+                                    .markdown-preview blockquote {
+                                        background: #f8fafc;
+                                        border-left: 4px solid #3b82f6;
+                                        padding: 16px 20px;
+                                        margin: 24px 0;
+                                        border-radius: 0 8px 8px 0;
+                                        color: #1e293b;
+                                        font-style: normal;
+                                    }
+                                    .markdown-preview blockquote strong {
+                                        color: #2563eb;
+                                        font-size: 0.85rem;
+                                        text-transform: uppercase;
+                                        letter-spacing: 0.05em;
+                                        display: block;
+                                        margin-bottom: 4px;
+                                    }
+                                    
                                     .research-html-output section { margin-bottom: 2rem; background: #fff; padding: 16px; border-radius: 8px; border: 1px solid #f3f4f6; }
                                     .research-html-output .summary { border-left: 4px solid #2563eb; }
                                     .research-html-output .facts { border-left: 4px solid #d97706; }
@@ -367,38 +387,10 @@ export default function ScriptEditorPage({ params }) {
                                 color: '#374151',
                                 direction: script.metadata?.language === 'Arabic' ? 'rtl' : 'ltr'
                             }}>
-                                {(() => {
-                                    let content = typeof script.research_data === 'string'
-                                        ? script.research_data
-                                        : script.research_data.summary || JSON.stringify(script.research_data, null, 2);
-
-                                    // If AI wrapped in markdown code blocks, strip them
-                                    if (content.includes('```html')) {
-                                        content = content.replace(/```html\n?([\s\S]*?)\n?```/g, '$1').trim();
-                                    } else if (content.includes('```')) {
-                                        content = content.replace(/```\n?([\s\S]*?)\n?```/g, '$1').trim();
-                                    }
-
-                                    // Check if it's HTML (handles cases with some text before the tag)
-                                    const isHTML = /<[a-z][\s\S]*>/i.test(content.trim());
-
-                                    if (isHTML) {
-                                        return (
-                                            <div
-                                                className="research-html-output"
-                                                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(content) }}
-                                            />
-                                        );
-                                    }
-
-                                    return (
-                                        <div className="markdown-preview">
-                                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                                {content}
-                                            </ReactMarkdown>
-                                        </div>
-                                    );
-                                })()}
+                                <ResearchDisplay 
+                                    data={script.research_data} 
+                                    language={script.metadata?.language || 'English'} 
+                                />
                             </div>
                         </details>
                     )}
