@@ -2,7 +2,7 @@
 
 :root {
   /* Legacy variables */
-  --background: #ffffff;
+  --background: #fafafa;
   --foreground: #171717;
 
   /* Design Token Colors */
@@ -90,8 +90,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #fafafa;
+    --foreground: #111827;
   }
 }
 
@@ -107,7 +107,7 @@ html {
 }
 
 body {
-  background: #f9fafb;
+  background: var(--background);
   color: #111827;
   font-family:
     var(--font-inter),
@@ -200,7 +200,7 @@ body {
 
 .sidebar-nav {
   width: 240px;
-  background: #ffffff;
+  background: var(--background);
   border-right: 1px solid #e5e7eb;
   display: flex;
   flex-direction: column;
@@ -222,6 +222,42 @@ body {
   align-items: center;
   justify-content: space-between;
   min-height: 32px;
+  padding-top: 4px;
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.nav-logo-icon {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 8px;
+  background: #f3f4f6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.nav-logo-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.nav-logo-text {
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sidebar-nav.collapsed .nav-header {
@@ -240,6 +276,15 @@ body {
 
 .sidebar-nav.collapsed .nav-logo {
   display: none;
+}
+
+.sidebar-nav.collapsed .nav-logo-text {
+  display: none;
+}
+
+.sidebar-nav.collapsed .nav-brand {
+  justify-content: center;
+  width: 100%;
 }
 
 .nav-items {
@@ -516,6 +561,37 @@ body {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+}
+
+.channels-header-group {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.channels-filter-wrapper {
+  flex: 0 0 140px;
+  min-width: 140px;
+}
+
+.channels-filter-select {
+  width: 100%;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  font-size: 0.875rem;
+  cursor: pointer;
+  outline: none;
+  display: flex;
+  align-items: center;
+}
+
+.btn-discover {
+  height: 40px;
+  border-radius: 8px;
 }
 
 .channels-header-actions > div {

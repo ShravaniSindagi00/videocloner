@@ -28,6 +28,7 @@ export async function GET(req) {
             .from('scripts')
             .select('*')
             .eq('user_id', userId)
+            .eq('status', 'completed')
             .order('updated_at', { ascending: false });
 
         if (error) {
