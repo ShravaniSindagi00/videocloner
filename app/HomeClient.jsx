@@ -284,11 +284,30 @@ export default function HomeClient() {
         body: JSON.stringify(payload)
       });
 
-      const saveData = await saveRes.json().catch(() => ({}));
+      console.log('[handleAddChannel] Response received:', {
+        status: saveRes.status,
+        statusText: saveRes.statusText,
+        ok: saveRes.ok
+      });
+
+      let saveData = {};
+      try {
+        saveData = await saveRes.json();
+      } catch (jsonError) {
+        console.error('[handleAddChannel] Failed to parse JSON response:', jsonError);
+        // Try to get text response for debugging
+        const textResponse = await saveRes.text().catch(() => 'Unable to read response');
+        console.error('[handleAddChannel] Response text:', textResponse);
+        saveData = { error: `Server returned invalid JSON (${saveRes.status} ${saveRes.statusText})` };
+      }
 
       if (!saveRes.ok) {
-        console.error('[handleAddChannel] /api/creators failed:', saveData);
-        throw new Error(saveData?.error || 'Failed to add creator');
+        console.error('[handleAddChannel] /api/creators failed:', {
+          status: saveRes.status,
+          statusText: saveRes.statusText,
+          data: saveData
+        });
+        throw new Error(saveData?.error || `Failed to add creator (${saveRes.status} ${saveRes.statusText})`);
       }
 
       // track

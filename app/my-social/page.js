@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 import { Storage } from '@/lib/storage';
@@ -10,8 +10,7 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 const PLATFORM_COLORS = {
     youtube: '#dc2626',
     tiktok: '#000000',
-    instagram: '#db2777',
-    twitter: '#1d9bf0'
+    instagram: '#db2777'
 };
 
 // Date range options for the chart filter
@@ -34,8 +33,7 @@ export default function MySocialPage() {
     const [connections, setConnections] = useState({
         youtube: false,
         instagram: false,
-        tiktok: false,
-        twitter: false
+        tiktok: false
     });
     const [loadingPlatform, setLoadingPlatform] = useState(null);
     const [showAnalytics, setShowAnalytics] = useState(false);
@@ -46,12 +44,12 @@ export default function MySocialPage() {
     const [statsHistory, setStatsHistory] = useState([]);
     const [refreshing, setRefreshing] = useState(false);
     const [dateRange, setDateRange] = useState(30); // days
-    const [selectedPlatforms, setSelectedPlatforms] = useState(['youtube', 'tiktok', 'instagram', 'twitter']); // Platform filter
+    const [selectedPlatforms, setSelectedPlatforms] = useState(['youtube', 'tiktok', 'instagram']); // Platform filter
 
     useEffect(() => {
         // Load data from localStorage
         const loadData = () => {
-            const saved = Storage.get('sa_connections', { youtube: false, instagram: false, tiktok: false, twitter: false });
+            const saved = Storage.get('sa_connections', { youtube: false, instagram: false, tiktok: false });
             const stats = Storage.get('sa_real_stats', {});
             const history = Storage.get('sa_stats_history', []);
             setConnections(saved);
@@ -226,7 +224,6 @@ export default function MySocialPage() {
     const platforms = [
         { id: 'instagram', name: 'Instagram', icon: 'fa-instagram', color: '#db2777' },
         { id: 'tiktok', name: 'TikTok', icon: 'fa-tiktok', color: '#000000' },
-        { id: 'twitter', name: 'Twitter / X', icon: 'fa-x-twitter', color: '#1d9bf0' },
         { id: 'youtube', name: 'YouTube', icon: 'fa-youtube', color: '#dc2626' },
     ];
 
@@ -241,7 +238,8 @@ export default function MySocialPage() {
         };
 
         Object.entries(realStats).forEach(([platform, data]) => {
-            if (data) {
+            // Only count platforms that are currently connected
+            if (data && connections[platform]) {
                 stats.totalFollowers += data.followers || 0;
                 stats.totalPosts += data.posts || 0;
                 stats.totalLikes += data.likes || 0;
@@ -383,14 +381,16 @@ export default function MySocialPage() {
     };
 
     // Generate chart data with per-platform lines
-    const getChartData = () => {
+    const { chartData, isSimulated } = useMemo(() => {
         const now = new Date();
-        const connectedPlatforms = selectedPlatforms.filter(p => realStats[p]);
+        const connectedPlatforms = selectedPlatforms.filter(p => realStats[p] && connections[p]);
 
-        if (connectedPlatforms.length === 0) return [];
+        if (connectedPlatforms.length === 0) {
+            return { chartData: [], isSimulated: false };
+        }
 
-        // If we have actual historical data, use it
-        if (statsHistory.length > 1) {
+        // If we have any historical data, use it
+        if (statsHistory.length > 0) {
             let filteredHistory = statsHistory;
 
             // Apply date range filter (0 = all time)
@@ -400,7 +400,7 @@ export default function MySocialPage() {
                 filteredHistory = statsHistory.filter(s => new Date(s.timestamp) >= cutoffDate);
             }
 
-            return filteredHistory.map(snapshot => {
+            const historicalData = filteredHistory.map(snapshot => {
                 const snapshotDate = new Date(snapshot.timestamp);
                 const data = {
                     date: snapshotDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -413,10 +413,29 @@ export default function MySocialPage() {
 
                 return data;
             });
+
+            // Add current stats as the latest point if enough time has passed
+            const latestSnapshot = statsHistory[statsHistory.length - 1];
+            const timeSinceLastSnapshot = Date.now() - new Date(latestSnapshot.timestamp).getTime();
+            const oneHour = 60 * 60 * 1000;
+
+            if (timeSinceLastSnapshot > oneHour) {
+                const currentData = {
+                    date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                    fullDate: new Date().toISOString()
+                };
+
+                connectedPlatforms.forEach(platform => {
+                    currentData[platform] = realStats[platform]?.followers || 0;
+                });
+
+                historicalData.push(currentData);
+            }
+
+            return { chartData: historicalData, isSimulated: false };
         }
 
         // Generate simulated historical data based on current stats
-        // This shows what growth might look like over the selected time period
         const numPoints = calculateDataPoints(dateRange);
         const dataPoints = [];
 
@@ -436,15 +455,14 @@ export default function MySocialPage() {
 
             connectedPlatforms.forEach(platform => {
                 const currentFollowers = realStats[platform]?.followers || 0;
-                // No random variance - use deterministic growth
                 data[platform] = Math.floor(currentFollowers * growthFactor);
             });
 
             dataPoints.push(data);
         }
 
-        return dataPoints;
-    };
+        return { chartData: dataPoints, isSimulated: true };
+    }, [statsHistory, dateRange, selectedPlatforms, realStats, connections]);
 
     // Calculate number of data points based on date range
     const calculateDataPoints = (days) => {
@@ -469,7 +487,7 @@ export default function MySocialPage() {
         return date.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
     };
 
-    const chartData = getChartData();
+
 
     return (
         <Layout currentView="my-social" onNavigate={handleNavigation}>
@@ -649,9 +667,29 @@ export default function MySocialPage() {
                                 padding: '24px'
                             }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                                    <div>
-                                        <h3 style={{ fontSize: '16px', fontWeight: '600', color: '#111827', marginBottom: '4px' }}>Reach Overview</h3>
-                                        <p style={{ fontSize: '13px', color: '#6b7280' }}>Cross-platform follower growth</p>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                        <div>
+                                            <h3 style={{ fontSize: '16px', fontWeight: '600', color: '#111827', marginBottom: '4px' }}>Reach Overview</h3>
+                                            <p style={{ fontSize: '13px', color: '#6b7280' }}>Cross-platform follower growth</p>
+                                        </div>
+                                        {isSimulated && (
+                                            <div style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '6px',
+                                                background: '#fef3c7',
+                                                color: '#92400e',
+                                                padding: '4px 12px',
+                                                borderRadius: '12px',
+                                                fontSize: '11px',
+                                                fontWeight: '600',
+                                                textTransform: 'uppercase',
+                                                letterSpacing: '0.05em'
+                                            }}>
+                                                <i className="fa-solid fa-triangle-exclamation"></i>
+                                                Simulated Data
+                                            </div>
+                                        )}
                                     </div>
                                     <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                                         <select
@@ -747,17 +785,7 @@ export default function MySocialPage() {
                                                         activeDot={{ r: 6, strokeWidth: 0 }}
                                                     />
                                                 )}
-                                                {selectedPlatforms.includes('twitter') && realStats.twitter && (
-                                                    <Line
-                                                        type="monotone"
-                                                        dataKey="twitter"
-                                                        name="Twitter/X"
-                                                        stroke={PLATFORM_COLORS.twitter}
-                                                        strokeWidth={2}
-                                                        dot={{ fill: PLATFORM_COLORS.twitter, strokeWidth: 2, r: 4 }}
-                                                        activeDot={{ r: 6, strokeWidth: 0 }}
-                                                    />
-                                                )}
+
                                             </LineChart>
                                         </ResponsiveContainer>
                                     ) : (
