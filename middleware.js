@@ -16,7 +16,10 @@ export async function middleware(request) {
   ];
 
   const isPublicPage = publicPages.includes(pathname);
-  const isPublicApi = publicApiRoutes.includes(pathname);
+  // const isPublicApi = publicApiRoutes.includes(pathname);
+  const isPublicApi = publicApiRoutes.some(route =>
+    pathname.startsWith(route)
+  );
 
   const isStaticFile =
     pathname.startsWith('/_next') ||
@@ -47,7 +50,8 @@ export async function middleware(request) {
     return NextResponse.redirect(url);
   }
 
-  if (isApiRoute && !isAuthenticated) {
+  // if (isApiRoute && !isAuthenticated) 
+  if (isApiRoute && !isAuthenticated && !isPublicApi) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
