@@ -1475,7 +1475,7 @@ body {
 }
 
 .card-video:hover {
-  border-color: var(--color-primary-500);
+  border-color: #c084fc;
   box-shadow: var(--shadow-lg);
   transform: translateY(-2px);
 }
