@@ -150,6 +150,14 @@ export async function POST(request) {
     // 4) Call FastAPI to enqueue sync job
     const fastapiUrl = process.env.FASTAPI_URL;
 
+    if (!fastapiUrl) {
+      console.error('[CREATORS] Missing FASTAPI_URL in environment variables');
+      return NextResponse.json(
+        { error: "Creator sync is currently unavailable (Missing configuration: FASTAPI_URL)" },
+        { status: 503 }
+      );
+    }
+
     const requestBody = JSON.stringify({
       creatorId: creatorId,  // Next.js format
       platform: platform,
@@ -178,9 +186,35 @@ export async function POST(request) {
         body: requestBody,
       });
 
+      console.log(`[FASTAPI] Response received:`, {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+        contentType: response.headers.get('content-type')
+      });
+
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.detail || `FastAPI returned ${response.status}`);
+        // Try to get error details from response
+        const contentType = response.headers.get('content-type');
+        let errorMessage = `FastAPI returned ${response.status} ${response.statusText}`;
+        
+        try {
+          if (contentType && contentType.includes('application/json')) {
+            const errorData = await response.json();
+            errorMessage = errorData.detail || errorData.error || errorMessage;
+            console.error('[FASTAPI] Error response (JSON):', errorData);
+          } else {
+            const errorText = await response.text();
+            console.error('[FASTAPI] Error response (text):', errorText);
+            if (errorText) {
+              errorMessage = `${errorMessage}: ${errorText.substring(0, 200)}`;
+            }
+          }
+        } catch (parseError) {
+          console.error('[FASTAPI] Failed to parse error response:', parseError);
+        }
+        
+        throw new Error(errorMessage);
       }
 
       const result = await response.json();
@@ -198,7 +232,12 @@ export async function POST(request) {
         { status: 201 }
       );
     } catch (error) {
-      console.error('FastAPI sync call failed:', error);
+      console.error('[FASTAPI] Sync call failed:', {
+        error: error.message,
+        stack: error.stack,
+        creatorId,
+        platform
+      });
 
       // Update status to failed
       await supabase
