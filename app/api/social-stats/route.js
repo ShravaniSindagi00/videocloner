@@ -41,7 +41,8 @@ export async function GET(req) {
 
         console.log('🌐 [API] Fetching from:', url);
         console.log('🔑 [API] API Key present:', !!API_KEY);
-        console.log('🔑 [API] API Key (first 10 chars):', API_KEY ? API_KEY.substring(0, 10) + '...' : 'MISSING');
+        console.log('🔑 [API] API Key (first 5 chars):', API_KEY ? API_KEY.substring(0, 5) + '...' : 'MISSING');
+        console.log('🔑 [API] API Key length:', API_KEY ? API_KEY.length : 0);
 
         const response = await fetch(url, {
             headers: { 'x-api-key': API_KEY }
