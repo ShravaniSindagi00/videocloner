@@ -5,9 +5,14 @@ import ResearchDisplay from '@/components/scripts/ResearchDisplay.jsx';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 import ScriptRefinement from '@/components/scripts/ScriptRefinement.jsx';
+import useAuth from '@/hooks/useAuth';
+import { deductTokens } from '@/lib/tokens/deductTokens';
+import { TOKEN_COSTS } from '@/lib/tokens/costs';
 
 export default function NewScriptPage() {
     const router = useRouter();
+    const { user } = useAuth();
+    const [tokenBalance, setTokenBalance] = useState(null);
 
     // Step states
     const [topic, setTopic] = useState('');
@@ -25,6 +30,30 @@ export default function NewScriptPage() {
     const [loading, setLoading] = useState({ research: false, hooks: false, script: false });
     const [error, setError] = useState('');
     const [completedSteps, setCompletedSteps] = useState({ topic: false, research: false, hook: false, style: false, script: false });
+    const [tokenModal, setTokenModal] = useState(null); // { action, cost, available }
+
+    // Fetch token balance
+    useEffect(() => {
+        if (user?.id) {
+            fetch(`/api/credits?userId=${user.id}`)
+                .then(res => res.json())
+                .then(data => setTokenBalance(data.balance ?? 0))
+                .catch(() => setTokenBalance(0));
+        }
+    }, [user]);
+
+    // Helper to refresh token balance after deduction
+    const refreshTokenBalance = async () => {
+        if (user?.id) {
+            try {
+                const res = await fetch(`/api/credits?userId=${user.id}`);
+                const data = await res.json();
+                setTokenBalance(data.balance ?? 0);
+            } catch {
+                // silently fail
+            }
+        }
+    };
 
     // Handle Remix Data
     useEffect(() => {
@@ -69,6 +98,18 @@ export default function NewScriptPage() {
         setError('');
 
         try {
+            // Deduct tokens for research BEFORE making the AI call
+            const deductResult = await deductTokens('SCRIPT_RESEARCH');
+            if (!deductResult.success) {
+                if (deductResult.error === 'Insufficient tokens') {
+                    setTokenModal({ action: 'Research', cost: TOKEN_COSTS.SCRIPT_RESEARCH, available: deductResult.available ?? 0 });
+                } else {
+                    setError(deductResult.error || 'Failed to deduct tokens');
+                }
+                setLoading(prev => ({ ...prev, research: false }));
+                return;
+            }
+
             // Create script draft
             const createResponse = await fetch('/api/scripts', {
                 method: 'POST',
@@ -108,6 +149,9 @@ export default function NewScriptPage() {
             } else {
                 throw new Error(researchData.error || 'Failed to research topic');
             }
+
+            // Refresh balance after successful deduction
+            await refreshTokenBalance();
         } catch (err) {
             console.error(err);
             setError(err.message || 'Something went wrong. Please try again.');
@@ -124,6 +168,18 @@ export default function NewScriptPage() {
         setError('');
 
         try {
+            // Deduct tokens for hook generation BEFORE making the AI call
+            const deductResult = await deductTokens('GENERATE_HOOK');
+            if (!deductResult.success) {
+                if (deductResult.error === 'Insufficient tokens') {
+                    setTokenModal({ action: 'Hook Generation', cost: TOKEN_COSTS.GENERATE_HOOK, available: deductResult.available ?? 0 });
+                } else {
+                    setError(deductResult.error || 'Failed to deduct tokens');
+                }
+                setLoading(prev => ({ ...prev, hooks: false }));
+                return;
+            }
+
             // Save research to script
             await fetch('/api/scripts', {
                 method: 'POST',
@@ -149,6 +205,9 @@ export default function NewScriptPage() {
             } else {
                 throw new Error(hooksData.error || 'Failed to generate hooks');
             }
+
+            // Refresh balance after successful deduction
+            await refreshTokenBalance();
         } catch (err) {
             console.error(err);
             setError(err.message || 'Something went wrong. Please try again.');
@@ -200,6 +259,18 @@ export default function NewScriptPage() {
         setError('');
 
         try {
+            // Deduct tokens for script generation BEFORE making the AI call
+            const deductResult = await deductTokens('SCRIPT_GENERATE');
+            if (!deductResult.success) {
+                if (deductResult.error === 'Insufficient tokens') {
+                    setTokenModal({ action: 'Script Generation', cost: TOKEN_COSTS.SCRIPT_GENERATE, available: deductResult.available ?? 0 });
+                } else {
+                    setError(deductResult.error || 'Failed to deduct tokens');
+                }
+                setLoading(prev => ({ ...prev, script: false }));
+                return;
+            }
+
             const response = await fetch(`/api/scripts/${scriptId}/generate`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -214,6 +285,9 @@ export default function NewScriptPage() {
             } else {
                 throw new Error(data.error || 'Failed to generate script');
             }
+
+            // Refresh balance after successful deduction
+            await refreshTokenBalance();
         } catch (err) {
             console.error(err);
             setError(err.message || 'Something went wrong. Please try again.');
@@ -231,7 +305,111 @@ export default function NewScriptPage() {
     // ═══════════════════════════════════════════════════════════════
     return (
         <Layout currentView="scripts">
+            {/* Insufficient Tokens Modal */}
+            {tokenModal && (
+                <div style={{
+                    position: 'fixed',
+                    top: 0, left: 0, right: 0, bottom: 0,
+                    background: 'rgba(0, 0, 0, 0.5)',
+                    backdropFilter: 'blur(4px)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 9999,
+                    animation: 'fadeIn 0.2s ease-out'
+                }}>
+                    <div style={{
+                        background: 'white',
+                        borderRadius: '16px',
+                        padding: '32px',
+                        maxWidth: '420px',
+                        width: '90%',
+                        boxShadow: '0 25px 50px rgba(0, 0, 0, 0.15)',
+                        animation: 'slideUp 0.25s ease-out'
+                    }}>
+                        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+                            <div style={{ fontSize: '48px', marginBottom: '12px' }}>🪙</div>
+                            <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#111827', margin: '0 0 8px 0' }}>
+                                Not Enough Tokens
+                            </h3>
+                            <p style={{ fontSize: '14px', color: '#6b7280', margin: 0 }}>
+                                You need more tokens to run <strong>{tokenModal.action}</strong>
+                            </p>
+                        </div>
+
+                        <div style={{
+                            background: '#f9fafb',
+                            borderRadius: '12px',
+                            padding: '16px',
+                            marginBottom: '24px',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center'
+                        }}>
+                            <div>
+                                <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '500', marginBottom: '4px' }}>Required</div>
+                                <div style={{ fontSize: '20px', fontWeight: '700', color: '#dc2626' }}>{tokenModal.cost} tokens</div>
+                            </div>
+                            <div style={{ width: '1px', height: '40px', background: '#e5e7eb' }} />
+                            <div style={{ textAlign: 'right' }}>
+                                <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '500', marginBottom: '4px' }}>Your Balance</div>
+                                <div style={{ fontSize: '20px', fontWeight: '700', color: '#111827' }}>{tokenModal.available} tokens</div>
+                            </div>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            <button
+                                onClick={() => {
+                                    setTokenModal(null);
+                                    router.push('/billing');
+                                }}
+                                style={{
+                                    width: '100%',
+                                    padding: '12px',
+                                    fontSize: '14px',
+                                    fontWeight: '600',
+                                    color: 'white',
+                                    background: 'linear-gradient(135deg, #2563eb, #7c3aed)',
+                                    border: 'none',
+                                    borderRadius: '10px',
+                                    cursor: 'pointer',
+                                    transition: 'transform 0.1s, box-shadow 0.1s',
+                                }}
+                                onMouseOver={(e) => { e.target.style.transform = 'scale(1.02)'; e.target.style.boxShadow = '0 4px 12px rgba(37, 99, 235, 0.3)'; }}
+                                onMouseOut={(e) => { e.target.style.transform = 'scale(1)'; e.target.style.boxShadow = 'none'; }}
+                            >
+                                Get More Tokens
+                            </button>
+                            <button
+                                onClick={() => setTokenModal(null)}
+                                style={{
+                                    width: '100%',
+                                    padding: '10px',
+                                    fontSize: '14px',
+                                    fontWeight: '500',
+                                    color: '#6b7280',
+                                    background: 'transparent',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                Maybe Later
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <style jsx>{`
+                @keyframes fadeIn {
+                    from { opacity: 0; }
+                    to { opacity: 1; }
+                }
+                @keyframes slideUp {
+                    from { opacity: 0; transform: translateY(20px); }
+                    to { opacity: 1; transform: translateY(0); }
+                }
                 .new-script-page {
                     min-height: 100vh;
                     background: #f9fafb;
@@ -363,27 +541,46 @@ export default function NewScriptPage() {
                     }
                 }
             `}</style>
-            
+
             <div className="new-script-page">
                 {/* Header */}
                 <div className="new-script-header">
                     <h1 style={{ fontSize: '20px', fontWeight: '600', color: '#111827', margin: 0 }}>
                         {finalScript ? 'Refine your script' : 'New script'}
                     </h1>
-                    <button
-                        onClick={() => router.push('/scripts')}
-                        style={{
-                            padding: '8px 16px',
-                            fontSize: '14px',
-                            color: '#6b7280',
-                            background: 'transparent',
-                            border: '1px solid #e5e7eb',
-                            borderRadius: '6px',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        {finalScript ? 'Done' : 'Cancel'}
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        {tokenBalance !== null && (
+                            <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: '6px 12px',
+                                background: tokenBalance > 10 ? '#f0fdf4' : tokenBalance > 0 ? '#fffbeb' : '#fef2f2',
+                                border: `1px solid ${tokenBalance > 10 ? '#bbf7d0' : tokenBalance > 0 ? '#fde68a' : '#fecaca'}`,
+                                borderRadius: '20px',
+                                fontSize: '13px',
+                                fontWeight: '600',
+                                color: tokenBalance > 10 ? '#16a34a' : tokenBalance > 0 ? '#d97706' : '#dc2626'
+                            }}>
+                                <span>🪙</span>
+                                <span>{tokenBalance} tokens</span>
+                            </div>
+                        )}
+                        <button
+                            onClick={() => router.push('/scripts')}
+                            style={{
+                                padding: '8px 16px',
+                                fontSize: '14px',
+                                color: '#6b7280',
+                                background: 'transparent',
+                                border: '1px solid #e5e7eb',
+                                borderRadius: '6px',
+                                cursor: 'pointer'
+                            }}
+                        >
+                            {finalScript ? 'Done' : 'Cancel'}
+                        </button>
+                    </div>
                 </div>
 
                 {/* Progress Header (Only show if not final) */}
@@ -550,9 +747,9 @@ export default function NewScriptPage() {
                                             padding: '4px'
                                         }}
                                     >
-                                        <ResearchDisplay 
-                                            data={research} 
-                                            language={language} 
+                                        <ResearchDisplay
+                                            data={research}
+                                            language={language}
                                         />
                                     </div>
                                     {!completedSteps.research && (
@@ -665,14 +862,14 @@ export default function NewScriptPage() {
                             subtitle="Generate and refine your viral video script"
                             isCompleted={completedSteps.script || !!finalScript}
                             actions={finalScript && (
-                                <div style={{ 
-                                    background: '#f3f4f6', 
-                                    borderRadius: '8px', 
-                                    padding: '4px', 
-                                    display: 'flex', 
-                                    gap: '2px' 
+                                <div style={{
+                                    background: '#f3f4f6',
+                                    borderRadius: '8px',
+                                    padding: '4px',
+                                    display: 'flex',
+                                    gap: '2px'
                                 }}>
-                                    <button 
+                                    <button
                                         onClick={() => setViewMode('editor')}
                                         style={{
                                             padding: '6px 14px',
@@ -689,7 +886,7 @@ export default function NewScriptPage() {
                                     >
                                         Editor
                                     </button>
-                                    <button 
+                                    <button
                                         onClick={() => setViewMode('preview')}
                                         style={{
                                             padding: '6px 14px',
@@ -739,7 +936,7 @@ export default function NewScriptPage() {
 
                             {finalScript && (
                                 <>
-                                    <ScriptRefinement 
+                                    <ScriptRefinement
                                         scriptId={scriptId}
                                         initialContent={finalScript}
                                         topic={topic}
@@ -748,7 +945,7 @@ export default function NewScriptPage() {
                                         onViewModeChange={setViewMode}
                                         onUpdate={(newContent) => setFinalScript(newContent)}
                                     />
-                                    
+
                                     <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
                                         <button
                                             onClick={handleFinish}

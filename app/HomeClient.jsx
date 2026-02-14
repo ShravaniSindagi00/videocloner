@@ -28,6 +28,8 @@ import { Instagram } from '@/lib/instagram';
 import { Analytics } from '@/lib/analytics';
 import { extractHandleFromUrl } from '@/lib/utils';
 import useAuth from '@/hooks/useAuth';
+import { deductTokens } from '@/lib/tokens/deductTokens';
+import { TOKEN_COSTS } from '@/lib/tokens/costs';
 
 export default function HomeClient() {
   const searchParams = useSearchParams();
@@ -189,6 +191,17 @@ export default function HomeClient() {
     const handle = extractHandleFromUrl(query);
     if (!handle) {
       alert('Invalid input. Please enter a valid username or URL.');
+      return;
+    }
+
+    // Deduct tokens before proceeding
+    const deduction = await deductTokens('ADD_CREATOR');
+    if (!deduction.success) {
+      if (deduction.required && deduction.available !== undefined) {
+        alert(`Insufficient tokens. You need ${deduction.required} tokens but only have ${deduction.available}. Please purchase more credits.`);
+      } else {
+        alert(deduction.error || 'Failed to deduct tokens. Please try again.');
+      }
       return;
     }
 
