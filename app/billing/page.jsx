@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import useAuth from '@/hooks/useAuth'
-import { getCredits, getSubscription, getTransactionHistory } from '@/lib/credits'
+import { getCredits, getTransactionHistory } from '@/lib/credits'
 import { motion } from 'framer-motion'
 import Layout from '@/components/Layout'
 import { loadStripe } from '@stripe/stripe-js'
@@ -24,14 +24,19 @@ export default function BillingPage() {
     const loadBillingData = async () => {
         setLoading(true)
         try {
-            const [creditsData, subData, historyData] = await Promise.all([
+            const [creditsData, historyData] = await Promise.all([
                 getCredits(user.id),
-                getSubscription(user.id),
                 getTransactionHistory(user.id)
             ])
             setCredits(creditsData)
-            setSubscription(subData)
             setTransactions(historyData)
+
+            // Fetch subscription from server-side API
+            const subRes = await fetch(`/api/subscription?userId=${user.id}`);
+            const subJson = await subRes.json();
+            if (subJson.subscription) {
+                setSubscription(subJson.subscription);
+            }
 
             // Fetch from new credits API
             const creditsRes = await fetch(`/api/credits?userId=${user.id}`);
@@ -175,7 +180,7 @@ export default function BillingPage() {
                             <p style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: '8px 0' }}>
                                 {subscription?.tier ? subscription.tier.charAt(0).toUpperCase() + subscription.tier.slice(1) : 'Free'}
                             </p>
-                            <p>Status: <span style={{ color: '#10b981', fontWeight: 600 }}>{subscription?.status || 'Active'}</span></p>
+                            <p>Status: <span style={{ color: subscription?.status === 'cancelled' ? '#f59e0b' : subscription?.status === 'expired' ? '#ef4444' : '#10b981', fontWeight: 600 }}>{subscription?.status ? subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1) : 'Active'}</span></p>
                         </div>
 
                         <div className="action-card">
