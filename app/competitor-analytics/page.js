@@ -8,7 +8,7 @@ import { YouTube } from '@/lib/youtube';
 import { Instagram } from '@/lib/instagram';
 import { TikTok } from '@/lib/tiktok';
 import { Analytics } from '@/lib/analytics';
-import { fetchAllFeeds, getFeedItems } from '@/lib/rss-feed';
+    import { fetchAllFeeds, getFeedItems, getFeeds } from '@/lib/rss-feed';
 
 function CompetitorAnalyticsContent() {
     const searchParams = useSearchParams();
@@ -24,6 +24,7 @@ function CompetitorAnalyticsContent() {
     const [platform, setPlatform] = useState(initialPlatform);
     const [error, setError] = useState(null);
     const [userStats, setUserStats] = useState({});
+    const [videosLoading, setVideosLoading] = useState(false);
 
     // Load videos for this competitor
     const [competitorVideos, setCompetitorVideos] = useState([]);
@@ -31,6 +32,7 @@ function CompetitorAnalyticsContent() {
     const [blogPosts, setBlogPosts] = useState([]);
 
     const fetchVideos = async (compData, platformName) => {
+        setVideosLoading(true);
         try {
             let newVideos = [];
             let query = platformName === 'youtube' ? (compData.id || compData.handle) : (compData.handle || compData.username);
@@ -73,10 +75,10 @@ function CompetitorAnalyticsContent() {
             }
 
             // Also check for matching RSS feeds
-            const feeds = fetchAllFeeds();
+            const feeds = getFeeds();
             const matchingFeeds = feeds.filter(f =>
-                f.title.toLowerCase().includes(compData.name.toLowerCase()) ||
-                compData.name.toLowerCase().includes(f.title.toLowerCase())
+                (f.name || f.title || '').toLowerCase().includes(compData.name.toLowerCase()) ||
+                compData.name.toLowerCase().includes((f.name || f.title || '').toLowerCase())
             );
 
             let blogs = [];
@@ -94,8 +96,18 @@ function CompetitorAnalyticsContent() {
         } catch (e) {
             console.error('Failed to fetch videos:', e);
             // Don't set global error here to avoid blocking stats view
+        } finally {
+            setVideosLoading(false);
         }
     };
+
+    // Sync platform with URL params
+    useEffect(() => {
+        const urlPlatform = searchParams.get('platform');
+        if (urlPlatform && urlPlatform !== platform) {
+            setPlatform(urlPlatform);
+        }
+    }, [searchParams, platform]);
 
     useEffect(() => {
         // Load stored data
@@ -105,8 +117,6 @@ function CompetitorAnalyticsContent() {
 
         setAllCreators(creators); // Store for use in handlers
         setUserStats(mySocialStats);
-
-        console.log('[CompetitorAnalytics] Loading with ID:', id, 'Platform:', initialPlatform);
 
         // Find competitor in storage
         if (id) {
@@ -135,6 +145,7 @@ function CompetitorAnalyticsContent() {
                 // Sort by date desc
                 uniqueVids.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
                 setCompetitorVideos(uniqueVids);
+                setVideosLoading(false); // Can set false here as we have data
 
                 // If the stored platform matches current view, or if we just loaded
                 if (found.platform && !searchParams.get('platform')) {
@@ -160,6 +171,10 @@ function CompetitorAnalyticsContent() {
             setLoading(false);
         }
     }, [id, platform]);
+
+// ... skip to remove console logs in click handler ...
+// No, I need to use a separate replace_file_content for that since it's non-contiguous with the start.
+// I'll handle the useEffect insertion first.
 
     const fetchCompetitorStats = async (compData, selectedPlatform) => {
         setLoading(true);
@@ -324,6 +339,25 @@ function CompetitorAnalyticsContent() {
 
     const myStats = userStats?.[platform];
 
+    // Helper to proxy images if needed (Instagram/TikTok/Facebook)
+    const getProxyUrl = (url) => {
+        if (!url) return '';
+        if (typeof url !== 'string') return '';
+        
+        // Check if it's an Instagram or TikTok URL that needs proxying
+        // (fbcdn.net, cdninstagram.com, tiktokcdn.com)
+        const needsProxy = url.includes('fbcdn.net') || 
+                          url.includes('cdninstagram.com') || 
+                          url.includes('tiktokcdn.com') ||
+                          platform === 'instagram' || 
+                          platform === 'tiktok';
+
+        if (needsProxy) {
+            return `/api/image-proxy?url=${encodeURIComponent(url)}`;
+        }
+        return url;
+    };
+
     return (
         <div style={{ padding: '0px' }}>
             <div style={{
@@ -401,7 +435,22 @@ function CompetitorAnalyticsContent() {
                             >
                                 <i className={`fa-solid fa-rotate-right ${loading ? 'fa-spin' : ''}`}></i>
                             </button>
-                            {['instagram', 'tiktok', 'youtube'].map(p => (
+                            {['instagram', 'tiktok', 'youtube']
+                                .filter(p => {
+                                    if (!competitor) return false;
+                                    // Always show current platform
+                                    if (p === platform) return true;
+
+                                    // Check if we have this creator on other platforms
+                                    return allCreators.some(c =>
+                                        c.platform === p &&
+                                        (
+                                            (c.handle && competitor.handle && c.handle.toLowerCase().replace('@', '') === competitor.handle.toLowerCase().replace('@', '')) ||
+                                            (c.name && competitor.name && c.name.toLowerCase() === competitor.name.toLowerCase())
+                                        )
+                                    );
+                                })
+                                .map(p => (
                                 <button
                                     key={p}
                                     disabled={!competitor}
@@ -419,6 +468,7 @@ function CompetitorAnalyticsContent() {
                                         if (linkedCreator) {
                                             router.push(`/competitor-analytics?id=${linkedCreator.id}&platform=${p}`);
                                         } else {
+                                            // Fallback (shouldn't happen with filter, but good for safety)
                                             setPlatform(p);
                                             if (competitor) fetchCompetitorStats(competitor, p);
                                         }
@@ -510,7 +560,7 @@ function CompetitorAnalyticsContent() {
                                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
                             }}>
                                 <img
-                                    src={stats.avatar}
+                                    src={(typeof stats.avatar === 'string' && stats.avatar) ? getProxyUrl(stats.avatar) : `https://ui-avatars.com/api/?name=${encodeURIComponent(stats.displayName)}&background=random&color=fff&size=200`}
                                     alt={stats.displayName}
                                     referrerPolicy="no-referrer"
                                     onError={(e) => {
@@ -575,14 +625,18 @@ function CompetitorAnalyticsContent() {
                                 {[
                                     {
                                         label: 'Avg. Engagement',
-                                        value: metrics.engagement + '%',
+                                        value: videosLoading ? (
+                                            <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '24px' }}></i>
+                                        ) : metrics.engagement + '%',
                                         desc: 'Per post',
                                         bg: 'linear-gradient(135deg, #10b981, #059669)',
                                         icon: 'fa-bolt'
                                     },
                                     {
                                         label: 'Post Frequency',
-                                        value: metrics.frequency + '/week',
+                                        value: videosLoading ? (
+                                             <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '24px' }}></i>
+                                        ) : metrics.frequency + '/week',
                                         desc: 'Last 30 days',
                                         bg: 'linear-gradient(135deg, #6366f1, #4f46e5)',
                                         icon: 'fa-calendar-check'
@@ -637,7 +691,12 @@ function CompetitorAnalyticsContent() {
                                         }}>
                                             <div style={{ position: 'relative', paddingTop: '56.25%' }}>
                                                 <img
-                                                    src={video.thumbnail || "https://placehold.co/600x400?text=No+Thumbnail"}
+                                                    src={(typeof video.thumbnail === 'string' && video.thumbnail) ? getProxyUrl(video.thumbnail) : "https://placehold.co/600x400?text=No+Thumbnail"}
+                                                    onError={(e) => {
+                                                        console.error('Image load failed:', video.thumbnail);
+                                                        e.target.onerror = null; 
+                                                        e.target.src = "https://placehold.co/600x400?text=Error";
+                                                    }}
                                                     alt={video.title}
                                                     referrerPolicy="no-referrer"
                                                     style={{
