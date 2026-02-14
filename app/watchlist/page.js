@@ -932,36 +932,46 @@ export default function WatchlistPage() {
                       }
                       newVideos = await YouTube.fetchVideos(creator.id)
                     } else if (platform === 'instagram') {
-                      newVideos = await Instagram.fetchVideos(query)
-                      if (newVideos.length > 0) {
+                      const profile = await Instagram.fetchVideos(query)
+                      // Instagram route returns a single object, not an array
+                      if (profile && (profile.creatorId || profile.id)) {
                         creator = {
-                          id: String(newVideos[0].creatorId || handle),
-                          name: newVideos[0].channelTitle || handle,
+                          id: String(profile.creatorId || profile.id),
+                          name: profile.fullName || profile.username || handle,
                           platform: 'instagram',
-                          subscriberCount: newVideos[0].authorFollowers || 0,
+                          subscriberCount: profile.followers || 0,
                           avatar:
-                            newVideos[0].authorAvatar ||
+                            profile.avatar ||
                             `https://ui-avatars.com/api/?name=${handle}&background=E1306C&color=fff`,
-                          handle: handle,
+                          handle: profile.username || handle,
                         }
+                        // Treat profile as a 'video' for the videos array if needed, or leave empty
+                        // The original code tried to add it to 'newVideos', but since 'newVideos' was used for saving videos,
+                        // and this is just a profile, maybe we shouldn't add it to 'allVideos'.
+                        // However, to mimic original logic which seemed to want to save something:
+                        newVideos = [] // Don't save profile as video
                       }
                     } else if (platform === 'tiktok') {
-                      newVideos = await TikTok.fetchVideos(query)
-                      if (newVideos.length > 0) {
+                      const vids = await TikTok.fetchVideos(query)
+                      if (Array.isArray(vids) && vids.length > 0) {
+                        const first = vids[0]
                         creator = {
-                          id: String(newVideos[0].creatorId || handle),
-                          name: newVideos[0].channelTitle || handle,
+                          id: String(first.creatorId || first.id || handle),
+                          name: first.channelTitle || first.title || handle,
                           platform: 'tiktok',
-                          subscriberCount: newVideos[0].authorFollowers || 0,
+                          subscriberCount: first.authorFollowers || 0,
                           avatar:
-                            newVideos[0].authorAvatar ||
+                            first.authorAvatar ||
+                            first.thumbnail ||
                             `https://ui-avatars.com/api/?name=${handle}&background=000&color=fff`,
-                          handle: handle,
+                          handle: first.authorHandle || handle,
                         }
+                        newVideos = vids
                       }
                     }
 
-                    if (!creator && newVideos.length > 0) {
+                    // Fallback if creator not found but videos exist (generic)
+                    if (!creator && newVideos.length > 0 && platform !== 'instagram') {
                       creator = {
                         id: String(newVideos[0].creatorId),
                         name: newVideos[0].channelTitle,
