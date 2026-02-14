@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import useAuth from '@/hooks/useAuth'
-import { getCredits, getSubscription, getTransactionHistory } from '@/lib/credits'
+import { getCredits } from '@/lib/credits'
 import { motion } from 'framer-motion'
 import Layout from '@/components/Layout'
 import { loadStripe } from '@stripe/stripe-js'
@@ -24,24 +24,31 @@ export default function BillingPage() {
     const loadBillingData = async () => {
         setLoading(true)
         try {
-            const [creditsData, subData, historyData] = await Promise.all([
+            const [creditsData, subRes, creditsRes, txRes] = await Promise.all([
                 getCredits(user.id),
-                getSubscription(user.id),
-                getTransactionHistory(user.id)
+                fetch(`/api/subscription?userId=${user.id}`),
+                fetch(`/api/credits?userId=${user.id}`),
+                fetch(`/api/transactions?userId=${user.id}`)
             ])
             setCredits(creditsData)
-            setSubscription(subData)
-            setTransactions(historyData)
 
-            // Fetch from new credits API
-            const creditsRes = await fetch(`/api/credits?userId=${user.id}`);
+            // Subscription
+            const subJson = await subRes.json();
+            if (subJson.subscription) {
+                setSubscription(subJson.subscription);
+            }
+
+            // Credit balance
             const creditsJson = await creditsRes.json();
-
             if (creditsJson.balance !== undefined) {
                 setTokenBalance(creditsJson.balance);
             } else if (creditsData) {
                 setTokenBalance(creditsData.balance);
             }
+
+            // Transaction history from credit_transactions table
+            const txJson = await txRes.json();
+            setTransactions(txJson.transactions || []);
 
         } catch (error) {
             console.error('Error loading billing data:', error)
@@ -175,7 +182,7 @@ export default function BillingPage() {
                             <p style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: '8px 0' }}>
                                 {subscription?.tier ? subscription.tier.charAt(0).toUpperCase() + subscription.tier.slice(1) : 'Free'}
                             </p>
-                            <p>Status: <span style={{ color: '#10b981', fontWeight: 600 }}>{subscription?.status || 'Active'}</span></p>
+                            <p>Status: <span style={{ color: subscription?.status === 'cancelled' ? '#f59e0b' : subscription?.status === 'expired' ? '#ef4444' : '#10b981', fontWeight: 600 }}>{subscription?.status ? subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1) : 'Active'}</span></p>
                         </div>
 
                         <div className="action-card">
