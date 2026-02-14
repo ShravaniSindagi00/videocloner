@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import useAuth from '@/hooks/useAuth'
-import { getCredits, getTransactionHistory } from '@/lib/credits'
+import { getCredits } from '@/lib/credits'
 import { motion } from 'framer-motion'
 import Layout from '@/components/Layout'
 import { loadStripe } from '@stripe/stripe-js'
@@ -24,29 +24,31 @@ export default function BillingPage() {
     const loadBillingData = async () => {
         setLoading(true)
         try {
-            const [creditsData, historyData] = await Promise.all([
+            const [creditsData, subRes, creditsRes, txRes] = await Promise.all([
                 getCredits(user.id),
-                getTransactionHistory(user.id)
+                fetch(`/api/subscription?userId=${user.id}`),
+                fetch(`/api/credits?userId=${user.id}`),
+                fetch(`/api/transactions?userId=${user.id}`)
             ])
             setCredits(creditsData)
-            setTransactions(historyData)
 
-            // Fetch subscription from server-side API
-            const subRes = await fetch(`/api/subscription?userId=${user.id}`);
+            // Subscription
             const subJson = await subRes.json();
             if (subJson.subscription) {
                 setSubscription(subJson.subscription);
             }
 
-            // Fetch from new credits API
-            const creditsRes = await fetch(`/api/credits?userId=${user.id}`);
+            // Credit balance
             const creditsJson = await creditsRes.json();
-
             if (creditsJson.balance !== undefined) {
                 setTokenBalance(creditsJson.balance);
             } else if (creditsData) {
                 setTokenBalance(creditsData.balance);
             }
+
+            // Transaction history from credit_transactions table
+            const txJson = await txRes.json();
+            setTransactions(txJson.transactions || []);
 
         } catch (error) {
             console.error('Error loading billing data:', error)
