@@ -96,39 +96,31 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
 
     return (
         <>
-            <style jsx>{`
-                .research-grid-large {
+            <style>{`
+                .research-display-grid-large {
                     display: grid;
                     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
                     gap: 16px;
                 }
                 
-                .research-grid-medium {
+                .research-display-grid-medium {
                     display: grid;
                     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
                     gap: 16px;
                 }
                 
-                .research-grid-small {
+                .research-display-grid-small {
                     display: grid;
-                    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+                    grid-template-columns: repeat(3, 1fr);
                     gap: 16px;
                 }
                 
                 @media (max-width: 768px) {
-                    .research-grid-large,
-                    .research-grid-medium,
-                    .research-grid-small {
+                    .research-display-grid-large,
+                    .research-display-grid-medium,
+                    .research-display-grid-small {
                         grid-template-columns: 1fr;
-                        gap: 12px;
-                    }
-                }
-                
-                @media (max-width: 480px) {
-                    .research-grid-large,
-                    .research-grid-medium,
-                    .research-grid-small {
-                        gap: 8px;
+                        gap: 16px;
                     }
                 }
             `}</style>
@@ -259,7 +251,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             {examples.length > 0 && (
                 <div style={sectionStyle}>
                     <div style={headerStyle}>📖 Practical Examples</div>
-                    <div className="research-grid-medium">
+                    <div className="research-display-grid-medium">
                         {examples.map((ex, i) => (
                             <div key={i} style={{ padding: '16px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                                 <div style={{ fontWeight: '700', color: '#0f172a', marginBottom: '8px' }}>{ex.title}</div>
@@ -292,7 +284,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             {(stats.length > 0 || interestingStats.length > 0) && (
                 <div style={sectionStyle}>
                     <div style={headerStyle}>📈 Data & Statistics</div>
-                    <div className="research-grid-small">
+                    <div className="research-display-grid-small">
                         {(stats.length > 0 ? stats : interestingStats).map((stat, i) => (
                             <div key={i} style={{ padding: '16px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                                 <div style={{ fontSize: '12px', fontWeight: '600', color: '#64748b', textTransform: 'uppercase', marginBottom: '4px' }}>{stat.title}</div>
@@ -351,7 +343,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             {realWorldCases.length > 0 && (
                 <div style={sectionStyle}>
                     <div style={headerStyle}>🏢 Real-World Use Cases</div>
-                    <div className="research-grid-large">
+                    <div className="research-display-grid-large">
                         {realWorldCases.map((item, i) => (
                             <div key={i} style={{ padding: '16px', background: '#f9fafb', borderRadius: '12px', border: '1px solid #e5e7eb' }}>
                                 <div style={{ fontWeight: '700', color: '#111827', fontSize: '15px', marginBottom: '8px' }}>
@@ -389,7 +381,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             {viralAngles.length > 0 && (
                 <div style={sectionStyle}>
                     <div style={headerStyle}>🎬 Viral Video Angles</div>
-                    <div className="research-grid-large">
+                    <div className="research-display-grid-large">
                         {viralAngles.map((angle, i) => (
                             <div key={i} style={{ padding: '16px', background: '#f0f9ff', borderRadius: '12px', border: '1px solid #bae6fd', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -412,7 +404,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             {platformNotes && Object.values(platformNotes).some(v => v) && (
                 <div style={sectionStyle}>
                     <div style={headerStyle}>📱 Platform Optimization</div>
-                    <div className="research-grid-small">
+                    <div className="research-display-grid-small">
                         {platformNotes.tiktok && (
                             <div style={{ padding: '12px', background: '#000', borderRadius: '12px', color: '#fff' }}>
                                 <div style={{ fontSize: '12px', fontWeight: '800', marginBottom: '8px', color: '#ff0050' }}>TIKTOK</div>
