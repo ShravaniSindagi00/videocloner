@@ -647,7 +647,7 @@ function VideosContent() {
                   : 'All Channels'}
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: '10px', marginLeft: '4px' }}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
                 ></i>
               </button>
 
@@ -782,10 +782,10 @@ function VideosContent() {
                 }`}
                 onClick={(e) => handleDropdownToggle('genre', e)}
               >
-                {filters.genre || 'Genre'}{' '}
+                {filters.genre || 'Genre'}
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: '10px', marginLeft: '4px' }}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
                 ></i>
               </button>
 
@@ -833,7 +833,7 @@ function VideosContent() {
                   ?.label || 'Posted date'}
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: '10px', marginLeft: '4px' }}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
                 ></i>
               </button>
 
@@ -972,14 +972,10 @@ function VideosContent() {
               onClick={() => handleSort('views')}
             >
               Views
-              {filters.sort === 'views' && (
-                <i
-                  className={`fa-solid fa-arrow-${
-                    filters.sortDirection === 'asc' ? 'up' : 'down'
-                  }`}
-                  style={{ fontSize: '10px', marginLeft: '6px' }}
-                ></i>
-              )}
+              <i
+                className="fa-solid fa-chevron-down"
+                style={{ fontSize: '10px', marginLeft: '6px' }}
+              ></i>
             </button>
 
             <button
@@ -987,14 +983,10 @@ function VideosContent() {
               onClick={() => handleSort('engagement')}
             >
               Engagement rate
-              {filters.sort === 'engagement' && (
-                <i
-                  className={`fa-solid fa-arrow-${
-                    filters.sortDirection === 'asc' ? 'up' : 'down'
-                  }`}
-                  style={{ fontSize: '10px', marginLeft: '6px' }}
-                ></i>
-              )}
+              <i
+                className="fa-solid fa-chevron-down"
+                style={{ fontSize: '10px', marginLeft: '6px' }}
+              ></i>
             </button>
           </div>
         </div>
