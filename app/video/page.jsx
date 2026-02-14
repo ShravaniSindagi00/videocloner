@@ -293,7 +293,6 @@ function VideosContent() {
     const init = async () => {
       if (authLoading) return
       if (!user?.id) {
-        setLoading(false)
         return
       }
 
@@ -313,7 +312,6 @@ function VideosContent() {
         setCreators(creatorList)
       } catch (error) {
         console.error('Error loading data:', error)
-      } finally {
         setLoading(false)
       }
     }
@@ -991,7 +989,7 @@ function VideosContent() {
           </div>
         </div>
 
-        {loading ? (
+        {loading || authLoading ? (
           <VideoGridSkeleton count={12} />
         ) : (
           <>
