@@ -103,6 +103,7 @@ function VideosContent() {
       avatar: c.avatar_url,
       handle: c.handle,
       description: c.description,
+      isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress,
     }))
   }, [])
 
@@ -383,10 +384,10 @@ function VideosContent() {
     const checkIsMobile = () => {
       setIsMobile(window.innerWidth <= 767)
     }
-    
+
     checkIsMobile()
     window.addEventListener('resize', checkIsMobile)
-    
+
     return () => window.removeEventListener('resize', checkIsMobile)
   }, [])
 
@@ -404,9 +405,16 @@ function VideosContent() {
     }
   }, [activeDropdown])
 
+  // Refetch creators when channel dropdown is opened to get latest sync status
+  useEffect(() => {
+    if (activeDropdown === 'channel' && user?.id) {
+      loadCreators(user.id).then(setCreators)
+    }
+  }, [activeDropdown, user?.id, loadCreators])
+
   const calculateDropdownPosition = (buttonElement) => {
     if (!buttonElement || !isMobile) return { top: 0, left: 0 }
-    
+
     const rect = buttonElement.getBoundingClientRect()
     return {
       top: rect.bottom + window.scrollY + 4,
@@ -538,7 +546,7 @@ function VideosContent() {
               >
                 {filters.savedFilter
                   ? SAVED_FILTERS.find((f) => f.id === filters.savedFilter)
-                      ?.label
+                    ?.label
                   : 'Saved filters'}
                 <i
                   className="fa-solid fa-chevron-down"
@@ -641,7 +649,7 @@ function VideosContent() {
               >
                 {filters.channel
                   ? creators.find((c) => c.id === filters.channel)?.name ||
-                    'Channel'
+                  'Channel'
                   : 'All Channels'}
                 <i
                   className="fa-solid fa-chevron-down"
@@ -679,23 +687,34 @@ function VideosContent() {
                     <div
                       key={c.id}
                       className="dropdown-item"
-                      onClick={() => updateFilter('channel', c.id)}
+                      onClick={() => !c.isSyncing && updateFilter('channel', c.id)}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
                         gap: '10px',
                         padding: '8px 12px',
+                        opacity: c.isSyncing ? 0.6 : 1,
+                        cursor: c.isSyncing ? 'not-allowed' : 'pointer',
                       }}
                     >
+                      {c.isSyncing && (
+                        <i
+                          className="fa-solid fa-spinner fa-spin"
+                          style={{
+                            fontSize: '12px',
+                            color: '#9ca3af',
+                          }}
+                        ></i>
+                      )}
                       <div style={{ position: 'relative' }}>
                         <img
                           src={
                             (c.platform === 'tiktok' ||
                               c.platform === 'instagram') &&
-                            c.avatar
+                              c.avatar
                               ? `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`
                               : c.avatar ||
-                                `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`
+                              `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`
                           }
                           alt=""
                           style={{
@@ -775,9 +794,8 @@ function VideosContent() {
 
             <div className="relative">
               <button
-                className={`filter-chip ${
-                  filters.genre && filters.genre !== 'All' ? 'active' : ''
-                }`}
+                className={`filter-chip ${filters.genre && filters.genre !== 'All' ? 'active' : ''
+                  }`}
                 onClick={(e) => handleDropdownToggle('genre', e)}
               >
                 {filters.genre || 'Genre'}
@@ -820,11 +838,10 @@ function VideosContent() {
 
             <div className="relative">
               <button
-                className={`filter-chip ${
-                  filters.dateRange && filters.dateRange !== 'All'
-                    ? 'active'
-                    : ''
-                }`}
+                className={`filter-chip ${filters.dateRange && filters.dateRange !== 'All'
+                  ? 'active'
+                  : ''
+                  }`}
                 onClick={(e) => handleDropdownToggle('date', e)}
               >
                 {DATE_RANGES.find((d) => d.value === filters.dateRange)
