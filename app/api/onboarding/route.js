@@ -17,7 +17,7 @@ export async function POST(req) {
 
         const decoded = await verifyToken(token);
 
-        if (!decoded || !decoded.id) {
+        if (!decoded || !decoded.sub) {
             return NextResponse.json(
                 { error: 'Invalid session' },
                 { status: 401 }
@@ -42,7 +42,7 @@ export async function POST(req) {
                 primary_niche: niche,
                 onboarding_completed: true,
             })
-            .eq('id', decoded.id);
+            .eq('id', decoded.sub);
 
         if (error) {
             console.error('Supabase error:', error);
