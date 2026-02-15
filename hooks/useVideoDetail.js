@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { YouTube } from '@/lib/youtube';
+import { deductTokens } from '@/lib/tokens/deductTokens';
 
 export function useVideoDetail(videoId, userId) {
   const [video, setVideo] = useState(null);
@@ -19,6 +20,17 @@ export function useVideoDetail(videoId, userId) {
   }
 
   const fetchAnalysis = useCallback(async (videoData) => {
+    // ✅ Deduct tokens before running analysis
+    const deduction = await deductTokens('ANALYSE_VIDEO');
+    if (!deduction.success) {
+      if (deduction.required && deduction.available !== undefined) {
+        alert(`Insufficient tokens. You need ${deduction.required} tokens but only have ${deduction.available}. Please purchase more credits.`);
+      } else {
+        alert(deduction.error || 'Failed to deduct tokens. Please try again.');
+      }
+      return;
+    }
+
     setAnalysisLoading(true);
 
     try {
