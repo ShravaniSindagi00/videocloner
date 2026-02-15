@@ -28,6 +28,8 @@ import { Instagram } from '@/lib/instagram';
 import { Analytics } from '@/lib/analytics';
 import { extractHandleFromUrl } from '@/lib/utils';
 import useAuth from '@/hooks/useAuth';
+import { deductTokens } from '@/lib/tokens/deductTokens';
+import { TOKEN_COSTS } from '@/lib/tokens/costs';
 
 export default function HomeClient() {
   const searchParams = useSearchParams();
@@ -192,6 +194,17 @@ export default function HomeClient() {
       return;
     }
 
+    // Deduct tokens before proceeding
+    const deduction = await deductTokens('ADD_CREATOR');
+    if (!deduction.success) {
+      if (deduction.required && deduction.available !== undefined) {
+        alert(`Insufficient tokens. You need ${deduction.required} tokens but only have ${deduction.available}. Please purchase more credits.`);
+      } else {
+        alert(deduction.error || 'Failed to deduct tokens. Please try again.');
+      }
+      return;
+    }
+
     setLoading(true);
 
     // 1. ADD INSTANT PLACEHOLDER for immediate visual feedback on channels page
@@ -284,11 +297,30 @@ export default function HomeClient() {
         body: JSON.stringify(payload)
       });
 
-      const saveData = await saveRes.json().catch(() => ({}));
+      console.log('[handleAddChannel] Response received:', {
+        status: saveRes.status,
+        statusText: saveRes.statusText,
+        ok: saveRes.ok
+      });
+
+      let saveData = {};
+      try {
+        saveData = await saveRes.json();
+      } catch (jsonError) {
+        console.error('[handleAddChannel] Failed to parse JSON response:', jsonError);
+        // Try to get text response for debugging
+        const textResponse = await saveRes.text().catch(() => 'Unable to read response');
+        console.error('[handleAddChannel] Response text:', textResponse);
+        saveData = { error: `Server returned invalid JSON (${saveRes.status} ${saveRes.statusText})` };
+      }
 
       if (!saveRes.ok) {
-        console.error('[handleAddChannel] /api/creators failed:', saveData);
-        throw new Error(saveData?.error || 'Failed to add creator');
+        console.error('[handleAddChannel] /api/creators failed:', {
+          status: saveRes.status,
+          statusText: saveRes.statusText,
+          data: saveData
+        });
+        throw new Error(saveData?.error || `Failed to add creator (${saveRes.status} ${saveRes.statusText})`);
       }
 
       // track

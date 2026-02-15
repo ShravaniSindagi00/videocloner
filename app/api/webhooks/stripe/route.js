@@ -7,6 +7,7 @@ export const runtime = "nodejs"; // REQUIRED for Stripe
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
+
 export async function POST(req) {
     const body = Buffer.from(await req.arrayBuffer());
     const sig = req.headers.get("stripe-signature");

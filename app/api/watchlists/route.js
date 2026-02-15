@@ -13,11 +13,11 @@ export async function POST(request) {
         const token = cookieStore.get('session')?.value;
         const payload = await verifyToken(token);
 
-        if (!payload || !payload.id) {
+        if (!payload || !(payload.sub || payload.id)) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const userId = payload.id;
+        const userId = payload.sub || payload.id;
         const body = await request.json();
         const { platform, creator_name, creator_id, watchlist_name } = body;
 
@@ -61,11 +61,11 @@ export async function GET(request) {
         const token = cookieStore.get('session')?.value;
         const payload = await verifyToken(token);
 
-        if (!payload || !payload.id) {
+        if (!payload || !(payload.sub || payload.id)) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const userId = payload.id;
+        const userId = payload.sub || payload.id;
 
         const { data, error } = await supabase
             .from('watchlists_data')
@@ -83,3 +83,46 @@ export async function GET(request) {
         return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
     }
 }
+
+export async function DELETE(request) {
+    if (!supabase) {
+        return NextResponse.json({ error: 'Supabase client not initialized' }, { status: 500 });
+    }
+
+    try {
+        const cookieStore = await cookies();
+        const token = cookieStore.get('session')?.value;
+        const payload = await verifyToken(token);
+
+        if (!payload || !(payload.sub || payload.id)) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        const userId = payload.sub || payload.id;
+        const { searchParams } = new URL(request.url);
+        const creatorId = searchParams.get('creator_id');
+        const watchlistName = searchParams.get('watchlist_name');
+
+        if (!creatorId || !watchlistName) {
+            return NextResponse.json({ error: 'Missing required parameters: creator_id and watchlist_name' }, { status: 400 });
+        }
+
+        const { error } = await supabase
+            .from('watchlists_data')
+            .delete()
+            .eq('user_id', userId)
+            .eq('creator_id', creatorId)
+            .eq('watchlist_name', watchlistName);
+
+        if (error) {
+            console.error('Supabase error deleting watchlist entry:', error);
+            return NextResponse.json({ error: error.message, details: error }, { status: 500 });
+        }
+
+        return NextResponse.json({ success: true }, { status: 200 });
+    } catch (err) {
+        console.error('Error processing DELETE watchlist:', err);
+        return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    }
+}
+

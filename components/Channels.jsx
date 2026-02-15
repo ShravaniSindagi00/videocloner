@@ -19,8 +19,9 @@ export default function Channels({
   const [selectedCreator, setSelectedCreator] = useState(null)
   const { user } = useAuth()
 
-  // Custom watchlists persistence: { "My List": ["creator_id_1", "creator_id_2"] }
+  // Custom watchlists from database: { "My List": ["creator_id_1", "creator_id_2"] }
   const [customAssignments, setCustomAssignments] = useState({})
+  const [loadingWatchlists, setLoadingWatchlists] = useState(false)
 
   // Dropdown state for responsive genre filter
   const [activeDropdown, setActiveDropdown] = useState(null)
@@ -28,44 +29,48 @@ export default function Channels({
   const [isMobile, setIsMobile] = useState(false)
   const [dropdownHovered, setDropdownHovered] = useState(false)
 
-  useEffect(() => {
-    // Load local first for immediate UI
-    const local = Storage.get('sa_custom_watchlists', {})
-    setCustomAssignments(local)
+  // Fetch watchlists from database
+  const fetchWatchlists = async () => {
+    if (!user?.id) return
 
-    // Sync from database if user is logged in
-    if (user?.id) {
-      fetch('/api/watchlists')
-        .then((res) => (res.ok ? res.json() : []))
-        .then((data) => {
-          if (data && data.length > 0) {
-            // Transform DB records into customAssignments format
-            const dbAssignments = {}
-            data.forEach((item) => {
-              if (!dbAssignments[item.watchlist_name]) {
-                dbAssignments[item.watchlist_name] = []
-              }
-              if (
-                !dbAssignments[item.watchlist_name].includes(item.creator_id)
-              ) {
-                dbAssignments[item.watchlist_name].push(item.creator_id)
-              }
-            })
+    setLoadingWatchlists(true)
+    try {
+      const res = await fetch('/api/watchlists')
+      if (!res.ok) {
+        console.error('Failed to fetch watchlists')
+        return
+      }
 
-            // Merge with local (prefer DB)
-            const merged = { ...local, ...dbAssignments }
-            setCustomAssignments(merged)
-            Storage.set('sa_custom_watchlists', merged)
+      const data = await res.json()
+      if (data && data.length > 0) {
+        // Transform DB records into customAssignments format
+        const dbAssignments = {}
+        data.forEach((item) => {
+          if (!dbAssignments[item.watchlist_name]) {
+            dbAssignments[item.watchlist_name] = []
+          }
+          if (
+            !dbAssignments[item.watchlist_name].includes(item.creator_id)
+          ) {
+            dbAssignments[item.watchlist_name].push(item.creator_id)
           }
         })
-        .catch((err) => console.error('Error fetching watchlists:', err))
-    }
-  }, [user?.id])
 
-  const saveAssignments = (newAssignments) => {
-    setCustomAssignments(newAssignments)
-    Storage.set('sa_custom_watchlists', newAssignments)
+        setCustomAssignments(dbAssignments)
+      } else {
+        setCustomAssignments({})
+      }
+    } catch (err) {
+      console.error('Error fetching watchlists:', err)
+    } finally {
+      setLoadingWatchlists(false)
+    }
   }
+
+  // Load watchlists from database on mount
+  useEffect(() => {
+    fetchWatchlists()
+  }, [user?.id])
 
   // Mobile detection
   useEffect(() => {
@@ -202,16 +207,10 @@ export default function Channels({
   const handleAddToWatchlist = async (creator, listName, isNew) => {
     const currentIds = customAssignments[listName] || []
     if (!currentIds.includes(creator.id)) {
-      const newAssignments = {
-        ...customAssignments,
-        [listName]: [...currentIds, creator.id],
-      }
-      saveAssignments(newAssignments)
-
-      // Save to database
+      // Save to database first
       if (user?.id) {
         try {
-          await fetch('/api/watchlists', {
+          const res = await fetch('/api/watchlists', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -221,12 +220,19 @@ export default function Channels({
               watchlist_name: listName,
             }),
           })
+
+          if (!res.ok) {
+            throw new Error('Failed to save to watchlist')
+          }
+
+          // Refresh watchlists from database
+          await fetchWatchlists()
+          alert(`Added ${creator.name} to ${listName}`)
         } catch (err) {
           console.error('Error saving to database:', err)
+          alert('Failed to add to watchlist. Please try again.')
         }
       }
-
-      alert(`Added ${creator.name} to ${listName}`)
     } else {
       alert(`${creator.name} is already in ${listName}`)
     }
@@ -248,9 +254,8 @@ export default function Channels({
 
           {/* Genre Filter */}
           <div className="relative channels-filter-wrapper">
-            <select
-              value={selectedGenre}
-              onChange={(e) => setSelectedGenre(e.target.value)}
+            <button
+              onClick={handleDropdownToggle}
               className="channels-filter-select"
             >
               {selectedGenre}
