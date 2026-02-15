@@ -6,25 +6,56 @@ on:
       - deploy
 
 jobs:
-  deploy:
+  build-and-deploy:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Deploy to server
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # Create deployment artifact
+      - name: Archive build
+        run: |
+          tar -czf build.tar.gz \
+            .next \
+            package.json \
+            package-lock.json \
+            ecosystem.config.cjs \
+            public
+
+      - name: Upload to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: "build.tar.gz"
+          target: "/var/www/next-app"
+
+      - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SERVER_IP }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           envs: ENV_PRODUCTION
-          debug: true
           script: |
             set -e
 
             BASE=/var/www/next-app
             ACTIVE_FILE=$BASE/active_color
             NGINX_CONF=/etc/nginx/conf.d/upstreams/next-active.conf
-            WORKER_DIR=$BASE/shared/worker
 
             if [ ! -f "$ACTIVE_FILE" ]; then
               echo "blue" > "$ACTIVE_FILE"
@@ -40,62 +71,33 @@ jobs:
               PORT=3001
             fi
 
-            echo "ACTIVE_COLOR=$ACTIVE"
-            echo "DEPLOYING_TO=$NEW PORT=$PORT"
-
             mkdir -p $BASE/shared
-            mkdir -p $BASE/shared/logs
-
             echo "$ENV_PRODUCTION" > $BASE/shared/.env.production
             chmod 600 $BASE/shared/.env.production
 
             mkdir -p $BASE/$NEW
             cd $BASE/$NEW
 
-            if [ ! -d ".git" ]; then
-              git clone -b deploy git@github.com:DarthMuzammil/videocloner.git .
-            else
-              git fetch origin deploy
-              git reset --hard origin/deploy
-            fi
+            tar -xzf $BASE/build.tar.gz
 
             ln -sfn $BASE/shared/.env.production $BASE/$NEW/.env.production
 
-            npm install
-            npm run build
+            # Only install production deps
+            npm ci --omit=dev
 
             APP_DIR=$BASE/$NEW PORT=$PORT \
               pm2 startOrReload $BASE/ecosystem.config.cjs --only next-app
 
-            sleep 6
-            curl -f http://localhost:$PORT/api/health >/dev/null
+            sleep 5
+            curl -f http://localhost:$PORT/api/health
 
             sudo sed -i "s/server 127.0.0.1:[0-9]\+;/server 127.0.0.1:$PORT;/" $NGINX_CONF
-            sudo nginx -t >/dev/null
+            sudo nginx -t
             sudo nginx -s reload
 
             echo "$NEW" > "$ACTIVE_FILE"
-            echo "DEPLOY_SUCCESS SWITCHED_TO=$(cat $ACTIVE_FILE) LIVE_PORT=$PORT"
 
-            echo "DEPLOYING WORKER..."
-
-            mkdir -p $WORKER_DIR
-            cd $WORKER_DIR
-
-            if [ ! -d ".git" ]; then
-              git clone -b deploy git@github.com:DarthMuzammil/videocloner.git .
-            else
-              git fetch origin deploy
-              git reset --hard origin/deploy
-            fi
-
-            ln -sfn $BASE/shared/.env.production $WORKER_DIR/.env.production
-
-            npm install
-
-            pm2 startOrReload $BASE/ecosystem.config.cjs --only worker
             pm2 save
-
-            echo "WORKER_RELOADED ✅"
+            echo "DEPLOY_SUCCESS"
         env:
           ENV_PRODUCTION: ${{ secrets.ENV_PRODUCTION }}
