@@ -1477,7 +1477,7 @@ body {
 }
 
 .card-video:hover {
-  border-color: var(--color-primary-500);
+  border-color: #c084fc !important;
   box-shadow: var(--shadow-lg);
   transform: translateY(-2px);
 }
@@ -3178,6 +3178,64 @@ body {
   .modal-footer {
     padding: 24px !important;
   }
+
+  /* Watchlist Table Tablet Fixes */
+  .watchlist-table-wrapper {
+    width: 100%;
+    overflow: visible;
+  }
+
+  .watchlist-table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+  }
+
+  .watchlist-table {
+    min-width: 900px !important;
+    table-layout: fixed;
+  }
+
+  .watchlist-table th,
+  .watchlist-table td {
+    white-space: nowrap;
+  }
+
+  /* Ensure table columns don't shrink */
+  .watchlist-table th:nth-child(1),
+  .watchlist-table td:nth-child(1) {
+    min-width: 220px;
+  }
+
+  .watchlist-table th:nth-child(2),
+  .watchlist-table td:nth-child(2) {
+    min-width: 140px;
+  }
+
+  .watchlist-table th:nth-child(3),
+  .watchlist-table td:nth-child(3) {
+    min-width: 120px;
+  }
+
+  .watchlist-table th:nth-child(4),
+  .watchlist-table td:nth-child(4) {
+    min-width: 130px;
+  }
+
+  .watchlist-table th:nth-child(5),
+  .watchlist-table td:nth-child(5) {
+    min-width: 120px;
+  }
+
+  .watchlist-table th:nth-child(6),
+  .watchlist-table td:nth-child(6) {
+    min-width: 80px;
+  }
+
+  .watchlist-table th:nth-child(7),
+  .watchlist-table td:nth-child(7) {
+    min-width: 100px;
+  }
 }
 
 /* Desktop (>=1024px): Sidebar stays visible */
@@ -3196,6 +3254,20 @@ body {
 
   .main-content.collapsed {
     margin-left: 72px;
+  }
+
+  /* Watchlist Table Desktop */
+  .watchlist-table-wrapper {
+    width: 100%;
+  }
+
+  .watchlist-table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .watchlist-table {
+    min-width: 900px;
   }
 }
 
@@ -3634,7 +3706,7 @@ body {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .app-container:has(.sidebar-nav.mobile-open) .sidebar-nav {
     z-index: 2000;
   }
@@ -3643,6 +3715,7 @@ body {
     z-index: 1;
   }
 
+  /* Watchlist Table Mobile - Card Layout */
   .main-content:has(button[title="Remove from watchlist"])>div>div:first-child {
     flex-wrap: wrap;
     gap: 12px;
@@ -3661,8 +3734,13 @@ body {
     font-size: 13px;
   }
 
+  .watchlist-table-scroll {
+    overflow-x: visible !important;
+  }
+
   .main-content:has(button[title="Remove from watchlist"]) table {
     width: 100%;
+    min-width: auto !important;
   }
 
   .main-content:has(button[title="Remove from watchlist"]) thead {

@@ -415,6 +415,7 @@ export default function WatchlistPage() {
           </div>
         ) : (
           <div
+            className="watchlist-table-wrapper"
             style={{
               background: 'white',
               borderRadius: '12px',
@@ -422,7 +423,17 @@ export default function WatchlistPage() {
               overflow: 'hidden',
             }}
           >
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <div
+              className="watchlist-table-scroll"
+              style={{
+                overflowX: 'auto',
+                width: '100%',
+              }}
+            >
+              <table
+                className="watchlist-table"
+                style={{ width: '100%', borderCollapse: 'collapse', minWidth: '900px' }}
+              >
               <thead>
                 <tr
                   style={{
@@ -771,6 +782,7 @@ export default function WatchlistPage() {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </div>
