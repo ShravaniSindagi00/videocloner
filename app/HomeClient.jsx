@@ -225,8 +225,9 @@ export default function HomeClient() {
       if (platform === 'youtube') {
         creator = await YouTube.resolveChannel(query);
       } else if (platform === 'instagram') {
-        const profile = await Instagram.fetchVideos(query);
-
+        console.log('[handleAddChannel] Fetching Instagram videos for:', query);
+        const profile = await Instagram.fetchProfile(query);
+        console.log('[handleAddChannel] Instagram videos fetched:', profile);
         creator = {
           id: profile.creatorId,
           name: profile.fullName || profile.username,
@@ -248,6 +249,7 @@ export default function HomeClient() {
       }
 
       const resolvedCreatorId = creator?.id;
+      console.log('[handleAddChannel] Resolved creator ID:', resolvedCreatorId, 'Full creator object:', creator);
       if (!resolvedCreatorId) {
         // Cleanup placeholder if resolution failed
         setPendingCreators(prev => prev.filter(p => p.handle !== handle));
