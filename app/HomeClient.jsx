@@ -163,7 +163,6 @@ export default function HomeClient() {
   useEffect(() => {
     if (pendingCreators.length > 0) {
       const interval = setInterval(() => {
-        const now = Date.now();
         setPendingCreators(prev => {
           const finishedIds = new Set(creators.map(c => c.id));
           const next = prev.filter(p => {
@@ -171,11 +170,10 @@ export default function HomeClient() {
             if (!p.id || String(p.id).startsWith('temp-')) return true;
 
             const isInCreators = finishedIds.has(p.id);
-            const timeElapsed = now - (p.addedAt || 0);
-            const oneMinute = 60000;
 
-            // Keep if not in creators list yet OR it hasn't been one minute
-            return !isInCreators || timeElapsed < oneMinute;
+            // ✅ Remove from pending as soon as channel is added to main list
+            // No hardcoded timeout - channel is ready when profile is fetched & saved
+            return !isInCreators;
           });
 
           if (next.length !== prev.length) return next;
