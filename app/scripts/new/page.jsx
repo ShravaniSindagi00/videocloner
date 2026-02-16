@@ -57,6 +57,9 @@ export default function NewScriptPage() {
 
     // Handle Remix Data
     useEffect(() => {
+        // Only run on client
+        if (typeof window === 'undefined') return;
+        
         const remixScript = localStorage.getItem('remix_script');
         const remixPrompt = localStorage.getItem('remix_prompt');
         const remixTopic = localStorage.getItem('remix_topic');
@@ -438,6 +441,27 @@ export default function NewScriptPage() {
                     justify-content: center;
                 }
                 
+                .step-indicator-item {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    flex-shrink: 0;
+                }
+                
+                .step-indicator-badge {
+                    padding: 6px 12px;
+                    font-size: 13px;
+                    font-weight: 500;
+                    border-radius: 16px;
+                    white-space: nowrap;
+                    flex-shrink: 0;
+                }
+                
+                .step-indicator-arrow {
+                    color: #d1d5db;
+                    flex-shrink: 0;
+                }
+                
                 .main-content-container {
                     max-width: 800px;
                     margin: 0 auto;
@@ -462,7 +486,19 @@ export default function NewScriptPage() {
                         max-width: none;
                         justify-content: flex-start;
                         overflow-x: auto;
+                        overflow-y: hidden;
                         padding-bottom: 8px;
+                        -webkit-overflow-scrolling: touch;
+                        scrollbar-width: thin;
+                    }
+                    
+                    .step-indicators-container::-webkit-scrollbar {
+                        height: 4px;
+                    }
+                    
+                    .step-indicators-container::-webkit-scrollbar-thumb {
+                        background: #d1d5db;
+                        border-radius: 2px;
                     }
                     
                     .main-content-container {
@@ -485,11 +521,12 @@ export default function NewScriptPage() {
                     }
                     
                     .step-indicators-container {
-                        gap: 6px;
+                        gap: 8px;
                     }
                     
-                    .step-indicators-container > div {
-                        flex-shrink: 0;
+                    .step-indicator-badge {
+                        padding: 8px 14px;
+                        font-size: 12px;
                     }
                     
                     .main-content-container {
@@ -585,29 +622,24 @@ export default function NewScriptPage() {
 
                 {/* Progress Header (Only show if not final) */}
                 {!finalScript && (
-                    <div style={{
-                        background: 'white',
-                        borderBottom: '1px solid #e5e7eb',
-                        padding: '16px 32px'
-                    }}>
-                        <div style={{ display: 'flex', gap: '8px', maxWidth: '800px', margin: '0 auto', justifyContent: 'center' }}>
+                    <div className="new-script-step-indicators">
+                        <div className="step-indicators-container">
                             {['Topic', 'Research', 'Hook', 'Style', 'Script'].map((step, i) => {
                                 const stepKey = step.toLowerCase();
                                 const isCompleted = completedSteps[stepKey];
                                 return (
-                                    <div key={step} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <div style={{
-                                            padding: '6px 12px',
-                                            fontSize: '13px',
-                                            fontWeight: '500',
-                                            background: isCompleted ? '#dbeafe' : '#f3f4f6',
-                                            color: isCompleted ? '#1d4ed8' : '#6b7280',
-                                            borderRadius: '16px',
-                                            border: isCompleted ? '1px solid #93c5fd' : '1px solid #e5e7eb'
-                                        }}>
+                                    <div key={step} className="step-indicator-item">
+                                        <div 
+                                            className="step-indicator-badge"
+                                            style={{
+                                                background: isCompleted ? '#dbeafe' : '#f3f4f6',
+                                                color: isCompleted ? '#1d4ed8' : '#6b7280',
+                                                border: isCompleted ? '1px solid #93c5fd' : '1px solid #e5e7eb'
+                                            }}
+                                        >
                                             {isCompleted ? '✓' : ''} {step}
                                         </div>
-                                        {i < 4 && <span style={{ color: '#d1d5db' }}>→</span>}
+                                        {i < 4 && <span className="step-indicator-arrow">→</span>}
                                     </div>
                                 );
                             })}

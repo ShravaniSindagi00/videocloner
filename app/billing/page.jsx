@@ -171,7 +171,6 @@ export default function BillingPage() {
                             <p style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: '8px 0' }}>
                                 {tokenBalance ?? 0} Credits
                             </p>
-                            <p>Monthly Allowance: {credits?.monthly_allowance ?? 0}</p>
                         </div>
 
                         <div className="action-card">
@@ -185,7 +184,7 @@ export default function BillingPage() {
                             <p>Status: <span style={{ color: subscription?.status === 'cancelled' ? '#f59e0b' : subscription?.status === 'expired' ? '#ef4444' : '#10b981', fontWeight: 600 }}>{subscription?.status ? subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1) : 'Active'}</span></p>
                         </div>
 
-                        <div className="action-card">
+                        {/* <div className="action-card">
                             <div className="action-icon" style={{ background: '#f0fdf4', color: '#10b981' }}>
                                 <i className="fa-solid fa-calendar-check" />
                             </div>
@@ -194,7 +193,7 @@ export default function BillingPage() {
                                 {credits?.last_refill_at ? new Date(new Date(credits.last_refill_at).getTime() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString() : 'N/A'}
                             </p>
                             <p>Automatically resets monthly</p>
-                        </div>
+                        </div> */}
                     </div>
 
                     {/* Pricing Table */}
