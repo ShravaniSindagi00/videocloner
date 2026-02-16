@@ -24,7 +24,7 @@ function CompetitorAnalyticsContent() {
     const [platform, setPlatform] = useState(initialPlatform);
     const [error, setError] = useState(null);
     const [userStats, setUserStats] = useState({});
-    const [videosLoading, setVideosLoading] = useState(false);
+    const [videosLoading, setVideosLoading] = useState(true);
 
     // Load videos for this competitor
     const [competitorVideos, setCompetitorVideos] = useState([]);
@@ -106,6 +106,9 @@ function CompetitorAnalyticsContent() {
         const urlPlatform = searchParams.get('platform');
         if (urlPlatform && urlPlatform !== platform) {
             setPlatform(urlPlatform);
+            setStats(null); // Clear incompatible stats
+            setVideosLoading(true);
+            setLoading(true);
         }
     }, [searchParams, platform]);
 
@@ -145,7 +148,14 @@ function CompetitorAnalyticsContent() {
                 // Sort by date desc
                 uniqueVids.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
                 setCompetitorVideos(uniqueVids);
-                setVideosLoading(false); // Can set false here as we have data
+                
+                // If we found videos in storage, we can stop loading. 
+                // BUT if we found none, we will be fetching below, so keep loading true to avoid flicker.
+                if (uniqueVids.length > 0) {
+                    setVideosLoading(false); 
+                } else {
+                    setVideosLoading(true);
+                }
 
                 // If the stored platform matches current view, or if we just loaded
                 if (found.platform && !searchParams.get('platform')) {
@@ -614,7 +624,11 @@ function CompetitorAnalyticsContent() {
                                             </span>
                                         </div>
                                         <div style={{ fontSize: '32px', fontWeight: '800', color: '#111827', letterSpacing: '-0.025em' }}>
-                                            {formatNumber(metric.value)}
+                                            {loading || videosLoading ? (
+                                                <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '24px', color: '#d1d5db' }}></i>
+                                            ) : (
+                                                formatNumber(metric.value)
+                                            )}
                                         </div>
                                     </div>
                                 ))}
@@ -627,7 +641,7 @@ function CompetitorAnalyticsContent() {
                                         label: 'Avg. Engagement',
                                         value: videosLoading ? (
                                             <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '24px' }}></i>
-                                        ) : metrics.engagement + '%',
+                                        ) : metrics.engagement === '-' ? '-' : metrics.engagement + '%',
                                         desc: 'Per post',
                                         bg: 'linear-gradient(135deg, #10b981, #059669)',
                                         icon: 'fa-bolt'
@@ -675,7 +689,11 @@ function CompetitorAnalyticsContent() {
                                 🏆 Top Performing Content
                             </h3>
 
-                            {metrics.topVideos.length === 0 ? (
+                            {videosLoading ? (
+                                <div style={{ padding: '60px', textAlign: 'center' }}>
+                                    <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '32px', color: '#e5e7eb' }}></i>
+                                </div>
+                            ) : metrics.topVideos.length === 0 ? (
                                 <div style={{ padding: '40px', textAlign: 'center', background: 'white', borderRadius: '12px', border: '1px solid #e5e7eb' }}>
                                     <p style={{ color: '#6b7280' }}>No top performing content found.</p>
                                 </div>
