@@ -671,35 +671,25 @@ export default function WatchlistPage() {
                       </td>
                       <td style={{ padding: '20px 24px', textAlign: 'center' }}>
                         <button
-                          onClick={() => handleToggleAlert(creator.id)}
+                          disabled
                           style={{
                             width: '32px',
                             height: '32px',
                             borderRadius: '6px',
-                            border: '1px solid',
-                            borderColor: alertConfig.enabled
-                              ? '#bfdbfe'
-                              : '#e5e7eb',
-                            background: alertConfig.enabled
-                              ? '#eff6ff'
-                              : 'white',
-                            color: alertConfig.enabled ? '#2563eb' : '#9ca3af',
-                            cursor: 'pointer',
+                            border: '1px solid #e5e7eb',
+                            background: '#f3f4f6',
+                            color: '#9ca3af',
+                            cursor: 'not-allowed',
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             transition: 'all 0.15s',
                             fontSize: '14px',
+                            opacity: 0.6,
                           }}
-                          title={
-                            alertConfig.enabled
-                              ? 'Alerts enabled'
-                              : 'Alerts disabled'
-                          }
+                          title="Coming Soon"
                         >
-                          <i
-                            className={`fa-solid fa-bell${alertConfig.enabled ? '' : '-slash'}`}
-                          ></i>
+                          <i className="fa-solid fa-bell-slash"></i>
                         </button>
                       </td>
                       <td style={{ padding: '20px 24px', textAlign: 'right' }}>
@@ -942,10 +932,41 @@ export default function WatchlistPage() {
                         setChecking(false)
                         return
                       }
-                      newVideos = await YouTube.fetchVideos(creator.id)
+                      try {
+                        newVideos = await YouTube.fetchVideos(creator.id)
+                      } catch (err) {
+                        console.warn('Failed to fetch YouTube videos, adding channel anyway', err)
+                      }
                     } else if (platform === 'instagram') {
-                      const profile = await Instagram.fetchVideos(query)
-                      // Instagram route returns a single object, not an array
+                      // Try fetching videos first (which might return a profile-like object in current implementation)
+                      let profile = null;
+                      try {
+                        profile = await Instagram.fetchVideos(query)
+                      } catch (err) {
+                        console.warn('Instagram fetchVideos failed, trying fetchProfile fallback', err);
+                      }
+
+                      // Fallback to profile fetch if videos failed or returned invalid data
+                      if (!profile || (!profile.creatorId && !profile.id)) {
+                         try {
+                           console.log('Attempting Instagram.fetchProfile fallback for:', query);
+                           const userProfile = await Instagram.fetchProfile(query);
+                           // Normalize profile data
+                           if (userProfile) {
+                             profile = {
+                               id: userProfile.id || userProfile.pk,
+                               creatorId: userProfile.id || userProfile.pk, // Normalize
+                               fullName: userProfile.full_name || userProfile.username,
+                               username: userProfile.username,
+                               followers: userProfile.follower_count || 0,
+                               avatar: userProfile.profile_pic_url
+                             };
+                           }
+                         } catch (fallbackErr) {
+                           console.error('Instagram fallback failed:', fallbackErr);
+                         }
+                      }
+
                       if (profile && (profile.creatorId || profile.id)) {
                         creator = {
                           id: String(profile.creatorId || profile.id),
@@ -957,14 +978,16 @@ export default function WatchlistPage() {
                             `https://ui-avatars.com/api/?name=${handle}&background=E1306C&color=fff`,
                           handle: profile.username || handle,
                         }
-                        // Treat profile as a 'video' for the videos array if needed, or leave empty
-                        // The original code tried to add it to 'newVideos', but since 'newVideos' was used for saving videos,
-                        // and this is just a profile, maybe we shouldn't add it to 'allVideos'.
-                        // However, to mimic original logic which seemed to want to save something:
                         newVideos = [] // Don't save profile as video
                       }
                     } else if (platform === 'tiktok') {
-                      const vids = await TikTok.fetchVideos(query)
+                      let vids = []
+                      try {
+                        vids = await TikTok.fetchVideos(query)
+                      } catch (err) {
+                        console.warn('TikTok fetchVideos failed', err)
+                      }
+                      
                       if (Array.isArray(vids) && vids.length > 0) {
                         const first = vids[0]
                         creator = {
@@ -979,6 +1002,9 @@ export default function WatchlistPage() {
                           handle: first.authorHandle || handle,
                         }
                         newVideos = vids
+                      } else {
+                         // If we have a handle but no videos/profile returned, maybe try to add anyway if force enabled?
+                         // For now, let's throw detailed error.
                       }
                     }
 
@@ -997,7 +1023,7 @@ export default function WatchlistPage() {
 
                     if (!creator)
                       throw new Error(
-                        'Could not resolve channel/profile. Try a direct URL.',
+                        `Could not resolve channel/profile for '${addInput}'. Try a direct URL.`
                       )
 
                     if (creators.find((c) => c.id === creator.id)) {
