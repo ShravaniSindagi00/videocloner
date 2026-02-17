@@ -15,6 +15,8 @@ export default function ScriptEditorPage({ params }) {
     const [saving, setSaving] = useState(false);
     const [editableContent, setEditableContent] = useState('');
     const [viewMode, setViewMode] = useState('edit'); // 'edit' or 'preview'
+    const [skeletonLines, setSkeletonLines] = useState(15);
+    const [isMounted, setIsMounted] = useState(false);
 
     useEffect(() => {
         const unwrapParams = async () => {
@@ -22,6 +24,22 @@ export default function ScriptEditorPage({ params }) {
             fetchScript(unwrappedParams.id);
         };
         unwrapParams();
+        setIsMounted(true);
+        
+        // Calculate skeleton lines based on viewport height
+        const calculateSkeletonLines = () => {
+            const viewportHeight = window.innerHeight;
+            const headerHeight = 150; // Approximate header height
+            const lineHeight = 32; // Line height with margin
+            const availableHeight = viewportHeight - headerHeight;
+            const lines = Math.floor(availableHeight / lineHeight);
+            setSkeletonLines(Math.max(8, Math.min(lines, 25))); // Min 8, max 25
+        };
+        
+        calculateSkeletonLines();
+        window.addEventListener('resize', calculateSkeletonLines);
+        
+        return () => window.removeEventListener('resize', calculateSkeletonLines);
     }, [params]);
 
     const fetchScript = async (id) => {
@@ -88,15 +106,55 @@ export default function ScriptEditorPage({ params }) {
 
     if (loading) {
         return (
-            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minHeight: '100vh',
-                color: '#9ca3af'
-            }}>
-                Loading script...
-            </div>
+            <Layout currentView="scripts">
+                <div style={{ minHeight: '100vh', background: '#f9fafb', padding: '40px 20px' }}>
+                    <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
+                        {/* Skeleton Header */}
+                        <div style={{ marginBottom: '24px' }}>
+                            <div style={{
+                                height: '32px',
+                                background: 'linear-gradient(90deg, #e5e7eb 25%, #d1d5db 50%, #e5e7eb 75%)',
+                                backgroundSize: '200% 100%',
+                                animation: 'shimmer 1.5s infinite',
+                                borderRadius: '6px',
+                                width: '200px',
+                                marginBottom: '16px'
+                            }} />
+                            <div style={{
+                                height: '48px',
+                                background: 'linear-gradient(90deg, #e5e7eb 25%, #d1d5db 50%, #e5e7eb 75%)',
+                                backgroundSize: '200% 100%',
+                                animation: 'shimmer 1.5s infinite',
+                                borderRadius: '6px',
+                                width: '100%'
+                            }} />
+                        </div>
+                        {/* Skeleton Content */}
+                        <div style={{ background: 'white', borderRadius: '12px', padding: '32px' }}>
+                            {Array.from({ length: skeletonLines }).map((_, i) => (
+                                <div key={i} style={{ marginBottom: '16px' }}>
+                                    <div style={{
+                                        height: '16px',
+                                        background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+                                        backgroundSize: '200% 100%',
+                                        animation: 'shimmer 1.5s infinite',
+                                        borderRadius: '4px',
+                                        width: `${75 + (i * 13) % 20}%`
+                                    }} />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    <style dangerouslySetInnerHTML={{
+                        __html: `
+                            @keyframes shimmer {
+                                0% { background-position: 200% 0; }
+                                100% { background-position: -200% 0; }
+                            }
+                        `
+                    }} />
+                </div>
+            </Layout>
         );
     }
 
