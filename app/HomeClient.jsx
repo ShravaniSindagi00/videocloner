@@ -303,9 +303,9 @@ export default function HomeClient() {
       let creator = null;
 
       if (platform === 'youtube') {
-        creator = await YouTube.resolveChannel(query);
+        creator = await YouTube.resolveChannel(handle);
       } else if (platform === 'instagram') {
-        const profile = await Instagram.fetchProfile(query);
+        const profile = await Instagram.fetchProfile(handle);
         creator = {
           id: profile.creatorId,
           name: profile.fullName || profile.username,
@@ -315,7 +315,7 @@ export default function HomeClient() {
           platform,
         };
       } else if (platform === 'tiktok') {
-        const vids = await TikTok.fetchVideos(query);
+        const vids = await TikTok.fetchVideos(handle);
         creator = {
           id: vids?.[0]?.creatorId,
           name: vids?.[0]?.channelTitle,
