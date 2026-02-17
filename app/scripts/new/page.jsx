@@ -429,7 +429,8 @@ export default function NewScriptPage() {
                 </div>
             )}
 
-            <style jsx>{`
+            <style dangerouslySetInnerHTML={{
+                __html: `
                 @keyframes fadeIn {
                     from { opacity: 0; }
                     to { opacity: 1; }
@@ -602,7 +603,7 @@ export default function NewScriptPage() {
                         padding: 12px !important;
                     }
                 }
-            `}</style>
+            `}} />
 
             <div className="new-script-page">
                 {/* Header */}
