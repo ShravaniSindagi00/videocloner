@@ -10,20 +10,22 @@ export default function ScriptsPage() {
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [filterType, setFilterType] = useState('all');
-    
-    // Get skeleton rows from saved script count, or default to 3
-    const getSavedSkeletonCount = () => {
-        if (typeof window === 'undefined') return 3;
-        const saved = localStorage.getItem('scriptCount');
-        return saved ? parseInt(saved, 10) : 3;
-    };
-    
-    const [skeletonRows] = useState(getSavedSkeletonCount);
-    const [isMounted, setIsMounted] = useState(false);
+    const [skeletonRows, setSkeletonRows] = useState(3); // Default for SSR/hydration
 
     useEffect(() => {
-        fetchScripts();
-        setIsMounted(true);
+        // Immediately update skeleton from localStorage (before fetch)
+        const saved = localStorage.getItem('scriptCount');
+        if (saved) {
+            const count = parseInt(saved, 10);
+            if (count > 0) {
+                setSkeletonRows(count);
+            }
+        }
+        
+        // Small delay to let skeleton update before fetch
+        setTimeout(() => {
+            fetchScripts();
+        }, 0);
     }, []);
 
     const fetchScripts = async () => {
@@ -32,10 +34,8 @@ export default function ScriptsPage() {
             const data = await response.json();
             if (data.success) {
                 setScripts(data.scripts);
-                // Save script count for next page load
-                if (typeof window !== 'undefined') {
-                    localStorage.setItem('scriptCount', data.scripts.length.toString());
-                }
+                // Save count for next visit
+                localStorage.setItem('scriptCount', data.scripts.length.toString());
             }
         } catch (error) {
             console.error('Failed to fetch scripts:', error);
