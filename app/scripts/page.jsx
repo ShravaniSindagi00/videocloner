@@ -10,9 +10,22 @@ export default function ScriptsPage() {
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [filterType, setFilterType] = useState('all');
+    const [skeletonRows, setSkeletonRows] = useState(3); // Default for SSR/hydration
 
     useEffect(() => {
-        fetchScripts();
+        // Immediately update skeleton from localStorage (before fetch)
+        const saved = localStorage.getItem('scriptCount');
+        if (saved) {
+            const count = parseInt(saved, 10);
+            if (count > 0) {
+                setSkeletonRows(count);
+            }
+        }
+        
+        // Small delay to let skeleton update before fetch
+        setTimeout(() => {
+            fetchScripts();
+        }, 0);
     }, []);
 
     const fetchScripts = async () => {
@@ -21,6 +34,8 @@ export default function ScriptsPage() {
             const data = await response.json();
             if (data.success) {
                 setScripts(data.scripts);
+                // Save count for next visit
+                localStorage.setItem('scriptCount', data.scripts.length.toString());
             }
         } catch (error) {
             console.error('Failed to fetch scripts:', error);
@@ -121,8 +136,68 @@ export default function ScriptsPage() {
 
                 {/* Scripts Table */}
                 {loading ? (
-                    <div style={{ textAlign: 'center', padding: '60px', color: '#9ca3af' }}>
-                        Loading scripts...
+                    <div style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', overflow: 'hidden' }}>
+                        {/* Skeleton Header */}
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: '3fr 1fr 1fr',
+                            padding: '12px 20px',
+                            background: '#f9fafb',
+                            borderBottom: '1px solid #e5e7eb',
+                            fontSize: '12px',
+                            fontWeight: '600',
+                            color: '#6b7280',
+                            textTransform: 'uppercase'
+                        }}>
+                            <div>Name</div>
+                            <div>Type</div>
+                            <div>Created</div>
+                        </div>
+                        {/* Skeleton Rows */}
+                        {Array.from({ length: skeletonRows }).map((_, i) => (
+                            <div
+                                key={i}
+                                style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: '3fr 1fr 1fr',
+                                    padding: '16px 20px',
+                                    borderBottom: '1px solid #f3f4f6'
+                                }}
+                            >
+                                <div style={{
+                                    height: '20px',
+                                    background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+                                    backgroundSize: '200% 100%',
+                                    animation: 'shimmer 1.5s infinite',
+                                    borderRadius: '4px',
+                                    width: `${60 + (i * 7) % 30}%`
+                                }} />
+                                <div style={{
+                                    height: '24px',
+                                    background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+                                    backgroundSize: '200% 100%',
+                                    animation: 'shimmer 1.5s infinite',
+                                    borderRadius: '6px',
+                                    width: `${55 + (i * 3) % 15}%`
+                                }} />
+                                <div style={{
+                                    height: '20px',
+                                    background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+                                    backgroundSize: '200% 100%',
+                                    animation: 'shimmer 1.5s infinite',
+                                    borderRadius: '4px',
+                                    width: `${50 + (i * 11) % 25}%`
+                                }} />
+                            </div>
+                        ))}
+                        <style dangerouslySetInnerHTML={{
+                            __html: `
+                                @keyframes shimmer {
+                                    0% { background-position: 200% 0; }
+                                    100% { background-position: -200% 0; }
+                                }
+                            `
+                        }} />
                     </div>
                 ) : filteredScripts.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '60px', color: '#9ca3af' }}>

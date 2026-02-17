@@ -15,6 +15,8 @@ export default function ScriptEditorPage({ params }) {
     const [saving, setSaving] = useState(false);
     const [editableContent, setEditableContent] = useState('');
     const [viewMode, setViewMode] = useState('edit'); // 'edit' or 'preview'
+    const [skeletonLines, setSkeletonLines] = useState(15);
+    const [isMounted, setIsMounted] = useState(false);
 
     useEffect(() => {
         const unwrapParams = async () => {
@@ -22,6 +24,22 @@ export default function ScriptEditorPage({ params }) {
             fetchScript(unwrappedParams.id);
         };
         unwrapParams();
+        setIsMounted(true);
+        
+        // Calculate skeleton lines based on viewport height
+        const calculateSkeletonLines = () => {
+            const viewportHeight = window.innerHeight;
+            const headerHeight = 150; // Approximate header height
+            const lineHeight = 32; // Line height with margin
+            const availableHeight = viewportHeight - headerHeight;
+            const lines = Math.floor(availableHeight / lineHeight);
+            setSkeletonLines(Math.max(8, Math.min(lines, 25))); // Min 8, max 25
+        };
+        
+        calculateSkeletonLines();
+        window.addEventListener('resize', calculateSkeletonLines);
+        
+        return () => window.removeEventListener('resize', calculateSkeletonLines);
     }, [params]);
 
     const fetchScript = async (id) => {
@@ -88,15 +106,165 @@ export default function ScriptEditorPage({ params }) {
 
     if (loading) {
         return (
-            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minHeight: '100vh',
-                color: '#9ca3af'
-            }}>
-                Loading script...
-            </div>
+            <Layout currentView="scripts">
+                <div style={{ minHeight: '100vh', background: '#f9fafb' }}>
+                    {/* Skeleton Header Bar */}
+                    <div style={{
+                        background: 'white',
+                        borderBottom: '1px solid #e5e7eb',
+                        padding: '16px 20px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: '16px',
+                        flexWrap: 'wrap'
+                    }}>
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: '1', minWidth: '0' }}>
+                            <div style={{
+                                width: '24px',
+                                height: '24px',
+                                background: 'linear-gradient(90deg, #e5e7eb 25%, #d1d5db 50%, #e5e7eb 75%)',
+                                backgroundSize: '200% 100%',
+                                animation: 'shimmer 1.5s infinite',
+                                borderRadius: '4px',
+                                flexShrink: '0'
+                            }} />
+                            <div style={{ flex: '1', minWidth: '0' }}>
+                                <div style={{
+                                    height: '20px',
+                                    maxWidth: '100%',
+                                    width: '160px',
+                                    background: 'linear-gradient(90deg, #e5e7eb 25%, #d1d5db 50%, #e5e7eb 75%)',
+                                    backgroundSize: '200% 100%',
+                                    animation: 'shimmer 1.5s infinite',
+                                    borderRadius: '4px',
+                                    marginBottom: '6px'
+                                }} />
+                                <div style={{
+                                    height: '12px',
+                                    width: '100px',
+                                    background: 'linear-gradient(90deg, #e5e7eb 25%, #d1d5db 50%, #e5e7eb 75%)',
+                                    backgroundSize: '200% 100%',
+                                    animation: 'shimmer 1.5s infinite',
+                                    borderRadius: '4px'
+                                }} />
+                            </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '8px', flexShrink: '0' }}>
+                            <div style={{
+                                width: '70px',
+                                height: '36px',
+                                background: 'linear-gradient(90deg, #e5e7eb 25%, #d1d5db 50%, #e5e7eb 75%)',
+                                backgroundSize: '200% 100%',
+                                animation: 'shimmer 1.5s infinite',
+                                borderRadius: '6px'
+                            }} />
+                            <div style={{
+                                width: '60px',
+                                height: '36px',
+                                background: 'linear-gradient(90deg, #e5e7eb 25%, #d1d5db 50%, #e5e7eb 75%)',
+                                backgroundSize: '200% 100%',
+                                animation: 'shimmer 1.5s infinite',
+                                borderRadius: '6px'
+                            }} />
+                        </div>
+                    </div>
+
+                    {/* Skeleton Main Content */}
+                    <div style={{ maxWidth: '900px', margin: '0 auto', padding: '40px 20px' }}>
+                        {/* Skeleton Metadata Panel */}
+                        <div style={{
+                            background: 'white',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '12px',
+                            padding: '24px',
+                            marginBottom: '24px'
+                        }}>
+                            <div style={{
+                                height: '16px',
+                                width: '100px',
+                                background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+                                backgroundSize: '200% 100%',
+                                animation: 'shimmer 1.5s infinite',
+                                borderRadius: '4px',
+                                marginBottom: '16px'
+                            }} />
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                                {[1, 2, 3, 4].map((i) => (
+                                    <div key={i}>
+                                        <div style={{
+                                            height: '12px',
+                                            width: '60px',
+                                            background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+                                            backgroundSize: '200% 100%',
+                                            animation: 'shimmer 1.5s infinite',
+                                            borderRadius: '4px',
+                                            marginBottom: '8px'
+                                        }} />
+                                        <div style={{
+                                            height: '16px',
+                                            width: '100%',
+                                            background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+                                            backgroundSize: '200% 100%',
+                                            animation: 'shimmer 1.5s infinite',
+                                            borderRadius: '4px'
+                                        }} />
+                                    </div>
+                                ))}
+                            </div>
+                            {/* Selected Hook Skeleton */}
+                            <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #f3f4f6' }}>
+                                <div style={{
+                                    height: '12px',
+                                    width: '90px',
+                                    background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+                                    backgroundSize: '200% 100%',
+                                    animation: 'shimmer 1.5s infinite',
+                                    borderRadius: '4px',
+                                    marginBottom: '8px'
+                                }} />
+                                <div style={{
+                                    height: '40px',
+                                    background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+                                    backgroundSize: '200% 100%',
+                                    animation: 'shimmer 1.5s infinite',
+                                    borderRadius: '6px'
+                                }} />
+                            </div>
+                        </div>
+
+                        {/* Skeleton Script Content */}
+                        <div style={{
+                            background: 'white',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '12px',
+                            padding: '32px'
+                        }}>
+                            {Array.from({ length: 12 }).map((_, i) => (
+                                <div key={i} style={{ marginBottom: '12px' }}>
+                                    <div style={{
+                                        height: '16px',
+                                        background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+                                        backgroundSize: '200% 100%',
+                                        animation: 'shimmer 1.5s infinite',
+                                        borderRadius: '4px',
+                                        width: `${70 + (i * 11) % 25}%`
+                                    }} />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    
+                    <style dangerouslySetInnerHTML={{
+                        __html: `
+                            @keyframes shimmer {
+                                0% { background-position: 200% 0; }
+                                100% { background-position: -200% 0; }
+                            }
+                        `
+                    }} />
+                </div>
+            </Layout>
         );
     }
 
