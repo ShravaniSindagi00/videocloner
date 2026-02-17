@@ -27,20 +27,20 @@ export async function POST(req) {
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);
-        
+
         // Determine names
         let finalFirstName = first_name;
         let finalLastName = last_name;
         let finalFullName = fullname || name;
 
         if (!finalFirstName && finalFullName) {
-             const parts = finalFullName.trim().split(' ');
-             finalFirstName = parts[0];
-             if (parts.length > 1) {
-                 finalLastName = parts.slice(1).join(' ');
-             }
+            const parts = finalFullName.trim().split(' ');
+            finalFirstName = parts[0];
+            if (parts.length > 1) {
+                finalLastName = parts.slice(1).join(' ');
+            }
         }
-        
+
         if (!finalFullName && finalFirstName) {
             finalFullName = finalFirstName + (finalLastName ? ' ' + finalLastName : '');
         }
@@ -58,6 +58,15 @@ export async function POST(req) {
 
         if (error) {
             return NextResponse.json({ error: error.message }, { status: 500 });
+        }
+
+        // Grant 50 free credits to the new user
+        const { error: tokenError } = await supabase
+            .from('user_tokens')
+            .insert([{ user_id: data.id, balance: 50 }]);
+
+        if (tokenError) {
+            console.error('Failed to initialize user tokens:', tokenError);
         }
 
         // Generate Token

@@ -28,6 +28,8 @@ import { Instagram } from '@/lib/instagram';
 import { Analytics } from '@/lib/analytics';
 import { extractHandleFromUrl } from '@/lib/utils';
 import useAuth from '@/hooks/useAuth';
+import { deductTokens } from '@/lib/tokens/deductTokens';
+import { TOKEN_COSTS } from '@/lib/tokens/costs';
 
 export default function HomeClient() {
   const searchParams = useSearchParams();
@@ -79,12 +81,15 @@ export default function HomeClient() {
 
   /* Initial load */
   useEffect(() => {
+    let isMounted = true;
+    const abortController = new AbortController();
+
     const fetchCreators = async (userId) => {
       if (!userId) return;
 
       try {
         const url = `/api/creators?userId=${userId}`;
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: abortController.signal });
 
         if (!res.ok) {
           console.error('Failed to fetch creators');
@@ -93,16 +98,31 @@ export default function HomeClient() {
 
         const data = await res.json();
 
+        if (!isMounted) return;
+
         const formattedCreators = (data || []).map((c) => ({
           id: c.id,
           name: c.name,
           platform: c.platform,
           subscriberCount: c.subscriber_count,
           avatar: c.avatar_url,
-          description: c.description
+          description: c.description,
+          // Sync status (same logic as video page)
+          isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress
         }));
 
         setCreators(formattedCreators);
+
+        // Restore pendingCreators for any creators still syncing
+        // (in case user navigated away and came back)
+        const stillSyncing = formattedCreators.filter(c => c.isSyncing);
+        if (stillSyncing.length > 0) {
+          setPendingCreators(prev => {
+            const existingIds = new Set(prev.map(p => p.id));
+            const newPending = stillSyncing.filter(c => !existingIds.has(c.id));
+            return [...prev, ...newPending];
+          });
+        }
 
         // settings
         const savedSettings = Storage.get('sa_settings', {
@@ -114,19 +134,25 @@ export default function HomeClient() {
         // fetch videos from old table (for now)
         await fetchVideosFromDB(formattedCreators);
       } catch (error) {
-        console.error('Error loading creators:', error);
+        if (error.name !== 'AbortError') {
+          console.error('Error loading creators:', error);
+        }
       }
     };
 
     const fetchVideosFromDB = async (creatorsList) => {
       try {
-        const res = await fetch(`/api/video?userId=${user.id}`);
+        const res = await fetch(`/api/video?userId=${user.id}`, {
+          signal: abortController.signal
+        });
         if (!res.ok) {
           console.error('Failed to fetch videos from database');
           return;
         }
 
         const dbVideos = await res.json();
+
+        if (!isMounted) return;
 
         const formattedVideos = (dbVideos?.data || []).map((v) => ({
           id: v.id,
@@ -150,45 +176,112 @@ export default function HomeClient() {
         setVideos(formattedVideos);
         Storage.set('sa_videos', formattedVideos);
       } catch (error) {
-        console.error('Error loading videos from database:', error);
+        if (error.name !== 'AbortError') {
+          console.error('Error loading videos from database:', error);
+        }
       }
     };
 
     if (!authLoading && user) fetchCreators(user.id);
+
+    return () => {
+      isMounted = false;
+      abortController.abort();
+    };
   }, [user, authLoading]);
 
-  // Handle cleanup of pending creators once they are fetched/loaded
+  // Handle cleanup of pending creators once sync is complete
+  // + Refresh creators periodically to check sync status
   useEffect(() => {
-    if (pendingCreators.length > 0) {
-      const interval = setInterval(() => {
-        const now = Date.now();
-        setPendingCreators(prev => {
-          const finishedIds = new Set(creators.map(c => c.id));
-          const next = prev.filter(p => {
-            // If it doesn't have a real ID yet, it's still resolving (placeholder state)
-            if (!p.id || String(p.id).startsWith('temp-')) return true;
+    let isMounted = true;
+    let abortController = new AbortController();
 
-            const isInCreators = finishedIds.has(p.id);
-            const timeElapsed = now - (p.addedAt || 0);
-            const oneMinute = 60000;
-
-            // Keep if not in creators list yet OR it hasn't been one minute
-            return !isInCreators || timeElapsed < oneMinute;
+    if (pendingCreators.length > 0 && user?.id) {
+      const refreshCreators = async () => {
+        try {
+          const res = await fetch(`/api/creators?userId=${user.id}`, {
+            signal: abortController.signal
           });
+          if (!res.ok) return;
+          
+          const data = await res.json();
+          const formattedCreators = (data || []).map((c) => ({
+            id: c.id,
+            name: c.name,
+            platform: c.platform,
+            subscriberCount: c.subscriber_count,
+            avatar: c.avatar_url,
+            description: c.description,
+            // Sync status (same logic as video page)
+            isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress
+          }));
+          
+          // Only update state if component is still mounted
+          if (!isMounted) return;
+          
+          setCreators(formattedCreators);
+          
+          // Check if any pending creators are now done syncing
+          setPendingCreators(prev => {
+            const creatorMap = new Map(formattedCreators.map(c => [c.id, c]));
+            return prev.filter(p => {
+              // If it doesn't have a real ID yet, it's still resolving (placeholder state)
+              if (!p.id || String(p.id).startsWith('temp-')) return true;
 
-          if (next.length !== prev.length) return next;
-          return prev;
-        });
-      }, 1000);
-      return () => clearInterval(interval);
+              const creator = creatorMap.get(p.id);
+              
+              // Keep in pending if:
+              // 1. Not yet in creators list OR
+              // 2. In list but still syncing (using same logic as video page)
+              if (!creator) return true;
+              
+              // Remove from pending if sync is complete
+              return creator.isSyncing;
+            });
+          });
+        } catch (err) {
+          // Ignore abort errors
+          if (err.name !== 'AbortError') {
+            console.error('Failed to refresh creators:', err);
+          }
+        }
+      };
+      
+      // Initial refresh
+      refreshCreators();
+      
+      // Poll every 3 seconds while there are pending creators
+      const interval = setInterval(refreshCreators, 3000);
+      
+      return () => {
+        isMounted = false;
+        abortController.abort();
+        clearInterval(interval);
+      };
     }
-  }, [creators, pendingCreators.length]);
+
+    return () => {
+      isMounted = false;
+      abortController.abort();
+    };
+  }, [pendingCreators.length, user?.id]);
 
   // ✅ UPDATED: Add channel (ONLY creators POST, backend triggers sync)
   const handleAddChannel = async (platform, query) => {
     const handle = extractHandleFromUrl(query);
     if (!handle) {
       alert('Invalid input. Please enter a valid username or URL.');
+      return;
+    }
+
+    // Deduct tokens before proceeding
+    const deduction = await deductTokens('ADD_CREATOR');
+    if (!deduction.success) {
+      if (deduction.required && deduction.available !== undefined) {
+        alert(`Insufficient tokens. You need ${deduction.required} tokens but only have ${deduction.available}. Please purchase more credits.`);
+      } else {
+        alert(deduction.error || 'Failed to deduct tokens. Please try again.');
+      }
       return;
     }
 
@@ -212,8 +305,7 @@ export default function HomeClient() {
       if (platform === 'youtube') {
         creator = await YouTube.resolveChannel(query);
       } else if (platform === 'instagram') {
-        const profile = await Instagram.fetchVideos(query);
-
+        const profile = await Instagram.fetchProfile(query);
         creator = {
           id: profile.creatorId,
           name: profile.fullName || profile.username,
@@ -329,7 +421,9 @@ export default function HomeClient() {
         platform: c.platform,
         subscriberCount: c.subscriber_count,
         avatar: c.avatar_url,
-        description: c.description
+        description: c.description,
+        // Sync status (same logic as video page)
+        isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress
       }));
 
       setCreators(formattedCreators);
@@ -379,7 +473,9 @@ export default function HomeClient() {
         platform: c.platform,
         subscriberCount: c.subscriber_count,
         avatar: c.avatar_url,
-        description: c.description
+        description: c.description,
+        // Sync status (same logic as video page)
+        isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress
       }));
 
       setCreators(formattedCreators);
