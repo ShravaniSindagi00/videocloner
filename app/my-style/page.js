@@ -351,18 +351,7 @@ export default function MyStylePage() {
                     >
                       AI Style Analyzer
                     </label>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        background: '#f3f4f6',
-                        padding: '4px 8px',
-                        borderRadius: '4px',
-                      }}
-                    >
-                      OPTIONAL
-                    </span>
+
                   </div>
                   <p
                     style={{
@@ -377,7 +366,7 @@ export default function MyStylePage() {
                   </p>
                   <textarea
                     className="my-style-analyzer-textarea"
-                    value={currentStyle.prompt}
+                    value={currentStyle.samples}
                     onChange={(e) =>
                       setCurrentStyle((prev) => ({
                         ...prev,

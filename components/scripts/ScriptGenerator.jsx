@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react';
 import { Storage } from '@/lib/storage';
 import { db } from '@/lib/db';
+import useAuth from '@/hooks/useAuth';
 
 export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
+    const { user } = useAuth();
     const [topic, setTopic] = useState('');
     const [showModifiers, setShowModifiers] = useState(false);
 
@@ -19,8 +21,9 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
 
     useEffect(() => {
         const fetchStyles = async () => {
+            if (!user?.username) return;
             try {
-                const res = await fetch('/api/mystyle');
+                const res = await fetch(`/api/mystyle?username=${encodeURIComponent(user.username)}`);
                 const data = await res.json();
                 if (Array.isArray(data)) setUserStyles(data);
             } catch (e) {
@@ -28,7 +31,7 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
             }
         };
         fetchStyles();
-    }, []);
+    }, [user]);
 
     const contentTypes = ['Script', 'Hook', 'Outline'];
     const lengths = ['Short', 'Medium', 'Long'];
