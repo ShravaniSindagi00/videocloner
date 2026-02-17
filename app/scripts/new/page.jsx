@@ -21,8 +21,10 @@ export default function NewScriptPage() {
     const [hooks, setHooks] = useState([]);
     const [selectedHook, setSelectedHook] = useState(null);
     const [style, setStyle] = useState('');
+    const [stylePrompt, setStylePrompt] = useState(''); // Store the full prompt for custom styles
     const [language, setLanguage] = useState('English');
     const [scriptId, setScriptId] = useState(null);
+    const [userStyles, setUserStyles] = useState([]);
     const [finalScript, setFinalScript] = useState('');
     const [viewMode, setViewMode] = useState('editor'); // 'editor' or 'preview'
 
@@ -42,6 +44,23 @@ export default function NewScriptPage() {
         }
     }, [user]);
 
+    // Fetch user custom styles
+    useEffect(() => {
+        const fetchUserStyles = async () => {
+            if (!user?.username) return;
+            try {
+                const res = await fetch(`/api/mystyle?username=${encodeURIComponent(user.username)}`);
+                const data = await res.json();
+                if (Array.isArray(data)) {
+                    setUserStyles(data);
+                }
+            } catch (err) {
+                console.error('Failed to fetch user styles:', err);
+            }
+        };
+        fetchUserStyles();
+    }, [user]);
+
     // Helper to refresh token balance after deduction
     const refreshTokenBalance = async () => {
         if (user?.id) {
@@ -57,6 +76,9 @@ export default function NewScriptPage() {
 
     // Handle Remix Data
     useEffect(() => {
+        // Only run on client
+        if (typeof window === 'undefined') return;
+        
         const remixScript = localStorage.getItem('remix_script');
         const remixPrompt = localStorage.getItem('remix_prompt');
         const remixTopic = localStorage.getItem('remix_topic');
@@ -241,8 +263,9 @@ export default function NewScriptPage() {
     // ═══════════════════════════════════════════════════════════════
     // STEP 4: Select Style
     // ═══════════════════════════════════════════════════════════════
-    const handleSelectStyle = (s) => {
+    const handleSelectStyle = (s, prompt = '') => {
         setStyle(s);
+        setStylePrompt(prompt); // Store the full prompt for custom styles
         setCompletedSteps(prev => ({ ...prev, style: true }));
     };
 
@@ -274,7 +297,12 @@ export default function NewScriptPage() {
             const response = await fetch(`/api/scripts/${scriptId}/generate`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ style, length: 'Medium', format: 'Story', language })
+                body: JSON.stringify({ 
+                    style: stylePrompt || style, // Use custom prompt if available, otherwise use style name
+                    length: 'Medium', 
+                    format: 'Story', 
+                    language 
+                })
             });
 
             const data = await response.json();
@@ -438,6 +466,27 @@ export default function NewScriptPage() {
                     justify-content: center;
                 }
                 
+                .step-indicator-item {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    flex-shrink: 0;
+                }
+                
+                .step-indicator-badge {
+                    padding: 6px 12px;
+                    font-size: 13px;
+                    font-weight: 500;
+                    border-radius: 16px;
+                    white-space: nowrap;
+                    flex-shrink: 0;
+                }
+                
+                .step-indicator-arrow {
+                    color: #d1d5db;
+                    flex-shrink: 0;
+                }
+                
                 .main-content-container {
                     max-width: 800px;
                     margin: 0 auto;
@@ -462,7 +511,19 @@ export default function NewScriptPage() {
                         max-width: none;
                         justify-content: flex-start;
                         overflow-x: auto;
+                        overflow-y: hidden;
                         padding-bottom: 8px;
+                        -webkit-overflow-scrolling: touch;
+                        scrollbar-width: thin;
+                    }
+                    
+                    .step-indicators-container::-webkit-scrollbar {
+                        height: 4px;
+                    }
+                    
+                    .step-indicators-container::-webkit-scrollbar-thumb {
+                        background: #d1d5db;
+                        border-radius: 2px;
                     }
                     
                     .main-content-container {
@@ -485,11 +546,12 @@ export default function NewScriptPage() {
                     }
                     
                     .step-indicators-container {
-                        gap: 6px;
+                        gap: 8px;
                     }
                     
-                    .step-indicators-container > div {
-                        flex-shrink: 0;
+                    .step-indicator-badge {
+                        padding: 8px 14px;
+                        font-size: 12px;
                     }
                     
                     .main-content-container {
@@ -585,29 +647,24 @@ export default function NewScriptPage() {
 
                 {/* Progress Header (Only show if not final) */}
                 {!finalScript && (
-                    <div style={{
-                        background: 'white',
-                        borderBottom: '1px solid #e5e7eb',
-                        padding: '16px 32px'
-                    }}>
-                        <div style={{ display: 'flex', gap: '8px', maxWidth: '800px', margin: '0 auto', justifyContent: 'center' }}>
+                    <div className="new-script-step-indicators">
+                        <div className="step-indicators-container">
                             {['Topic', 'Research', 'Hook', 'Style', 'Script'].map((step, i) => {
                                 const stepKey = step.toLowerCase();
                                 const isCompleted = completedSteps[stepKey];
                                 return (
-                                    <div key={step} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <div style={{
-                                            padding: '6px 12px',
-                                            fontSize: '13px',
-                                            fontWeight: '500',
-                                            background: isCompleted ? '#dbeafe' : '#f3f4f6',
-                                            color: isCompleted ? '#1d4ed8' : '#6b7280',
-                                            borderRadius: '16px',
-                                            border: isCompleted ? '1px solid #93c5fd' : '1px solid #e5e7eb'
-                                        }}>
+                                    <div key={step} className="step-indicator-item">
+                                        <div 
+                                            className="step-indicator-badge"
+                                            style={{
+                                                background: isCompleted ? '#dbeafe' : '#f3f4f6',
+                                                color: isCompleted ? '#1d4ed8' : '#6b7280',
+                                                border: isCompleted ? '1px solid #93c5fd' : '1px solid #e5e7eb'
+                                            }}
+                                        >
                                             {isCompleted ? '✓' : ''} {step}
                                         </div>
-                                        {i < 4 && <span style={{ color: '#d1d5db' }}>→</span>}
+                                        {i < 4 && <span className="step-indicator-arrow">→</span>}
                                     </div>
                                 );
                             })}
@@ -830,27 +887,158 @@ export default function NewScriptPage() {
                             subtitle="Select the writing style for your script"
                             isCompleted={completedSteps.style}
                         >
-                            <div className="style-buttons-container">
-                                {styles.map((s) => (
-                                    <button
-                                        key={s}
-                                        onClick={() => handleSelectStyle(s)}
-                                        style={{
-                                            padding: '10px 20px',
-                                            fontSize: '14px',
-                                            fontWeight: '500',
-                                            border: '2px solid',
-                                            borderColor: style === s ? '#2563eb' : '#e5e7eb',
-                                            background: style === s ? '#eff6ff' : 'white',
-                                            color: style === s ? '#2563eb' : '#374151',
-                                            borderRadius: '8px',
-                                            cursor: 'pointer'
-                                        }}
-                                    >
-                                        {s}
-                                    </button>
-                                ))}
+                            {/* Predefined Styles */}
+                            <div style={{ marginBottom: '20px' }}>
+                                <label style={{ 
+                                    display: 'block', 
+                                    fontSize: '12px', 
+                                    fontWeight: '600', 
+                                    color: '#4b5563', 
+                                    marginBottom: '12px' 
+                                }}>
+                                    Quick Presets
+                                </label>
+                                <div className="style-buttons-container">
+                                    {styles.map((s) => (
+                                        <button
+                                            key={s}
+                                            onClick={() => handleSelectStyle(s)}
+                                            style={{
+                                                padding: '10px 20px',
+                                                fontSize: '14px',
+                                                fontWeight: '500',
+                                                border: '2px solid',
+                                                borderColor: style === s && !stylePrompt ? '#2563eb' : '#e5e7eb',
+                                                background: style === s && !stylePrompt ? '#eff6ff' : 'white',
+                                                color: style === s && !stylePrompt ? '#2563eb' : '#374151',
+                                                borderRadius: '8px',
+                                                cursor: 'pointer',
+                                                transition: 'all 0.2s'
+                                            }}
+                                        >
+                                            {s}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
+
+                            {/* Custom Styles Dropdown */}
+                            {userStyles.length > 0 && (
+                                <div style={{ paddingBottom: '24px' }}>
+                                    <label style={{ 
+                                        display: 'flex', 
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        fontSize: '12px', 
+                                        fontWeight: '600', 
+                                        color: '#4b5563', 
+                                        marginBottom: '10px'
+                                    }}>
+                                        <span style={{ background: 'linear-gradient(135deg, #7c3aed, #a855f7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontWeight: '700' }}>
+                                            My Custom Styles
+                                        </span>
+                                    </label>
+                                    <div style={{ position: 'relative' }}>
+                                        <select
+                                            value={stylePrompt ? style : ''}
+                                            onChange={(e) => {
+                                                const selectedId = e.target.value;
+                                                if (selectedId) {
+                                                    const customStyle = userStyles.find(s => s.id === selectedId);
+                                                    if (customStyle) {
+                                                        handleSelectStyle(
+                                                            customStyle.name, 
+                                                            customStyle.system_instruction || customStyle.prompt
+                                                        );
+                                                    }
+                                                }
+                                            }}
+                                            style={{
+                                                width: '100%',
+                                                padding: '14px 40px 14px 16px',
+                                                fontSize: '14px',
+                                                fontWeight: '500',
+                                                border: '2px solid',
+                                                borderColor: stylePrompt ? '#7c3aed' : '#e9d5ff',
+                                                background: stylePrompt ? 'linear-gradient(135deg, #faf5ff, #f3e8ff)' : 'white',
+                                                color: stylePrompt ? '#6b21a8' : '#6b7280',
+                                                borderRadius: '12px',
+                                                cursor: 'pointer',
+                                                outline: 'none',
+                                                transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                                                boxShadow: stylePrompt 
+                                                    ? '0 4px 12px rgba(124, 58, 237, 0.15), 0 0 0 4px rgba(124, 58, 237, 0.05)' 
+                                                    : '0 1px 3px rgba(0, 0, 0, 0.05)',
+                                                appearance: 'none',
+                                                WebkitAppearance: 'none',
+                                                MozAppearance: 'none'
+                                            }}
+                                            onMouseEnter={(e) => {
+                                                if (!stylePrompt) {
+                                                    e.target.style.borderColor = '#c084fc';
+                                                    e.target.style.boxShadow = '0 4px 12px rgba(124, 58, 237, 0.1)';
+                                                }
+                                            }}
+                                            onMouseLeave={(e) => {
+                                                if (!stylePrompt) {
+                                                    e.target.style.borderColor = '#e9d5ff';
+                                                    e.target.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.05)';
+                                                }
+                                            }}
+                                        >
+                                            <option value="">Select a custom style...</option>
+                                            {userStyles.map((customStyle) => (
+                                                <option key={customStyle.id} value={customStyle.id}>
+                                                    {customStyle.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {/* Custom Dropdown Arrow */}
+                                        <div style={{
+                                            position: 'absolute',
+                                            right: '14px',
+                                            top: '50%',
+                                            transform: 'translateY(-50%)',
+                                            pointerEvents: 'none',
+                                            color: stylePrompt ? '#7c3aed' : '#9ca3af'
+                                        }}>
+                                           
+                                        </div>
+                                    </div>
+                                    {stylePrompt && (
+                                        <div style={{
+                                            marginTop: '12px',
+                                            padding: '12px 16px',
+                                            background: 'linear-gradient(135deg, #faf5ff, #f3e8ff)',
+                                            border: '1px solid #e9d5ff',
+                                            borderRadius: '10px',
+                                            fontSize: '13px',
+                                            color: '#6b21a8',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                            boxShadow: '0 2px 8px rgba(124, 58, 237, 0.08)',
+                                            animation: 'slideIn 0.3s ease-out'
+                                        }}>
+                                            <div style={{
+                                                width: '20px',
+                                                height: '20px',
+                                                borderRadius: '50%',
+                                                background: 'linear-gradient(135deg, #7c3aed, #a855f7)',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                flexShrink: 0
+                                            }}>
+                                                <i className="fa-solid fa-check" style={{ fontSize: '10px', color: 'white' }}></i>
+                                            </div>
+                                            <span style={{ flex: 1 }}>
+                                                Using custom style: <strong>{style}</strong>
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </Section>
                     )}
 
