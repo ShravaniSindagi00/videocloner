@@ -392,6 +392,7 @@ function VideosContent() {
   }, [])
 
   // Close dropdown on scroll
+  // Close dropdown on scroll
   useEffect(() => {
     const handleScroll = () => {
       if (activeDropdown) {
@@ -414,6 +415,33 @@ function VideosContent() {
         if (filtersContainer) {
           filtersContainer.removeEventListener('scroll', handleScroll)
         }
+      }
+    }
+  }, [activeDropdown])
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (!activeDropdown) return
+
+      // Check if click is on a dropdown button or inside a dropdown menu
+      const isDropdownButton = event.target.closest('.filter-chip')
+      const isDropdownMenu = event.target.closest('.dropdown-menu')
+      
+      // If click is outside both button and menu, close dropdown
+      if (!isDropdownButton && !isDropdownMenu) {
+        setActiveDropdown(null)
+      }
+    }
+
+    if (activeDropdown) {
+      // Add slight delay to prevent immediate closing when opening
+      setTimeout(() => {
+        document.addEventListener('click', handleClickOutside, true)
+      }, 0)
+      
+      return () => {
+        document.removeEventListener('click', handleClickOutside, true)
       }
     }
   }, [activeDropdown])
@@ -540,8 +568,8 @@ function VideosContent() {
 
   return (
     <Layout currentView="videos" onNavigate={handleNavigate}>
-      <div className="view-container" onClick={() => setActiveDropdown(null)}>
-        <div className="controls-header" onClick={(e) => e.stopPropagation()}>
+      <div className="view-container">
+        <div className="controls-header">
           <div className="search-bar-full">
             <i
               className="fa-solid fa-magnifying-glass"

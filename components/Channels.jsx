@@ -110,14 +110,27 @@ export default function Channels({
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (activeDropdown && !event.target.closest('.relative')) {
+      if (!activeDropdown) return
+
+      // Check if click is on the dropdown button or inside the dropdown menu
+      const isDropdownButton = event.target.closest('.channels-filter-select')
+      const isDropdownMenu = event.target.closest('.dropdown-menu')
+      
+      // If click is outside both button and menu, close dropdown
+      if (!isDropdownButton && !isDropdownMenu) {
         setActiveDropdown(null)
       }
     }
 
     if (activeDropdown) {
-      document.addEventListener('click', handleClickOutside)
-      return () => document.removeEventListener('click', handleClickOutside)
+      // Add slight delay to prevent immediate closing when opening
+      setTimeout(() => {
+        document.addEventListener('click', handleClickOutside, true)
+      }, 0)
+      
+      return () => {
+        document.removeEventListener('click', handleClickOutside, true)
+      }
     }
   }, [activeDropdown])
 
