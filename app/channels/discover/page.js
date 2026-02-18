@@ -7,6 +7,7 @@ import { YouTube } from '@/lib/youtube';
 import { Instagram } from '@/lib/instagram';
 import { TikTok } from '@/lib/tiktok';
 import { Storage } from '@/lib/storage';
+import useAuth from '@/hooks/useAuth';
 
 import Header from '@/components/channels/discover/Header';
 import SearchForm from '@/components/channels/discover/SearchForm';
@@ -15,6 +16,7 @@ import NewsjackingRadar from '@/components/channels/discover/NewsjackingRadar';
 
 export default function DiscoverChannelsPage() {
     const router = useRouter();
+    const { user, loading: authLoading } = useAuth();
     const [query, setQuery] = useState('');
     const [hasSearched, setHasSearched] = useState(false);
     const [results, setResults] = useState([]);
@@ -25,12 +27,40 @@ export default function DiscoverChannelsPage() {
 
     // Load existing channels
     useEffect(() => {
-        const saved = Storage.get('sa_creators', []);
-        const map = {};
-        // Mark existing as complete (or true)
-        saved.forEach(c => map[c.id] = 'complete');
-        setAddedChannels(map);
-    }, []);
+        if (authLoading) return;
+
+        const loadExisting = async () => {
+            let saved = [];
+            if (user?.id) {
+                try {
+                    const res = await fetch(`/api/creators?userId=${user.id}`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        saved = data.map(c => ({
+                            id: c.id,
+                            name: c.name,
+                            platform: c.platform,
+                            subscriberCount: c.subscriber_count,
+                            avatar: c.avatar_url,
+                            handle: c.handle || c.name,
+                        }));
+                        Storage.set('sa_creators', saved);
+                    }
+                } catch (err) {
+                    console.error('Error loading creators:', err);
+                    saved = Storage.get('sa_creators', []);
+                }
+            } else {
+                saved = Storage.get('sa_creators', []);
+            }
+
+            const map = {};
+            saved.forEach(c => map[c.id] = 'complete');
+            setAddedChannels(map);
+        };
+
+        loadExisting();
+    }, [user, authLoading]);
 
     // Helper to extract topics
     const extractTopics = (description, query) => {
@@ -113,6 +143,54 @@ export default function DiscoverChannelsPage() {
                 platform: channel.platform || 'youtube',
                 handle: channel.handle
             };
+
+            // Save to Database
+            if (user?.id) {
+                try {
+                    await fetch('/api/creators', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            creatorId: newCreator.id,
+                            platform: newCreator.platform,
+                            user_id: user.id,
+                            name: newCreator.name,
+                            avatar_url: newCreator.avatar,
+                            subscriber_count: newCreator.subscriberCount,
+                            handle: newCreator.handle
+                        }),
+                    });
+
+                    // Automatically add to platform-specific watchlist
+                    let watchlistName = newCreator.platform.toLowerCase() === 'youtube' ? 'YouTube' :
+                                       newCreator.platform.toLowerCase() === 'tiktok' ? 'TikTok' :
+                                       newCreator.platform.charAt(0).toUpperCase() + newCreator.platform.slice(1);
+                    
+                    try {
+                        const wlRes = await fetch('/api/watchlists');
+                        if (wlRes.ok) {
+                            const existing = await wlRes.json();
+                            const match = existing.find(l => l.platform?.toLowerCase() === newCreator.platform.toLowerCase());
+                            if (match) watchlistName = match.watchlist_name;
+                        }
+                    } catch (e) {
+                        console.error('Error fetching watchlists:', e);
+                    }
+
+                    await fetch('/api/watchlists', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            platform: newCreator.platform,
+                            creator_name: newCreator.name,
+                            creator_id: newCreator.id,
+                            watchlist_name: watchlistName,
+                        }),
+                    })
+                } catch (err) {
+                    console.error('Error persisting creator to database:', err);
+                }
+            }
 
             const updatedCreators = [...savedCreators, newCreator];
             Storage.set('sa_creators', updatedCreators);

@@ -16,6 +16,7 @@ export default function Modal({
     showClose = true,
     closeOnBackdrop = true,
     closeOnEscape = true,
+    headerExtra = null,
 }) {
     const sizes = {
         sm: '400px',
@@ -104,35 +105,38 @@ export default function Modal({
                                         {title}
                                     </h2>
                                 )}
-                                {showClose && (
-                                    <button
-                                        onClick={onClose}
-                                        style={{
-                                            background: 'none',
-                                            border: 'none',
-                                            color: '#9ca3af',
-                                            cursor: 'pointer',
-                                            padding: '8px',
-                                            borderRadius: '8px',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            fontSize: '18px',
-                                            transition: 'all 0.15s',
-                                            marginLeft: 'auto',
-                                        }}
-                                        onMouseEnter={(e) => {
-                                            e.currentTarget.style.background = '#f3f4f6';
-                                            e.currentTarget.style.color = '#111827';
-                                        }}
-                                        onMouseLeave={(e) => {
-                                            e.currentTarget.style.background = 'none';
-                                            e.currentTarget.style.color = '#9ca3af';
-                                        }}
-                                    >
-                                        <i className="fa-solid fa-xmark" />
-                                    </button>
-                                )}
+                                
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginLeft: 'auto' }}>
+                                    {headerExtra}
+                                    {showClose && (
+                                        <button
+                                            onClick={onClose}
+                                            style={{
+                                                background: 'none',
+                                                border: 'none',
+                                                color: '#9ca3af',
+                                                cursor: 'pointer',
+                                                padding: '8px',
+                                                borderRadius: '8px',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                fontSize: '18px',
+                                                transition: 'all 0.15s',
+                                            }}
+                                            onMouseEnter={(e) => {
+                                                e.currentTarget.style.background = '#f3f4f6';
+                                                e.currentTarget.style.color = '#111827';
+                                            }}
+                                            onMouseLeave={(e) => {
+                                                e.currentTarget.style.background = 'none';
+                                                e.currentTarget.style.color = '#9ca3af';
+                                            }}
+                                        >
+                                            <i className="fa-solid fa-xmark" />
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                         )}
 

@@ -40,7 +40,7 @@ export default function ChannelsPage() {
   const handleRemoveChannel = async (id) => {
     if (confirm('Are you sure you want to remove this channel?')) {
       try {
-        const res = await fetch(`/api/creators?id=${id}`, { method: 'DELETE' });
+        const res = await fetch(`/api/creators?id=${id}&userId=${user.id}`, { method: 'DELETE' });
         if (res.ok) {
           setCreators(prev => prev.filter(c => c.id !== id));
         }

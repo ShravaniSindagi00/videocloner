@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Layout from '@/components/Layout'
+import useAuth from '@/hooks/useAuth'
 import { Storage } from '@/lib/storage'
 import { formatNumber, extractHandleFromUrl } from '@/lib/utils'
 import {
@@ -16,13 +17,13 @@ import {
   showCompetitorAlert,
   hasNotificationPermission,
 } from '@/lib/notifications'
-import { YouTube } from '@/lib/youtube'
-import { TikTok } from '@/lib/tiktok'
-import { Instagram } from '@/lib/instagram'
 import { Analytics } from '@/lib/analytics'
+import useAddChannel from '@/hooks/useAddChannel'
+import AddChannelModal from '@/components/channels/AddChannelModal'
 
 export default function WatchlistPage() {
   const router = useRouter()
+  const { user, loading: authLoading } = useAuth()
   const [creators, setCreators] = useState([])
   const [loading, setLoading] = useState(true)
   const [activity, setActivity] = useState([])
@@ -30,32 +31,96 @@ export default function WatchlistPage() {
   const [checking, setChecking] = useState(false)
   const [notificationsEnabled, setNotificationsEnabled] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
-  const [addInput, setAddInput] = useState('')
-  const [addPlatform, setAddPlatform] = useState('youtube')
+  const [pendingCreators, setPendingCreators] = useState([])
+
+  const { handleAddChannel: addChannelLogic, loading: addingChannel } = useAddChannel(() => {
+    setShowAddModal(false);
+    fetchCreators(); // Refresh list after adding
+  });
+
+  const handleAddChannel = (platform, query) => {
+    addChannelLogic(platform, query, setPendingCreators, setCreators, { addToWatchlist: true });
+  };
+
+  const fetchCreators = async () => {
+    if (!user?.id) return
+    try {
+      // 1. Fetch all creators for this user
+      const creatorsRes = await fetch(`/api/creators?userId=${user.id}`);
+      if (!creatorsRes.ok) throw new Error('Failed to fetch creators');
+      const creatorsData = await creatorsRes.json();
+
+      // 2. Fetch all watchlist entries for this user
+      const watchlistRes = await fetch('/api/watchlists');
+      if (!watchlistRes.ok) throw new Error('Failed to fetch watchlists');
+      const watchlistData = await watchlistRes.json();
+
+      // 3. Create a set of creator IDs that are in at least one watchlist
+      const watchlistedIds = new Set(watchlistData.map(item => String(item.creator_id)));
+
+      // 4. Filter creators and format
+      const filteredCreators = creatorsData
+        .filter(c => watchlistedIds.has(String(c.id)))
+        .map(c => ({
+          id: c.id,
+          name: c.name,
+          platform: c.platform,
+          subscriberCount: c.subscriber_count,
+          avatar: c.avatar_url,
+          handle: c.handle || c.name,
+        }));
+
+      setCreators(filteredCreators);
+      // Sync local storage for faster initial load next time
+      Storage.set('sa_creators', filteredCreators);
+
+    } catch (error) {
+      console.error('Error loading creators or watchlists:', error);
+      // Fallback to local storage if API fails
+      const saved = Storage.get('sa_creators', []);
+      setCreators(saved);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const saved = Storage.get('sa_creators', []).filter(
-      (creator) => creator && creator.id,
-    )
-    setTimeout(() => {
-      setCreators(saved)
-      setLoading(false)
-    }, 800)
+    if (!authLoading) {
+      if (user) {
+        fetchCreators();
+      } else {
+        setLoading(false);
+      }
+    }
 
     loadActivity()
     setNotificationsEnabled(hasNotificationPermission())
-  }, [])
+  }, [user, authLoading])
 
   const loadActivity = () => {
     const recentActivity = getRecentActivity(10)
     setActivity(recentActivity)
   }
 
-  const handleRemove = (id) => {
+  const handleRemove = async (id) => {
     if (!confirm('Remove from watchlist?')) return
-    const updated = creators.filter((c) => c.id !== id)
-    setCreators(updated)
-    Storage.set('sa_creators', updated)
+    
+    if (user?.id) {
+      try {
+        const res = await fetch(`/api/watchlists?creator_id=${id}&all=true`, { method: 'DELETE' });
+        if (res.ok) {
+          const updated = creators.filter((c) => c.id !== id)
+          setCreators(updated)
+          Storage.set('sa_creators', updated)
+        }
+      } catch (error) {
+        console.error('Error removing channel from watchlist:', error);
+      }
+    } else {
+      const updated = creators.filter((c) => c.id !== id)
+      setCreators(updated)
+      Storage.set('sa_creators', updated)
+    }
   }
 
   const handleNavigation = (view) => {
@@ -777,318 +842,12 @@ export default function WatchlistPage() {
         )}
       </div>
 
-      {/* Add Competitor Modal */}
-      {showAddModal && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(0, 0, 0, 0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-          }}
-        >
-          <div
-            style={{
-              background: 'white',
-              borderRadius: '12px',
-              width: '100%',
-              maxWidth: '400px',
-              padding: '24px',
-            }}
-          >
-            <h3
-              style={{
-                fontSize: '18px',
-                fontWeight: '700',
-                marginBottom: '16px',
-              }}
-            >
-              Add Competitor
-            </h3>
-
-            <div style={{ marginBottom: '16px' }}>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '13px',
-                  fontWeight: '600',
-                  color: '#374151',
-                  marginBottom: '8px',
-                }}
-              >
-                Platform
-              </label>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                {['youtube', 'instagram', 'tiktok'].map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setAddPlatform(p)}
-                    style={{
-                      flex: 1,
-                      padding: '8px',
-                      borderRadius: '6px',
-                      border: `1px solid ${addPlatform === p ? '#2563eb' : '#e5e7eb'}`,
-                      background: addPlatform === p ? '#eff6ff' : 'white',
-                      color: addPlatform === p ? '#2563eb' : '#6b7280',
-                      cursor: 'pointer',
-                      textTransform: 'capitalize',
-                      fontSize: '13px',
-                      fontWeight: '600',
-                    }}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ marginBottom: '24px' }}>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '13px',
-                  fontWeight: '600',
-                  color: '#374151',
-                  marginBottom: '8px',
-                }}
-              >
-                {addPlatform === 'youtube'
-                  ? 'Channel ID or Handle'
-                  : 'Username'}
-              </label>
-              <input
-                type="text"
-                value={addInput}
-                onChange={(e) => setAddInput(e.target.value)}
-                placeholder={
-                  addPlatform === 'youtube'
-                    ? 'e.g. UC123... or @channel'
-                    : 'e.g. username'
-                }
-                style={{
-                  width: '100%',
-                  padding: '10px',
-                  borderRadius: '8px',
-                  border: '1px solid #d1d5db',
-                  fontSize: '14px',
-                }}
-              />
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                gap: '12px',
-                justifyContent: 'flex-end',
-              }}
-            >
-              <button
-                onClick={() => setShowAddModal(false)}
-                style={{
-                  padding: '8px 16px',
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#6b7280',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={async () => {
-                  if (!addInput.trim()) return
-                  setChecking(true)
-
-                  const query = addInput.trim()
-                  const platform = addPlatform
-
-                  try {
-                    // 1. Resolve handle (clean up URL if pasted)
-                    const handle =
-                      query.includes('/') || query.includes('@')
-                        ? extractHandleFromUrl(query)
-                        : query
-                    if (!handle && platform !== 'youtube')
-                      throw new Error('Invalid input')
-
-                    // 2. Fetch Creator & Videos
-                    let newVideos = []
-                    let creator = null
-
-                    if (platform === 'youtube') {
-                      creator = await YouTube.resolveChannel(query)
-
-                      // Check duplicates by ID
-                      if (creators.find((c) => c.id === creator.id)) {
-                        alert('Channel already added!')
-                        setChecking(false)
-                        return
-                      }
-                      try {
-                        newVideos = await YouTube.fetchVideos(creator.id)
-                      } catch (err) {
-                        console.warn('Failed to fetch YouTube videos, adding channel anyway', err)
-                      }
-                    } else if (platform === 'instagram') {
-                      // Try fetching videos first (which might return a profile-like object in current implementation)
-                      let profile = null;
-                      try {
-                        profile = await Instagram.fetchVideos(query)
-                      } catch (err) {
-                        console.warn('Instagram fetchVideos failed, trying fetchProfile fallback', err);
-                      }
-
-                      // Fallback to profile fetch if videos failed or returned invalid data
-                      if (!profile || (!profile.creatorId && !profile.id)) {
-                         try {
-                           console.log('Attempting Instagram.fetchProfile fallback for:', query);
-                           const userProfile = await Instagram.fetchProfile(query);
-                           // Normalize profile data
-                           if (userProfile) {
-                             profile = {
-                               id: userProfile.id || userProfile.pk,
-                               creatorId: userProfile.id || userProfile.pk, // Normalize
-                               fullName: userProfile.full_name || userProfile.username,
-                               username: userProfile.username,
-                               followers: userProfile.follower_count || 0,
-                               avatar: userProfile.profile_pic_url
-                             };
-                           }
-                         } catch (fallbackErr) {
-                           console.error('Instagram fallback failed:', fallbackErr);
-                         }
-                      }
-
-                      if (profile && (profile.creatorId || profile.id)) {
-                        creator = {
-                          id: String(profile.creatorId || profile.id),
-                          name: profile.fullName || profile.username || handle,
-                          platform: 'instagram',
-                          subscriberCount: profile.followers || 0,
-                          avatar:
-                            profile.avatar ||
-                            `https://ui-avatars.com/api/?name=${handle}&background=E1306C&color=fff`,
-                          handle: profile.username || handle,
-                        }
-                        newVideos = [] // Don't save profile as video
-                      }
-                    } else if (platform === 'tiktok') {
-                      let vids = []
-                      try {
-                        vids = await TikTok.fetchVideos(query)
-                      } catch (err) {
-                        console.warn('TikTok fetchVideos failed', err)
-                      }
-                      
-                      if (Array.isArray(vids) && vids.length > 0) {
-                        const first = vids[0]
-                        creator = {
-                          id: String(first.creatorId || first.id || handle),
-                          name: first.channelTitle || first.title || handle,
-                          platform: 'tiktok',
-                          subscriberCount: first.authorFollowers || 0,
-                          avatar:
-                            first.authorAvatar ||
-                            first.thumbnail ||
-                            `https://ui-avatars.com/api/?name=${handle}&background=000&color=fff`,
-                          handle: first.authorHandle || handle,
-                        }
-                        newVideos = vids
-                      } else {
-                         // If we have a handle but no videos/profile returned, maybe try to add anyway if force enabled?
-                         // For now, let's throw detailed error.
-                      }
-                    }
-
-                    // Fallback if creator not found but videos exist (generic)
-                    if (!creator && newVideos.length > 0 && platform !== 'instagram') {
-                      creator = {
-                        id: String(newVideos[0].creatorId),
-                        name: newVideos[0].channelTitle,
-                        subscriberCount: newVideos[0].authorFollowers || 0,
-                        avatar:
-                          newVideos[0].authorAvatar || newVideos[0].thumbnail,
-                        platform: platform,
-                        handle: handle,
-                      }
-                    }
-
-                    if (!creator)
-                      throw new Error(
-                        `Could not resolve channel/profile for '${addInput}'. Try a direct URL.`
-                      )
-
-                    if (creators.find((c) => c.id === creator.id)) {
-                      alert('Channel already added!')
-                      setChecking(false)
-                      return
-                    }
-
-                    // 3. Save Creator
-                    const updatedCreators = [...creators, creator]
-                    setCreators(updatedCreators)
-                    Storage.set('sa_creators', updatedCreators)
-
-                    // 4. Save Videos
-                    if (newVideos.length > 0) {
-                      const currentVideos = Storage.get('sa_videos', [])
-                      const allVideos = [...currentVideos, ...newVideos]
-                      const analyzed = Analytics.analyze(
-                        allVideos,
-                        3.0,
-                        2000,
-                        updatedCreators,
-                      )
-                      Storage.set('sa_videos', analyzed)
-                    }
-
-                    // 5. Enable Alerts
-                    setAlertConfig(creator.id, true)
-
-                    setShowAddModal(false)
-                    setAddInput('')
-                  } catch (e) {
-                    console.error(e)
-                    alert('Failed to add competitor: ' + e.message)
-                  } finally {
-                    setChecking(false)
-                  }
-                }}
-                disabled={checking}
-                style={{
-                  padding: '8px 16px',
-                  background: checking ? '#9ca3af' : '#2563eb',
-                  border: 'none',
-                  borderRadius: '8px',
-                  color: 'white',
-                  cursor: checking ? 'wait' : 'pointer',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                {checking ? (
-                  <>
-                    <i className="fa-solid fa-spinner fa-spin"></i> Adding...
-                  </>
-                ) : (
-                  'Add Competitor'
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AddChannelModal
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        onAddChannel={handleAddChannel}
+        isAdding={addingChannel}
+      />
     </Layout>
   )
 }

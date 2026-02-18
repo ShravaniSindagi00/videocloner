@@ -22,13 +22,10 @@ import RevenueView from '@/components/revenue/RevenueView';
 import ViralLabView from '@/components/create/ViralLabView';
 
 import { Storage } from '@/lib/storage';
-import { YouTube } from '@/lib/youtube';
-import { TikTok } from '@/lib/tiktok';
-import { Instagram } from '@/lib/instagram';
+import useAuth from '@/hooks/useAuth';
+import useAddChannel from '@/hooks/useAddChannel';
 import { Analytics } from '@/lib/analytics';
 import { extractHandleFromUrl } from '@/lib/utils';
-import useAuth from '@/hooks/useAuth';
-import { deductTokens } from '@/lib/tokens/deductTokens';
 import { TOKEN_COSTS } from '@/lib/tokens/costs';
 
 export default function HomeClient() {
@@ -63,9 +60,14 @@ export default function HomeClient() {
     viralMinViews: 2000
   });
 
-  const [loading, setLoading] = useState(false);
-
   const { user, loading: authLoading } = useAuth();
+  const { handleAddChannel: addChannelLogic, loading: addingChannel } = useAddChannel(() => {
+    setCurrentView('channels');
+  });
+
+  const handleAddChannel = (platform, query) => {
+    addChannelLogic(platform, query, setPendingCreators, setCreators);
+  };
 
   /* Sync view from URL */
   useEffect(() => {
@@ -267,181 +269,6 @@ export default function HomeClient() {
   }, [pendingCreators.length, user?.id]);
 
   // ✅ UPDATED: Add channel (ONLY creators POST, backend triggers sync)
-  const handleAddChannel = async (platform, query) => {
-    const handle = extractHandleFromUrl(query);
-    if (!handle) {
-      alert('Invalid input. Please enter a valid username or URL.');
-      return;
-    }
-
-    // Deduct tokens before proceeding
-    const deduction = await deductTokens('ADD_CREATOR');
-    if (!deduction.success) {
-      if (deduction.required && deduction.available !== undefined) {
-        alert(`Insufficient tokens. You need ${deduction.required} tokens but only have ${deduction.available}. Please purchase more credits.`);
-      } else {
-        alert(deduction.error || 'Failed to deduct tokens. Please try again.');
-      }
-      return;
-    }
-
-    setLoading(true);
-
-    // 1. ADD INSTANT PLACEHOLDER for immediate visual feedback on channels page
-    const placeholderPending = {
-      id: `temp-${Date.now()}`,
-      name: handle,
-      platform: platform,
-      avatar: null,
-      handle: handle,
-      isPlaceholder: true,
-      addedAt: Date.now()
-    };
-    setPendingCreators(prev => [...prev, placeholderPending]);
-
-    try {
-      let creator = null;
-
-      if (platform === 'youtube') {
-        creator = await YouTube.resolveChannel(handle);
-      } else if (platform === 'instagram') {
-        const profile = await Instagram.fetchProfile(handle);
-        creator = {
-          id: profile.creatorId,
-          name: profile.fullName || profile.username,
-          subscriberCount: profile.followers || 0,
-          avatar: profile.avatar || null,
-          handle: profile.username,
-          platform,
-        };
-      } else if (platform === 'tiktok') {
-        const vids = await TikTok.fetchVideos(handle);
-        creator = {
-          id: vids?.[0]?.creatorId,
-          name: vids?.[0]?.channelTitle,
-          subscriberCount: vids?.[0]?.authorFollowers || 0,
-          avatar: vids?.[0]?.authorAvatar || vids?.[0]?.thumbnail,
-          handle: vids?.[0]?.authorHandle,
-          platform
-        };
-      }
-
-      const resolvedCreatorId = creator?.id;
-      if (!resolvedCreatorId) {
-        // Cleanup placeholder if resolution failed
-        setPendingCreators(prev => prev.filter(p => p.handle !== handle));
-        throw new Error('No channel found / Creator ID missing');
-      }
-
-      // 2. UPDATE/REPLACE PLACEHOLDER with real creator data
-      setPendingCreators(prev => {
-        const oldPending = prev.find(p => p.handle === handle);
-        const newPending = {
-          id: resolvedCreatorId,
-          name: creator.name || resolvedCreatorId,
-          platform: creator.platform || platform,
-          subscriberCount: creator.subscriberCount || 0,
-          avatar: creator.avatar || null,
-          handle: creator.handle || null,
-          status: 'processing',
-          addedAt: oldPending?.addedAt || Date.now()
-        };
-        const filtered = prev.filter(p => p.handle !== handle);
-        if (filtered.some(p => p.id === resolvedCreatorId)) return filtered;
-        return [...filtered, newPending];
-      });
-
-      // prevent duplicate add in UI
-      if (creators.some((c) => c.id === resolvedCreatorId)) {
-        setPendingCreators(prev => prev.filter(p => p.id !== resolvedCreatorId));
-        alert('Channel already added!');
-        return;
-      }
-
-
-      // ✅ only one backend call now
-      const payload = {
-        creator_id: resolvedCreatorId,
-        platform: creator.platform || platform,
-        name: creator.name || resolvedCreatorId,
-        subscriber_count: creator.subscriberCount || 0,
-        avatar_url: creator.avatar || null,
-        handle: creator.handle || null,
-        user_id: user?.id
-      };
-
-      const saveRes = await fetch('/api/creators', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      console.log('[handleAddChannel] Response received:', {
-        status: saveRes.status,
-        statusText: saveRes.statusText,
-        ok: saveRes.ok
-      });
-
-      let saveData = {};
-      try {
-        saveData = await saveRes.json();
-      } catch (jsonError) {
-        console.error('[handleAddChannel] Failed to parse JSON response:', jsonError);
-        // Try to get text response for debugging
-        const textResponse = await saveRes.text().catch(() => 'Unable to read response');
-        console.error('[handleAddChannel] Response text:', textResponse);
-        saveData = { error: `Server returned invalid JSON (${saveRes.status} ${saveRes.statusText})` };
-      }
-
-      if (!saveRes.ok) {
-        console.error('[handleAddChannel] /api/creators failed:', {
-          status: saveRes.status,
-          statusText: saveRes.statusText,
-          data: saveData
-        });
-        throw new Error(saveData?.error || `Failed to add creator (${saveRes.status} ${saveRes.statusText})`);
-      }
-
-      // track
-      posthog.capture('channel_added', {
-        channel_id: resolvedCreatorId,
-        channel_name: creator.name,
-        platform: creator.platform,
-        subscriber_count: creator.subscriberCount
-      });
-
-
-      // ✅ Refresh creators from DB (source of truth)
-      const res = await fetch(`/api/creators?userId=${user.id}`);
-      const list = await res.json();
-
-      const formattedCreators = (list || []).map((c) => ({
-        id: c.id,
-        name: c.name,
-        platform: c.platform,
-        subscriberCount: c.subscriber_count,
-        avatar: c.avatar_url,
-        description: c.description,
-        // Sync status (same logic as video page)
-        isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress
-      }));
-
-      setCreators(formattedCreators);
-
-      setCurrentView('channels');
-    } catch (e) {
-      console.error(e);
-      // Clean up pending on failure
-      const handle = extractHandleFromUrl(query);
-      setPendingCreators(prev => prev.filter(p => p.id !== query && p.handle !== handle));
-      alert('Error adding channel: ' + e.message);
-    } finally {
-      setLoading(false);
-      // Removal from pendingCreators is now handled by useEffect above
-    }
-  };
-
-  // ✅ UPDATED: Remove channel (unsubscribe using user_creators)
   const handleRemoveChannel = async (channelId) => {
     if (!confirm('Are you sure you want to remove this channel?')) return;
 
@@ -515,7 +342,7 @@ export default function HomeClient() {
           <AddChannelView
             onAddChannel={handleAddChannel}
             onBack={() => setCurrentView('channels')}
-            isAdding={loading}
+            isAdding={addingChannel}
           />
         );
 
