@@ -282,14 +282,25 @@ export async function DELETE(request) {
 
     // unsubscribe flow
     if (userId) {
-      const { error } = await supabase
+      const { error: unsubError } = await supabase
         .from("user_creators")
         .delete()
         .eq("user_id", Number(userId))
         .eq("creator_id", creatorId);
 
-      if (error)
-        return NextResponse.json({ error: error.message }, { status: 500 });
+      if (unsubError)
+        return NextResponse.json({ error: unsubError.message }, { status: 500 });
+
+      // also cleanup watchlists_data
+      const { error: watchlistError } = await supabase
+        .from("watchlists_data")
+        .delete()
+        .eq("user_id", Number(userId))
+        .eq("creator_id", creatorId);
+
+      if (watchlistError) {
+        console.error(`[DELETE] /api/creators - Watchlist cleanup failed: ${watchlistError.message}`);
+      }
 
       return NextResponse.json({ success: true, unsubscribed: true });
     }

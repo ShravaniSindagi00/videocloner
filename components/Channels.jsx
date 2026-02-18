@@ -210,6 +210,7 @@ export default function Channels({
       // Save to database first
       if (user?.id) {
         try {
+          // 1. Add to the chosen watchlist
           const res = await fetch('/api/watchlists', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -221,8 +222,21 @@ export default function Channels({
             }),
           })
 
-          if (!res.ok) {
-            throw new Error('Failed to save to watchlist')
+          if (!res.ok) throw new Error('Failed to save to watchlist')
+
+          // 2. Also add to platform-specific default if custom
+          const platformDefault = creator.platform.charAt(0).toUpperCase() + creator.platform.slice(1);
+          if (listName !== platformDefault) {
+            await fetch('/api/watchlists', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                platform: creator.platform,
+                creator_name: creator.name,
+                creator_id: creator.id,
+                watchlist_name: platformDefault,
+              }),
+            })
           }
 
           // Refresh watchlists from database

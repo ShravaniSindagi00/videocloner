@@ -4,6 +4,7 @@ import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 import { Storage } from '@/lib/storage';
+import useAuth from '@/hooks/useAuth';
 import { YouTube } from '@/lib/youtube';
 import { Instagram } from '@/lib/instagram';
 import { TikTok } from '@/lib/tiktok';
@@ -23,6 +24,7 @@ function CompetitorAnalyticsContent() {
     const [competitor, setCompetitor] = useState(null);
     const [platform, setPlatform] = useState(initialPlatform);
     const [error, setError] = useState(null);
+    const { user, loading: authLoading } = useAuth();
     const [userStats, setUserStats] = useState({});
     const [videosLoading, setVideosLoading] = useState(true);
 
@@ -30,6 +32,8 @@ function CompetitorAnalyticsContent() {
     const [competitorVideos, setCompetitorVideos] = useState([]);
     const [allCreators, setAllCreators] = useState([]);
     const [blogPosts, setBlogPosts] = useState([]);
+    const [watchlists, setWatchlists] = useState({});
+    const [activeWatchlist, setActiveWatchlist] = useState('');
 
     const fetchVideos = async (compData, platformName) => {
         setVideosLoading(true);
@@ -113,74 +117,137 @@ function CompetitorAnalyticsContent() {
     }, [searchParams, platform]);
 
     useEffect(() => {
-        // Load stored data
-        const creators = Storage.get('sa_creators', []);
-        const allVideos = Storage.get('sa_videos', []);
-        const mySocialStats = Storage.get('sa_real_stats', {});
+        if (authLoading) return;
 
-        setAllCreators(creators); // Store for use in handlers
-        setUserStats(mySocialStats);
+        const fetchData = async () => {
+            // Load stored data
+            let creators = [];
+            let watchlistIds = new Set();
 
-        // Find competitor in storage
-        if (id) {
-            // Use String comparison to handle numeric IDs from TikTok/IG
-            const found = creators.find(c => String(c.id) === String(id));
-
-            if (found) {
-                setCompetitor(found);
-
-                // Filter videos for this creator AND platform
-                const vids = allVideos.filter(v =>
-                    String(v.creatorId) === String(id) &&
-                    (v.platform === platform || (!v.platform && platform === 'youtube')) // Fallback for old YT vids
-                );
-
-                // Deduplicate vids by ID before storing in state
-                const uniqueVids = [];
-                const seenIds = new Set();
-                for (const v of vids) {
-                    if (!seenIds.has(v.id)) {
-                        seenIds.add(v.id);
-                        uniqueVids.push(v);
+            if (user?.id) {
+                try {
+                    // 1. Fetch all creators
+                    const creatorsRes = await fetch(`/api/creators?userId=${user.id}`);
+                    if (creatorsRes.ok) {
+                        const data = await creatorsRes.json();
+                        creators = data.map(c => ({
+                            id: c.id,
+                            name: c.name,
+                            platform: c.platform,
+                            subscriberCount: c.subscriber_count,
+                            avatar: c.avatar_url,
+                            handle: c.handle || c.name,
+                        }));
                     }
-                }
 
-                // Sort by date desc
-                uniqueVids.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
-                setCompetitorVideos(uniqueVids);
-                
-                // If we found videos in storage, we can stop loading. 
-                // BUT if we found none, we will be fetching below, so keep loading true to avoid flicker.
-                if (uniqueVids.length > 0) {
-                    setVideosLoading(false); 
-                } else {
-                    setVideosLoading(true);
-                }
+                    // 2. Fetch all watchlist entries to strictly filter
+                    const watchlistRes = await fetch('/api/watchlists');
+                    if (watchlistRes.ok) {
+                        const watchlistData = await watchlistRes.json();
+                        watchlistIds = new Set(watchlistData.map(item => String(item.creator_id)));
+                        
+                        // Group watchlists
+                        const groups = {};
+                        watchlistData.forEach(item => {
+                            if (!groups[item.watchlist_name]) groups[item.watchlist_name] = [];
+                            // Find the creator in our full list
+                            const c = creators.find(cre => String(cre.id) === String(item.creator_id));
+                            if (c) {
+                                if (!groups[item.watchlist_name].find(existing => String(existing.id) === String(c.id))) {
+                                    groups[item.watchlist_name].push(c);
+                                }
+                            }
+                        });
+                        setWatchlists(groups);
+                        
+                        // Set active watchlist if none set
+                        if (watchlistData.length > 0) {
+                            const platformName = platform.charAt(0).toUpperCase() + platform.slice(1);
+                            if (groups[platformName]) {
+                                setActiveWatchlist(platformName);
+                            } else {
+                                setActiveWatchlist(Object.keys(groups)[0]);
+                            }
+                        }
+                    }
 
-                // If the stored platform matches current view, or if we just loaded
-                if (found.platform && !searchParams.get('platform')) {
-                    setPlatform(found.platform);
-                }
+                    // 3. Filter creators list for the state
+                    creators = creators.filter(c => watchlistIds.has(String(c.id)));
+                    
+                    // Update local cache
+                    Storage.set('sa_creators', creators);
 
-                // Trigger fetch
-                fetchCompetitorStats(found, platform);
-
-                // If no videos found in storage for this platform, try to fetch them automatically
-                if (uniqueVids.length === 0) {
-                    // We run this without blocking 'loading' state so stats show up first
-                    fetchVideos(found, platform);
+                } catch (err) {
+                    console.error('Error fetching creators or watchlists:', err);
+                    creators = Storage.get('sa_creators', []);
                 }
             } else {
-                console.error('[CompetitorAnalytics] Error: Competitor ID matches nothing in storage.');
-                setError('Competitor not found in watchlist');
+                creators = Storage.get('sa_creators', []);
+            }
+
+            const allVideos = Storage.get('sa_videos', []);
+            const mySocialStats = Storage.get('sa_real_stats', {});
+
+            setAllCreators(creators); // Store for use in handlers
+            setUserStats(mySocialStats);
+
+            // Find competitor in storage
+            if (id) {
+                // Use String comparison to handle numeric IDs from TikTok/IG
+                const found = creators.find(c => String(c.id) === String(id));
+
+                if (found) {
+                    setCompetitor(found);
+
+                    // Filter videos for this creator AND platform
+                    const vids = allVideos.filter(v =>
+                        String(v.creatorId) === String(id) &&
+                        (v.platform === platform || (!v.platform && platform === 'youtube')) // Fallback for old YT vids
+                    );
+
+                    // Deduplicate vids by ID before storing in state
+                    const uniqueVids = [];
+                    const seenIds = new Set();
+                    for (const v of vids) {
+                        if (!seenIds.has(v.id)) {
+                            seenIds.add(v.id);
+                            uniqueVids.push(v);
+                        }
+                    }
+
+                    // Sort by date desc
+                    uniqueVids.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+                    setCompetitorVideos(uniqueVids);
+                    
+                    if (uniqueVids.length > 0) {
+                        setVideosLoading(false); 
+                    } else {
+                        setVideosLoading(true);
+                    }
+
+                    if (found.platform && !searchParams.get('platform')) {
+                        setPlatform(found.platform);
+                    }
+
+                    fetchCompetitorStats(found, platform);
+
+                    if (uniqueVids.length === 0) {
+                        fetchVideos(found, platform);
+                    }
+                } else {
+                    console.error('[CompetitorAnalytics] Error: Competitor ID matches nothing in storage.');
+                    setError('Competitor not found in watchlist');
+                    setLoading(false);
+                }
+            } else {
+                console.warn('[CompetitorAnalytics] No ID provided in URL params.');
+                setError('No competitor specified');
                 setLoading(false);
             }
-        } else {
-            console.warn('[CompetitorAnalytics] No ID provided in URL params.');
-            setError('No competitor specified');
-            setLoading(false);
-        }
-    }, [id, platform]);
+        };
+
+        fetchData();
+    }, [id, platform, user, authLoading]);
 
 // ... skip to remove console logs in click handler ...
 // No, I need to use a separate replace_file_content for that since it's non-contiguous with the start.
@@ -826,9 +893,65 @@ function CompetitorAnalyticsContent() {
                                 padding: '24px',
                                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
                                 position: 'sticky',
-                                top: '24px'
+                                 top: '24px'
                             }}>
-                                <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '20px' }}>
+                                <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '16px' }}>
+                                    Your Watchlists
+                                </h3>
+                                <div style={{ marginBottom: '20px' }}>
+                                    <select 
+                                        value={activeWatchlist}
+                                        onChange={(e) => setActiveWatchlist(e.target.value)}
+                                        style={{
+                                            width: '100%',
+                                            padding: '8px 12px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #e5e7eb',
+                                            fontSize: '14px',
+                                            color: '#374151',
+                                            outline: 'none'
+                                        }}
+                                    >
+                                        {Object.keys(watchlists).map(name => (
+                                            <option key={name} value={name}>{name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                {activeWatchlist && watchlists[activeWatchlist] && (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '24px', maxHeight: '300px', overflowY: 'auto', paddingRight: '4px' }}>
+                                        {watchlists[activeWatchlist].map(c => (
+                                            <div 
+                                                key={c.id}
+                                                onClick={() => router.push(`/competitor-analytics?id=${c.id}&platform=${c.platform}`)}
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: '10px',
+                                                    padding: '8px',
+                                                    borderRadius: '8px',
+                                                    cursor: 'pointer',
+                                                    background: String(c.id) === String(id) ? '#eff6ff' : 'transparent',
+                                                    border: String(c.id) === String(id) ? '1px solid #bfdbfe' : '1px solid transparent',
+                                                    transition: 'all 0.2s'
+                                                }}
+                                            >
+                                                <img 
+                                                    src={c.avatar} 
+                                                    alt={c.name} 
+                                                    style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }}
+                                                />
+                                                <div style={{ flex: 1, minWidth: 0 }}>
+                                                    <div style={{ fontSize: '13px', fontWeight: '600', color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
+                                                    <div style={{ fontSize: '11px', color: '#6b7280' }}>@{c.handle}</div>
+                                                </div>
+                                                <i className={`fa-brands fa-${c.platform}`} style={{ fontSize: '12px', color: '#9ca3af' }}></i>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
+                                <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '20px', paddingTop: '16px', borderTop: '1px solid #f3f4f6' }}>
                                     Details
                                 </h3>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
