@@ -1016,6 +1016,7 @@ function VideosContent() {
 
               {activeDropdown === 'outliers' && (
                 <div
+                  className="dropdown-menu"
                   style={{
                     position: 'absolute',
                     top: '100%',
