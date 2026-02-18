@@ -566,6 +566,8 @@ body {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+  /* Ensure dropdowns are not clipped */
+  overflow: visible;
 }
 
 .channels-header-group {
@@ -1404,6 +1406,8 @@ body {
   gap: 8px;
   flex-wrap: wrap;
   align-items: center;
+  /* Ensure dropdowns are not clipped */
+  overflow: visible;
 }
 
 .filter-chip {
@@ -1448,9 +1452,9 @@ body {
 }
 
 .dropdown-item {
-  padding: 8px 12px;
+  padding: 4px 8px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13px;
   color: #374151;
   transition: background-color 0.15s ease-in-out;
 }
@@ -2123,6 +2127,8 @@ body {
     align-items: stretch;
     gap: 12px;
     margin-bottom: 20px;
+    /* Ensure dropdowns are not clipped on mobile */
+    overflow: visible;
   }
 
   .channels-header-actions>div {
@@ -2140,6 +2146,8 @@ body {
     width: 100% !important;
     min-width: 0 !important;
     flex: none !important;
+    /* Keep position: relative for dropdown positioning */
+    position: relative !important;
   }
 
   .channels-header-actions .btn-discover,
@@ -2634,6 +2642,7 @@ body {
     -webkit-overflow-scrolling: touch;
     padding-bottom: 8px;
     overflow-y: visible;
+    /* Important: Do NOT set overflow: hidden - it clips dropdowns */
   }
 
   .filter-chip {
@@ -2641,26 +2650,42 @@ body {
     flex-shrink: 0;
   }
 
-  /* Ensure dropdowns are visible on mobile */
+  /* Keep position: relative for proper dropdown positioning on mobile */
   .filters-scroll-row .relative {
-    position: static;
+    position: relative !important;
+    /* Override any position: static - we need relative for dropdown positioning */
   }
 
+  /* Mobile dropdown fixes - appear above all content */
   .dropdown-menu {
     position: fixed !important;
-    z-index: 9999 !important;
+    z-index: 10000 !important;
+    /* Higher z-index to appear above video cards and all other content */
     max-height: 250px;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    /* Prevent horizontal overflow on Android */
+    width: auto !important;
+    max-width: calc(100vw - 32px) !important;
+    min-width: auto !important;
+    /* Auto width within constraints */
+    box-sizing: border-box;
+    /* Ensure proper rendering on iOS Safari */
+    -webkit-transform: translateZ(0);
+    transform: translateZ(0);
   }
 
   .dropdown-item {
-    padding: 12px 16px;
-    font-size: 16px;
+    padding: 6px 8px;
+    font-size: 15px;
     min-height: 44px;
     display: flex;
     align-items: center;
     border-bottom: 1px solid #f3f4f6;
+    /* Prevent text overflow */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .dropdown-item:last-child {

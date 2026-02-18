@@ -89,8 +89,21 @@ export default function Channels({
     }
 
     if (activeDropdown) {
+      // Listen to window scroll
       window.addEventListener('scroll', handleScroll, { passive: true })
-      return () => window.removeEventListener('scroll', handleScroll)
+      
+      // Also listen to scroll on the channels header container
+      const channelsHeader = document.querySelector('.channels-header-actions')
+      if (channelsHeader) {
+        channelsHeader.addEventListener('scroll', handleScroll, { passive: true })
+      }
+      
+      return () => {
+        window.removeEventListener('scroll', handleScroll)
+        if (channelsHeader) {
+          channelsHeader.removeEventListener('scroll', handleScroll)
+        }
+      }
     }
   }, [activeDropdown])
 
