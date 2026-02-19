@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import Layout from '@/components/Layout'
 import { predictPerformance, getVideoHistory } from '@/lib/prediction-engine'
 import { formatNumber } from '@/lib/utils'
@@ -27,7 +28,7 @@ export default function PredictPage() {
 
   const handlePredict = async () => {
     if (!formData.title) {
-      alert('Please enter a title')
+      toast.warning('Please enter a title')
       return
     }
 
@@ -38,7 +39,7 @@ export default function PredictPage() {
       setPrediction(result)
     } catch (error) {
       console.error('Prediction error:', error)
-      alert('Error generating prediction')
+      toast.error('Error generating prediction')
     } finally {
       setLoading(false)
     }
@@ -68,7 +69,7 @@ export default function PredictPage() {
 
   const handleAnalyzeVirality = async () => {
     if (!formData.title) {
-      alert('Please enter a title first')
+      toast.warning('Please enter a title first')
       return
     }
 
@@ -102,7 +103,7 @@ export default function PredictPage() {
       })
     } catch (error) {
       console.error('Virality analysis error:', error)
-      alert('Error analyzing virality')
+      toast.error('Error analyzing virality')
     } finally {
       setAnalyzingVirality(false)
     }
@@ -883,7 +884,7 @@ export default function PredictPage() {
                           textAlign: 'left',
                         }}
                         onClick={() =>
-                          alert(
+                          toast.info(
                             'Generating full creative brief... (Feature coming next)',
                           )
                         }
@@ -916,7 +917,7 @@ export default function PredictPage() {
                           textAlign: 'left',
                         }}
                         onClick={() =>
-                          alert('Opening Remix Engine... (Feature coming next)')
+                          toast.info('Opening Remix Engine... (Feature coming next)')
                         }
                       >
                         <div

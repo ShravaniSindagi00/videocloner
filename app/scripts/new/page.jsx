@@ -995,49 +995,7 @@ export default function NewScriptPage() {
                                             ))}
                                         </select>
                                         {/* Custom Dropdown Arrow */}
-                                        <div style={{
-                                            position: 'absolute',
-                                            right: '14px',
-                                            top: '50%',
-                                            transform: 'translateY(-50%)',
-                                            pointerEvents: 'none',
-                                            color: stylePrompt ? '#7c3aed' : '#9ca3af'
-                                        }}>
-
-                                        </div>
                                     </div>
-                                    {stylePrompt && (
-                                        <div style={{
-                                            marginTop: '12px',
-                                            padding: '12px 16px',
-                                            background: 'linear-gradient(135deg, #faf5ff, #f3e8ff)',
-                                            border: '1px solid #e9d5ff',
-                                            borderRadius: '10px',
-                                            fontSize: '13px',
-                                            color: '#6b21a8',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '8px',
-                                            boxShadow: '0 2px 8px rgba(124, 58, 237, 0.08)',
-                                            animation: 'slideIn 0.3s ease-out'
-                                        }}>
-                                            <div style={{
-                                                width: '20px',
-                                                height: '20px',
-                                                borderRadius: '50%',
-                                                background: 'linear-gradient(135deg, #7c3aed, #a855f7)',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                flexShrink: 0
-                                            }}>
-                                                <i className="fa-solid fa-check" style={{ fontSize: '10px', color: 'white' }}></i>
-                                            </div>
-                                            <span style={{ flex: 1 }}>
-                                                Using custom style: <strong>{style}</strong>
-                                            </span>
-                                        </div>
-                                    )}
                                 </div>
                             )}
                         </Section>

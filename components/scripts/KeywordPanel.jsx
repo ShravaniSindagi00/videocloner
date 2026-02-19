@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { KeywordExtractor } from '@/lib/keyword-extractor';
 
 /**
@@ -104,13 +105,13 @@ export default function KeywordPanel({
         if (selectedKeywords.length === 0) return;
         navigator.clipboard.writeText(selectedKeywords.join(', '));
         // Simple feedback
-        alert('Keywords copied to clipboard!');
+        toast.success('Keywords copied to clipboard!');
     };
 
     const handleAddToTags = () => {
         if (selectedKeywords.length === 0) return;
         onKeywordsSelected?.(selectedKeywords);
-        alert('Keywords added! Check your tags/SEO section.');
+        toast.success('Keywords added! Check your tags/SEO section.');
     };
 
     const styles = {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { remixContent } from '@/lib/remix-engine';
 import { saveIdea } from '@/lib/idea-inbox';
 import posthog from 'posthog-js';
@@ -61,13 +62,14 @@ export default function RemixModal({ content, isOpen, onClose, sourceType = 'tex
                     input_length: content?.length || 0,
                     output_length: result.remixed?.length || 0,
                 });
+                if (onUpdate) onUpdate(result.remixed);
             } else {
-                alert('Failed to remix content: ' + (result.error || 'Unknown error'));
+                toast.error('Failed to remix content: ' + (result.error || 'Unknown error'));
             }
         } catch (error) {
             console.error('Remix error:', error);
             posthog.captureException(error);
-            alert('An error occurred while remixing');
+            toast.error('An error occurred while remixing');
         } finally {
             setLoading(false);
         }
@@ -88,7 +90,7 @@ export default function RemixModal({ content, isOpen, onClose, sourceType = 'tex
             content_length: remixedContent?.length || 0,
         });
 
-        alert('✅ Saved to Idea Inbox!');
+        toast.success('Saved to Idea Inbox!');
         handleReset();
         onClose();
     };

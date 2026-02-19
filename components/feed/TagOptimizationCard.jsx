@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 export default function TagOptimizationCard({ video, tags = [], recommendations = [], onPublish, onDismiss }) {
     const [expanded, setExpanded] = useState(false);
@@ -50,10 +51,10 @@ export default function TagOptimizationCard({ video, tags = [], recommendations 
                 onPublish(video.id, tagsToPublish);
             }
 
-            alert(`Published ${tagsToPublish.length} tags to video!`);
+            toast.success(`Published ${tagsToPublish.length} tags to video!`);
         } catch (error) {
             console.error('Failed to publish tags:', error);
-            alert('Failed to publish tags. Please try again.');
+            toast.error('Failed to publish tags. Please try again.');
         } finally {
             setIsPublishing(false);
         }

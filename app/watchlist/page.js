@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import Layout from '@/components/Layout'
 import useAuth from '@/hooks/useAuth'
 import { Storage } from '@/lib/storage'
@@ -102,24 +103,38 @@ export default function WatchlistPage() {
     setActivity(recentActivity)
   }
 
-  const handleRemove = async (id) => {
-    if (!confirm('Remove from watchlist?')) return
-    
+  const handleRemove = (id) => {
+    const creator = creators.find((c) => c.id === id)
+    toast(`Remove ${creator?.name || 'competitor'}?`, {
+      description: 'Remove this channel from your watchlist?',
+      action: {
+        label: 'Remove',
+        onClick: () => executeRemove(id),
+      },
+    })
+  }
+
+  const executeRemove = async (id) => {
     if (user?.id) {
       try {
-        const res = await fetch(`/api/watchlists?creator_id=${id}&all=true`, { method: 'DELETE' });
+        const res = await fetch(`/api/watchlists?creator_id=${id}&all=true`, {
+          method: 'DELETE',
+        })
         if (res.ok) {
           const updated = creators.filter((c) => c.id !== id)
           setCreators(updated)
           Storage.set('sa_creators', updated)
+          toast.success('Removed from watchlist')
         }
       } catch (error) {
-        console.error('Error removing channel from watchlist:', error);
+        console.error('Error removing channel from watchlist:', error)
+        toast.error('Failed to remove from watchlist')
       }
     } else {
       const updated = creators.filter((c) => c.id !== id)
       setCreators(updated)
       Storage.set('sa_creators', updated)
+      toast.success('Removed from watchlist')
     }
   }
 
@@ -142,7 +157,7 @@ export default function WatchlistPage() {
     if (!notificationsEnabled) {
       const granted = await requestNotificationPermission()
       if (!granted) {
-        alert('Please enable notifications to receive alerts')
+        toast.warning('Please enable notifications to receive alerts')
         return
       }
       setNotificationsEnabled(true)
@@ -158,17 +173,15 @@ export default function WatchlistPage() {
             showCompetitorAlert(result.creator, video)
           })
         })
-        alert(
-          `Found ${results.reduce((sum, r) => sum + r.newVideos.length, 0)} new videos!`,
-        )
+        toast.success(`Found ${results.reduce((sum, r) => sum + r.newVideos.length, 0)} new videos!`)
       } else {
-        alert('No new videos found')
+        toast.info('No new videos found')
       }
 
       loadActivity()
     } catch (error) {
       console.error('Error checking for updates:', error)
-      alert('Error checking for updates')
+      toast.error('Error checking for updates')
     } finally {
       setChecking(false)
     }

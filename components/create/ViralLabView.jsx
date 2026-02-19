@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import posthog from 'posthog-js';
 
 export default function ViralLabView() {
@@ -38,7 +39,7 @@ export default function ViralLabView() {
         } catch (e) {
             console.error(e);
             posthog.captureException(e);
-            alert('Failed to generate script. Ensure API keys are set.');
+            toast.error('Failed to generate script. Ensure API keys are set.');
         } finally {
             setLoading(false);
         }

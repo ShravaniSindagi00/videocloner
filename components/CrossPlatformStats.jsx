@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { VideoMatcher } from '@/lib/video-matcher';
 import { Storage } from '@/lib/storage';
 import { TikTok } from '@/lib/tiktok';
@@ -146,33 +147,46 @@ export default function CrossPlatformStats({ video }) {
                 linkedAt: new Date().toISOString()
             };
 
-            VideoMatcher.addManualLink(video.id, linkData);
             loadMatches();
             setManualLinkUrl('');
             setShowLinkInput(null);
 
         } catch (e) {
-            alert('Failed to link video: ' + e.message);
+            toast.error('Failed to link video: ' + e.message);
         } finally {
             setLoading(false);
         }
     };
 
     const removeLink = (variantId, isManual) => {
-        if (!confirm('Remove this linked video?')) return;
+        toast('Remove this linked video?', {
+            description: 'Are you sure you want to remove this linked video from the performance comparison?',
+            action: {
+                label: 'Remove',
+                onClick: () => executeRemoveLink(variantId, isManual)
+            }
+        });
+    }
 
-        if (isManual) {
-            VideoMatcher.removeManualLink(video.id, variantId);
-        } else {
-            // If it's auto-detected, we blacklist it so it doesn't show up again
-            VideoMatcher.blacklistVariant(video.id, variantId);
+    const executeRemoveLink = (variantId, isManual) => {
+        try {
+            if (isManual) {
+                VideoMatcher.removeManualLink(video.id, variantId);
+            } else {
+                // If it's auto-detected, we blacklist it so it doesn't show up again
+                VideoMatcher.blacklistVariant(video.id, variantId);
+            }
+            loadMatches();
+            toast.success('Linked video removed');
+        } catch (error) {
+            console.error('Failed to remove link:', error);
+            toast.error('Failed to remove link');
         }
-        loadMatches();
     }
 
     const handleAutoScan = async (platform) => {
         if (!scanHandle) {
-            alert('Please enter a handle to scan');
+            toast.warning('Please enter a handle to scan');
             return;
         }
         setLoading(true);
@@ -203,11 +217,13 @@ export default function CrossPlatformStats({ video }) {
             if (data.matches && data.matches.length > 0) {
                 setScanResults(data.matches);
             } else {
-                alert('No matches found. Try a different handle or check the console for errors.');
+                toast.info('No matches found', {
+                    description: 'Try a different handle or check the console for errors.'
+                });
             }
         } catch (e) {
             console.error('[CrossPlatformStats] Auto scan error:', e);
-            alert('Scan failed: ' + e.message);
+            toast.error('Scan failed: ' + e.message);
         } finally {
             setLoading(false);
             setScanPlatform(null);

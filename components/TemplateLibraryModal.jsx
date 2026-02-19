@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { getAllTemplatesWithCustom, getCategories, searchTemplates, getTemplateById } from '@/lib/template-library';
 import { saveIdea } from '@/lib/idea-inbox';
 
@@ -28,12 +29,14 @@ export default function TemplateLibraryModal({ isOpen, onClose }) {
             tags: [template.category, 'template']
         });
 
-        alert(`✅ "${template.title}" saved to Idea Inbox!\n\nGo to Drafts to customize it.`);
+        toast.success(`"${template.title}" saved to Idea Inbox!`, {
+            description: "Go to Drafts to customize it."
+        });
     };
 
     const handleCopyTemplate = (template) => {
         navigator.clipboard.writeText(template.template);
-        alert('✅ Template copied to clipboard!');
+        toast.success('Template copied to clipboard!');
     };
 
     if (!isOpen) return null;

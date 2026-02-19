@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Layout from '@/components/Layout'
 import { Storage } from '@/lib/storage'
+import { toast } from 'sonner'
 
 const BRAND_KIT_KEY = 'sa_brand_kit'
 
@@ -91,14 +92,24 @@ export default function BrandKitPage() {
     setTimeout(() => {
       setSaving(false)
       setHasChanges(false)
+      toast.success('Brand kit saved successfully')
     }, 500)
   }
 
   const handleReset = () => {
-    if (confirm('Reset brand kit to defaults?')) {
-      setBrandKit(defaultBrandKit)
-      setHasChanges(true)
-    }
+    toast('Reset brand kit?', {
+      description: 'Are you sure you want to reset your brand kit to defaults? This cannot be undone.',
+      action: {
+        label: 'Reset',
+        onClick: executeReset
+      }
+    });
+  }
+
+  const executeReset = () => {
+    setBrandKit(defaultBrandKit)
+    setHasChanges(true)
+    toast.success('Brand kit reset to defaults')
   }
 
   const captionStyles = [
