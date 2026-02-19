@@ -82,6 +82,26 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
         }
     };
 
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 10;
+
+    // Reset page when filters or results change
+    useState(() => {
+        setCurrentPage(1);
+    }, [results, platformFilter, minFollowers]);
+
+    const totalPages = Math.ceil(filteredResults.length / itemsPerPage);
+    const paginatedResults = filteredResults.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
+
+    const handlePageChange = (page) => {
+        setCurrentPage(page);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
     return (
         <div>
             {/* Results header */}
@@ -109,7 +129,7 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
                 </div>
 
                 <p style={{ color: '#6b7280', fontSize: '14px', marginTop: '4px' }}>
-                    Found {results.length} creators matching your criteria
+                    Found {filteredResults.length} creators matching your criteria
                 </p>
             </div>
 
@@ -261,17 +281,85 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
 
             {/* Results */}
             {filteredResults.length > 0 ? (
-                <div style={styles.resultsList}>
-                    {filteredResults.map((channel) => (
-                        <ChannelCard
-                            key={channel.id || `${channel.platform}-${channel.name}`}
-                            channel={channel}
-                            onAdd={onAdd}
-                            isAdded={addedChannels[channel.id]}
-                            onFindSimilar={() => onFindSimilar(channel)}
-                        />
-                    ))}
-                </div>
+                <>
+                    <div style={styles.resultsList}>
+                        {paginatedResults.map((channel) => (
+                            <ChannelCard
+                                key={channel.id || `${channel.platform}-${channel.name}`}
+                                channel={channel}
+                                onAdd={onAdd}
+                                isAdded={addedChannels[channel.id]}
+                                onFindSimilar={() => onFindSimilar(channel)}
+                            />
+                        ))}
+                    </div>
+
+                    {/* Pagination Controls */}
+                    {totalPages > 1 && (
+                        <div style={{
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            gap: '0.5rem',
+                            marginTop: '2rem',
+                            padding: '1rem'
+                        }}>
+                            <button
+                                onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
+                                disabled={currentPage === 1}
+                                style={{
+                                    padding: '0.5rem 1rem',
+                                    borderRadius: '0.5rem',
+                                    backgroundColor: currentPage === 1 ? '#f3f4f6' : 'white',
+                                    color: currentPage === 1 ? '#9ca3af' : '#111827',
+                                    border: '1px solid #e5e7eb',
+                                    cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
+                                    fontWeight: '600',
+                                    fontSize: '0.875rem'
+                                }}
+                            >
+                                Previous
+                            </button>
+
+                            {[...Array(totalPages)].map((_, i) => (
+                                <button
+                                    key={i + 1}
+                                    onClick={() => handlePageChange(i + 1)}
+                                    style={{
+                                        width: '2.5rem',
+                                        height: '2.5rem',
+                                        borderRadius: '0.5rem',
+                                        backgroundColor: currentPage === i + 1 ? '#3b82f6' : 'white',
+                                        color: currentPage === i + 1 ? 'white' : '#4b5563',
+                                        border: currentPage === i + 1 ? 'none' : '1px solid #e5e7eb',
+                                        cursor: 'pointer',
+                                        fontWeight: '600',
+                                        fontSize: '0.875rem'
+                                    }}
+                                >
+                                    {i + 1}
+                                </button>
+                            ))}
+
+                            <button
+                                onClick={() => handlePageChange(Math.min(totalPages, currentPage + 1))}
+                                disabled={currentPage === totalPages}
+                                style={{
+                                    padding: '0.5rem 1rem',
+                                    borderRadius: '0.5rem',
+                                    backgroundColor: currentPage === totalPages ? '#f3f4f6' : 'white',
+                                    color: currentPage === totalPages ? '#9ca3af' : '#111827',
+                                    border: '1px solid #e5e7eb',
+                                    cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
+                                    fontWeight: '600',
+                                    fontSize: '0.875rem'
+                                }}
+                            >
+                                Next
+                            </button>
+                        </div>
+                    )}
+                </>
             ) : (
                 <div style={styles.emptyState}>
                     <h3 style={styles.emptyTitle}>
