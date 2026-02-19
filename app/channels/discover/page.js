@@ -91,19 +91,19 @@ export default function DiscoverChannelsPage() {
         setResults([]);
 
         try {
-            // Use Unified Search with Smart Discovery Mode (OSINT)
-            const data = await YouTube.unifiedSearch(query, 'smart');
+            // Use Perplexity AI-powered discovery (single system)
+            const data = await YouTube.unifiedSearch(query, 'perplexity');
 
             console.log(data,
                 "data"
             );
 
             if (data && data.results) {
-                // Enhance with topics if missing
+                // Perplexity returns topics directly; fall back to extractTopics only if missing
                 const enhancedResults = data.results.map(ch => ({
                     ...ch,
                     bio: ch.description || 'No description available',
-                    topics: extractTopics(ch.description || '', query)
+                    topics: (ch.topics && ch.topics.length > 0) ? ch.topics : extractTopics(ch.description || '', query)
                 }));
                 setResults(enhancedResults);
             } else {
@@ -163,9 +163,9 @@ export default function DiscoverChannelsPage() {
 
                     // Automatically add to platform-specific watchlist
                     let watchlistName = newCreator.platform.toLowerCase() === 'youtube' ? 'YouTube' :
-                                       newCreator.platform.toLowerCase() === 'tiktok' ? 'TikTok' :
-                                       newCreator.platform.charAt(0).toUpperCase() + newCreator.platform.slice(1);
-                    
+                        newCreator.platform.toLowerCase() === 'tiktok' ? 'TikTok' :
+                            newCreator.platform.charAt(0).toUpperCase() + newCreator.platform.slice(1);
+
                     try {
                         const wlRes = await fetch('/api/watchlists');
                         if (wlRes.ok) {
@@ -254,8 +254,8 @@ export default function DiscoverChannelsPage() {
             // Artificial delay for UX
             await new Promise(r => setTimeout(r, 600));
 
-            // Unified Search for lookalikes
-            const data = await YouTube.unifiedSearch(similarQuery);
+            // Unified Search for lookalikes via Perplexity
+            const data = await YouTube.unifiedSearch(similarQuery, 'perplexity');
 
             if (data && data.results) {
                 const enhancedResults = data.results.map(ch => ({

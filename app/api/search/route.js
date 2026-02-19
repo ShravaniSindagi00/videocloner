@@ -1,6 +1,7 @@
 import { parseQuery } from '@/lib/search/queryParser';
 import { generateSerperQueries, generateModashQuery } from '@/lib/search/queryGenerator';
 import { parseSerperResults, generateAvatarPlaceholder, parseModashResults } from '@/lib/search/serperParser';
+import { perplexity } from '@/lib/perplexity';
 
 const SERPER_API_KEY = process.env.SERPER_API_KEY;
 const SCRAPECREATORS_API_KEY = process.env.SCRAPECREATORS_API_KEY;
@@ -8,7 +9,7 @@ const SCRAPECREATORS_API_KEY = process.env.SCRAPECREATORS_API_KEY;
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q');
-    const mode = searchParams.get('mode'); // 'smart' = Serper, 'enhanced' = Modash, 'direct' = handle lookup
+    const mode = searchParams.get('mode'); // 'perplexity' = AI discovery, 'smart' = Serper, 'enhanced' = Modash, 'direct' = handle lookup
 
     if (!query) {
         return Response.json({ error: 'Query parameter required' }, { status: 400 });
@@ -21,6 +22,160 @@ export async function GET(request) {
     const allProfiles = [];
     const errors = [];
     let modashListings = [];
+
+    if (mode === 'perplexity') {
+        // ============================================
+        // PERPLEXITY AI-POWERED DISCOVERY (Single System)
+        // + Lightweight Verification for real avatars & accurate stats
+        // ============================================
+
+        const PERPLEXITY_API_KEY = process.env.PERPLEXITY_API_KEY;
+        if (!PERPLEXITY_API_KEY) {
+            console.warn('[Search] PERPLEXITY_API_KEY not set, falling back to smart mode');
+        } else {
+            try {
+                console.log(`[Search] Using Perplexity discovery for: "${query}"`);
+
+                // Run parallel searches for each platform to maximize results
+                const platforms = ['youtube', 'instagram', 'tiktok'];
+                const searchPromises = platforms.map(p => perplexity.discoverCreators(query, p, parsedQuery.location));
+
+                const results = await Promise.allSettled(searchPromises);
+
+                let allCreators = [];
+                let allCitations = [];
+
+                results.forEach((result, index) => {
+                    if (result.status === 'fulfilled') {
+                        allCreators.push(...result.value.creators);
+                        allCitations.push(...result.value.citations);
+                    } else {
+                        console.error(`[Search] Perplexity failed for ${platforms[index]}:`, result.reason);
+                    }
+                });
+
+                // Deduplicate by ID (platform-handle)
+                const uniqueCreators = Array.from(new Map(allCreators.map(item => [item.id, item])).values());
+
+                console.log(`[Search] Perplexity returned ${uniqueCreators.length} unique creators (from ${allCreators.length} total), ${allCitations.length} citations`);
+
+                // ── Lightweight Verification Pass ──
+                // Limit verification to top 50 to avoid massive API spikes if result count is huge
+                const creatorsToVerify = uniqueCreators.slice(0, 50);
+
+                // For each creator, try to fetch real avatar + accurate stats.
+                // If enrichment fails for any creator, we keep Perplexity's data (no discard).
+                const enrichmentPromises = creatorsToVerify.map(async (profile) => {
+                    try {
+                        if (profile.platform === 'instagram') {
+                            const enriched = await enrichInstagramProfile(profile.handle);
+                            if (enriched) {
+                                profile.followers = enriched.followers || profile.followers;
+                                profile.avatar = enriched.avatar || profile.avatar;
+                                profile.name = enriched.name || profile.name;
+
+                                // Only overwrite description if Perplexity didn't give us a rich analysis
+                                if (!profile.attributes?.description && enriched.description && enriched.description.length > 20) {
+                                    profile.description = enriched.description;
+                                }
+
+                                profile.id = enriched.id || profile.id;
+                                profile.provenance = 'perplexity+verified';
+                            }
+                        } else if (profile.platform === 'tiktok') {
+                            const enriched = await enrichTikTokProfile(profile.handle);
+                            if (enriched) {
+                                profile.followers = enriched.followers || profile.followers;
+                                profile.avatar = enriched.avatar || profile.avatar;
+                                profile.name = enriched.name || profile.name;
+
+                                if (!profile.attributes?.description && enriched.description && enriched.description.length > 20) {
+                                    profile.description = enriched.description;
+                                }
+
+                                profile.id = enriched.id || profile.id;
+                                profile.provenance = 'perplexity+verified';
+                            }
+                        } else if (profile.platform === 'youtube') {
+                            const enriched = await enrichYouTubeChannel(profile.handle);
+                            if (enriched) {
+                                profile.followers = enriched.subscribers || profile.followers;
+                                profile.views = enriched.viewCount || profile.views;
+                                profile.avatar = enriched.avatar || profile.avatar;
+                                profile.name = enriched.name || profile.name;
+
+                                if (!profile.attributes?.description && enriched.description && enriched.description.length > 20) {
+                                    profile.description = enriched.description;
+                                }
+
+                                profile.id = enriched.id || profile.id;
+                                profile.provenance = 'perplexity+verified';
+                            }
+                        }
+                    } catch (e) {
+                        // Enrichment failed — keep Perplexity's data as-is
+                        console.log(`[Enrich] Skipping ${profile.handle} (${profile.platform}): ${e.message}`);
+                    }
+
+                    // Ensure avatar placeholder if still missing after enrichment
+                    if (!profile.avatar) {
+                        profile.avatar = generateAvatarPlaceholder(profile.handle, profile.platform);
+                    }
+                });
+
+                await Promise.all(enrichmentPromises);
+
+                // Ensure avatar placeholders for ALL creators (even those skipped by verification)
+                uniqueCreators.forEach(c => {
+                    if (!c.avatar) {
+                        c.avatar = generateAvatarPlaceholder(c.handle, c.platform);
+                    }
+                });
+
+                // Sort by followers
+                uniqueCreators.sort((a, b) => (b.followers || 0) - (a.followers || 0));
+
+                // Group by platform
+                const byPlatform = {
+                    instagram: uniqueCreators.filter(p => p.platform === 'instagram'),
+                    tiktok: uniqueCreators.filter(p => p.platform === 'tiktok'),
+                    youtube: uniqueCreators.filter(p => p.platform === 'youtube')
+                };
+
+                const verifiedCount = uniqueCreators.filter(c => c.provenance === 'perplexity+verified').length;
+                console.log(`[Search] Verification complete: ${verifiedCount}/${uniqueCreators.length} verified`);
+
+                return Response.json({
+                    results: uniqueCreators,
+                    byPlatform,
+                    modashListings: [],
+                    meta: {
+                        query,
+                        parsedQuery: {
+                            topic: parsedQuery.topic,
+                            location: parsedQuery.location,
+                            hasLocation: parsedQuery.hasLocation
+                        },
+                        count: uniqueCreators.length,
+                        breakdown: {
+                            instagram: byPlatform.instagram.length,
+                            tiktok: byPlatform.tiktok.length,
+                            youtube: byPlatform.youtube.length,
+                            modash: 0
+                        },
+                        verified: verifiedCount,
+                        citations: allCitations,
+                        errors: [],
+                        mode: 'perplexity'
+                    }
+                });
+            } catch (e) {
+                console.error('[Search] Perplexity discovery failed, falling back to Serper:', e.message);
+                errors.push(`perplexity: ${e.message}`);
+                // Fall through to smart mode below
+            }
+        }
+    }
 
     if (mode === 'enhanced') {
         // ============================================
