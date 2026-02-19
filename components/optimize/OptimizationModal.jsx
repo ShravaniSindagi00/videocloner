@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { ViralAnalysis } from '@/lib/viralAnalysis';
 
 export default function OptimizationModal({ video, onClose }) {
@@ -87,7 +88,7 @@ export default function OptimizationModal({ video, onClose }) {
         setIsSaving(true);
         // Simulate save
         await new Promise(r => setTimeout(r, 1000));
-        alert('Changes saved successfully!');
+        toast.success('Changes saved successfully!');
         setIsSaving(false);
         onClose();
     };

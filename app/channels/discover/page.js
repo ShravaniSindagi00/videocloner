@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import Layout from '@/components/Layout';
 import { YouTube } from '@/lib/youtube';
 import { Instagram } from '@/lib/instagram';
@@ -111,7 +112,7 @@ export default function DiscoverChannelsPage() {
             }
         } catch (error) {
             console.error("Search failed:", error);
-            alert("Failed to search. Please try again.");
+            toast.error("Failed to search. Please try again.");
             setResults([]);
         } finally {
             setHasSearched(true);
@@ -226,7 +227,7 @@ export default function DiscoverChannelsPage() {
             console.error("Ingestion failed", e);
             // Revert state or show error? For now, revert to not added so user can retry
             // Or keep as error state
-            alert(`Failed to sync videos: ${e.message}`);
+            toast.error(`Failed to sync videos: ${e.message}`);
             setAddedChannels(prev => {
                 const copy = { ...prev };
                 delete copy[channel.id];

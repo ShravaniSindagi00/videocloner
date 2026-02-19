@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import ResearchDisplay from '@/components/scripts/ResearchDisplay.jsx';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
+import { toast } from 'sonner';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import DOMPurify from 'dompurify';
@@ -80,27 +81,33 @@ export default function ScriptEditorPage({ params }) {
             }
         } catch (error) {
             console.error('Failed to save:', error);
-            alert('Failed to save changes');
+            toast.error('Failed to save changes');
         } finally {
             setSaving(false);
         }
     };
 
-    const handleDelete = async () => {
+    const handleDelete = () => {
         if (!script) return;
+        toast(`Delete "${script.title || script.topic || 'this script'}"?`, {
+            description: 'Are you sure you want to delete this script? This action cannot be undone.',
+            action: {
+                label: 'Delete',
+                onClick: () => executeDelete()
+            }
+        });
+    };
 
-        if (!confirm('Are you sure you want to delete this script?')) {
-            return;
-        }
-
+    const executeDelete = async () => {
         try {
             await fetch(`/api/scripts/${script.id}`, {
                 method: 'DELETE'
             });
             router.push('/scripts');
+            toast.success('Script deleted successfully');
         } catch (error) {
             console.error('Failed to delete:', error);
-            alert('Failed to delete script');
+            toast.error('Failed to delete script');
         }
     };
 

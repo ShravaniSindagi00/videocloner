@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import posthog from 'posthog-js';
+import { toast } from 'sonner';
 
 import Layout from '@/components/Layout';
 import Dashboard from '@/components/Dashboard';
@@ -269,9 +270,18 @@ export default function HomeClient() {
   }, [pendingCreators.length, user?.id]);
 
   // ✅ UPDATED: Add channel (ONLY creators POST, backend triggers sync)
-  const handleRemoveChannel = async (channelId) => {
-    if (!confirm('Are you sure you want to remove this channel?')) return;
+  const handleRemoveChannel = (channelId) => {
+    const removedChannel = creators.find((c) => c.id === channelId);
+    toast(`Remove ${removedChannel?.name || 'this channel'}?`, {
+      description: 'Are you sure you want to remove this channel?',
+      action: {
+        label: 'Remove',
+        onClick: () => executeRemoveChannel(channelId)
+      }
+    });
+  };
 
+  const executeRemoveChannel = async (channelId) => {
     const removedChannel = creators.find((c) => c.id === channelId);
 
     try {
@@ -311,8 +321,9 @@ export default function HomeClient() {
       const updatedVideos = videos.filter((v) => v.creatorId !== channelId);
       setVideos(updatedVideos);
       Storage.set('sa_videos', updatedVideos);
+      toast.success('Channel removed successfully');
     } catch (e) {
-      alert('Error removing channel: ' + e.message);
+      toast.error('Error removing channel: ' + e.message);
     }
   };
 

@@ -6,6 +6,7 @@ import ScoreGauge from '../ui/ScoreGauge';
 import { Storage } from '@/lib/storage';
 import AudienceInsights from './AudienceInsights';
 import { SmartFeedContent } from '../feed/SmartFeedView';
+import { toast } from 'sonner';
 
 export default function ChannelAuditView({ initialTab = 'overview' }) {
     const [data, setData] = useState(null);
@@ -72,6 +73,28 @@ export default function ChannelAuditView({ initialTab = 'overview' }) {
     };
 
     const [activeTab, setActiveTab] = useState(initialTab);
+
+    const handleDisconnect = () => {
+        toast('Disconnect YouTube channel?', {
+            description: 'Are you sure you want to disconnect your YouTube channel? You will need to re-authenticate to see your audit data.',
+            action: {
+                label: 'Disconnect',
+                onClick: executeDisconnect
+            }
+        });
+    };
+
+    const executeDisconnect = () => {
+        try {
+            // Clear cookie via API or client-side if possible
+            document.cookie = 'yt_access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+            toast.success('Disconnected successfully');
+            setTimeout(() => window.location.reload(), 1000);
+        } catch (error) {
+            console.error('Failed to disconnect:', error);
+            toast.error('Failed to disconnect');
+        }
+    };
 
     if (loading) {
         return (
@@ -147,14 +170,7 @@ export default function ChannelAuditView({ initialTab = 'overview' }) {
                     </div>
                 </div>
                 <button
-                    onClick={async () => {
-                        if (confirm('Are you sure you want to disconnect your YouTube channel?')) {
-                            // Clear cookie via API or client-side if possible (cookies().set not avail in client)
-                            // We use a server action or just a fetch to a logout route, but simpler here:
-                            document.cookie = 'yt_access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;';
-                            window.location.reload();
-                        }
-                    }}
+                    onClick={handleDisconnect}
                     style={{
                         padding: '8px 16px',
                         fontSize: '13px',

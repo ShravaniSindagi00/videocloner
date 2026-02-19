@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 export default function TitleSuggestionCard({ video, onApply, onDismiss }) {
     const [isRegenerating, setIsRegenerating] = useState(false);
@@ -94,10 +95,10 @@ export default function TitleSuggestionCard({ video, onApply, onDismiss }) {
                 onApply(video.id, suggestedTitle);
             }
 
-            alert(`Title updated to: "${suggestedTitle}"`);
+            toast.success(`Title updated to: "${suggestedTitle}"`);
         } catch (error) {
             console.error('Failed to apply title:', error);
-            alert('Failed to apply title. Please try again.');
+            toast.error('Failed to apply title. Please try again.');
         } finally {
             setIsApplying(false);
         }

@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 
 export default function ScriptGenerator({ onGenerate }) {
     const [topic, setTopic] = useState('');
@@ -46,7 +47,7 @@ export default function ScriptGenerator({ onGenerate }) {
             setGeneratedScript(data.script || data.result);
         } catch (e) {
             console.error(e);
-            alert('Failed to generate script. Ensure API keys are set.');
+            toast.error('Failed to generate script. Ensure API keys are set.');
         } finally {
             setLoading(false);
         }

@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Input } from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Layout from '@/components/Layout';
+import { toast } from 'sonner';
 
 export default function TranscriberLab() {
     const [url, setUrl] = useState('');
@@ -43,7 +44,7 @@ export default function TranscriberLab() {
 
     const copyToClipboard = () => {
         navigator.clipboard.writeText(transcript);
-        alert('Copied to clipboard!');
+        toast.success('Copied to clipboard!');
     };
 
     return (

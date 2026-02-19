@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { Storage } from '@/lib/storage';
 import { db } from '@/lib/db';
 import useAuth from '@/hooks/useAuth';
@@ -95,11 +96,11 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
                     }
                 });
             } else {
-                alert(result.error || 'Failed to generate script');
+                toast.error(result.error || 'Failed to generate script');
             }
         } catch (error) {
             console.error('Generation Error:', error);
-            alert('Something went wrong. Please try again.');
+            toast.error('Something went wrong. Please try again.');
         } finally {
             setLoading(false);
         }

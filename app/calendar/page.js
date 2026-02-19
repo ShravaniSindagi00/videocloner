@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { toast } from 'sonner'
 import Layout from '@/components/Layout'
 import { Storage } from '@/lib/storage'
 import {
@@ -180,9 +181,23 @@ function CalendarContent() {
   }
 
   const handleDeletePost = (postId) => {
-    if (confirm('Delete this post?')) {
+    toast('Delete this post?', {
+      description: 'Are you sure you want to permanently delete this post from your calendar?',
+      action: {
+        label: 'Delete',
+        onClick: () => executeDeletePost(postId)
+      }
+    });
+  }
+
+  const executeDeletePost = (postId) => {
+    try {
       deletePost(postId)
       loadMonthData()
+      toast.success('Post deleted successfully')
+    } catch (error) {
+      console.error('Failed to delete post:', error)
+      toast.error('Failed to delete post')
     }
   }
 
@@ -619,7 +634,7 @@ function PostModal({
   const handleSubmit = (e) => {
     e.preventDefault()
     if (!formData.title || !formData.scheduledDate) {
-      alert('Please fill in title and date')
+      toast.warning('Please fill in title and date')
       return
     }
     onSave(formData)

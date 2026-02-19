@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import posthog from 'posthog-js'
+import { toast } from 'sonner'
 
 export default function SettingsModal({ isOpen, onClose, settings, onSave }) {
   const [viralThreshold, setViralThreshold] = useState(settings.viralThreshold)
@@ -24,7 +25,7 @@ export default function SettingsModal({ isOpen, onClose, settings, onSave }) {
 
   const handleSave = () => {
     if (viralThreshold < 1.0 || viralThreshold > 10.0) {
-      alert('Viral threshold must be between 1.0 and 10.0')
+      toast.warning('Viral threshold must be between 1.0 and 10.0')
       return
     }
 
@@ -37,7 +38,7 @@ export default function SettingsModal({ isOpen, onClose, settings, onSave }) {
     })
 
     onSave({ viralThreshold, viralMinViews })
-    alert('Settings updated. Analytics have been recalculated.')
+    toast.success('Settings updated. Analytics have been recalculated.')
   }
 
   return (

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 export default function CreativeBrief({ video, isOpen, onClose }) {
     if (!isOpen) return null;
@@ -53,7 +54,7 @@ NOTES:
 - Reference Video ID: ${video.id}
     `;
         navigator.clipboard.writeText(briefText);
-        alert('Brief copied to clipboard!');
+        toast.success('Brief copied to clipboard!');
     };
 
     return (

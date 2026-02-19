@@ -4,6 +4,7 @@ import { formatNumber, determineGenre } from '@/lib/utils'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useMemo, useEffect } from 'react'
+import { toast } from 'sonner'
 import CreatorModal from './channels/CreatorModal'
 import { Storage } from '@/lib/storage'
 import useAuth from '@/hooks/useAuth'
@@ -272,14 +273,14 @@ export default function Channels({
 
           // Refresh watchlists from database
           await fetchWatchlists()
-          alert(`Added ${creator.name} to ${listName}`)
+          toast.success(`Added ${creator.name} to ${listName}`)
         } catch (err) {
           console.error('Error saving to database:', err)
-          alert('Failed to add to watchlist. Please try again.')
+          toast.error('Failed to add to watchlist. Please try again.')
         }
       }
     } else {
-      alert(`${creator.name} is already in ${listName}`)
+      toast.info(`${creator.name} is already in ${listName}`)
     }
     setSelectedCreator(null)
   }

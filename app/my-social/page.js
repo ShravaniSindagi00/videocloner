@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import Layout from '@/components/Layout';
 import { Storage } from '@/lib/storage';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
@@ -86,17 +87,13 @@ export default function MySocialPage() {
 
     const toggleConnection = (platform) => {
         if (connections[platform]) {
-            if (!confirm(`Disconnect your ${platform} account?`)) return;
-            const updated = { ...connections, [platform]: false };
-            const updatedStats = { ...realStats };
-            delete updatedStats[platform];
-
-            setConnections(updated);
-            setRealStats(updatedStats);
-            Storage.set('sa_connections', updated);
-            Storage.set('sa_real_stats', updatedStats);
-
-            if (!Object.values(updated).some(Boolean)) setShowAnalytics(false);
+            toast(`Disconnect your ${platform} account?`, {
+                description: `Are you sure you want to disconnect your ${platform} account? This will stop tracking your performance for ${platform}.`,
+                action: {
+                    label: 'Disconnect',
+                    onClick: () => executeDisconnect(platform)
+                }
+            });
         } else {
             // Show handle input modal
             setCurrentPlatform(platform);
@@ -105,9 +102,23 @@ export default function MySocialPage() {
         }
     };
 
+    const executeDisconnect = (platform) => {
+        const updated = { ...connections, [platform]: false };
+        const updatedStats = { ...realStats };
+        delete updatedStats[platform];
+
+        setConnections(updated);
+        setRealStats(updatedStats);
+        Storage.set('sa_connections', updated);
+        Storage.set('sa_real_stats', updatedStats);
+
+        if (!Object.values(updated).some(Boolean)) setShowAnalytics(false);
+        toast.success(`Disconnected ${platform} account`);
+    };
+
     const handleFetchStats = async () => {
         if (!handleInput.trim()) {
-            alert('Please enter your username/handle');
+            toast.warning('Please enter your username/handle');
             return;
         }
 
@@ -147,10 +158,10 @@ export default function MySocialPage() {
                 Storage.set('sa_stats_history', updatedHistory);
 
                 setShowAnalytics(true);
-                alert(`✅ Successfully connected ${currentPlatform}!`);
+                toast.success(`Successfully connected ${currentPlatform}!`);
             } else {
                 console.error('❌ [Frontend] API returned error:', data.error);
-                alert(`Failed to fetch stats: ${data.error}`);
+                toast.error(`Failed to fetch stats: ${data.error}`);
             }
         } catch (error) {
             console.error('💥 [Frontend] Fetch error:', error);
@@ -158,7 +169,7 @@ export default function MySocialPage() {
                 message: error.message,
                 stack: error.stack
             });
-            alert('Error fetching stats. Please try again.');
+            toast.error('Error fetching stats. Please try again.');
         } finally {
             setLoadingPlatform(null);
             setCurrentPlatform(null);
@@ -169,7 +180,7 @@ export default function MySocialPage() {
         const connectedPlatforms = Object.entries(connections).filter(([_, connected]) => connected).map(([platform]) => platform);
 
         if (connectedPlatforms.length === 0) {
-            alert('No platforms connected. Please connect at least one platform first.');
+            toast.warning('No platforms connected. Please connect at least one platform first.');
             return;
         }
 
@@ -209,9 +220,9 @@ export default function MySocialPage() {
             setStatsHistory(updatedHistory);
             Storage.set('sa_stats_history', updatedHistory);
 
-            alert(`✅ Refreshed stats for ${successCount} platform(s)!`);
+            toast.success(`Refreshed stats for ${successCount} platform(s)!`);
         } else {
-            alert('Failed to refresh stats. Please try again.');
+            toast.error('Failed to refresh stats. Please try again.');
         }
 
         setRefreshing(false);

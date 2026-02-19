@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import posthog from 'posthog-js';
+import { toast } from 'sonner';
 import { YouTube } from '@/lib/youtube';
 import { TikTok } from '@/lib/tiktok';
 import { Instagram } from '@/lib/instagram';
@@ -21,7 +22,7 @@ export default function useAddChannel(onSuccess) {
         if (!handle) {
             const err = 'Invalid input. Please enter a valid username or URL.';
             setError(err);
-            alert(err);
+            toast.error(err);
             return;
         }
 
@@ -30,7 +31,7 @@ export default function useAddChannel(onSuccess) {
         if (!deduction.success) {
             const err = deduction.error || `Insufficient tokens. You need ${deduction.required} tokens.`;
             setError(err);
-            alert(err);
+            toast.warning(err);
             return;
         }
 
@@ -192,7 +193,7 @@ export default function useAddChannel(onSuccess) {
                 setPendingCreators(prev => prev.filter(p => (resolvedCreatorId && p.id !== resolvedCreatorId) && p.handle !== handle));
             }
             setError(e.message);
-            alert('Error adding channel: ' + e.message);
+            toast.error('Error adding channel: ' + e.message);
         } finally {
             setLoading(false);
         }
