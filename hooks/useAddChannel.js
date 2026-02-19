@@ -26,19 +26,6 @@ export default function useAddChannel(onSuccess) {
             return;
         }
 
-        // Deduct tokens
-        const deduction = await deductTokens('ADD_CREATOR');
-        if (!deduction.success) {
-            const err = deduction.error || `Insufficient tokens. You need ${deduction.required} tokens.`;
-            setError(err);
-            toast.warning(err);
-            return;
-        }
-
-        if (deduction.newBalance !== undefined) {
-            setBalance(deduction.newBalance);
-        }
-
         setLoading(true);
         setError(null);
 
@@ -61,8 +48,16 @@ export default function useAddChannel(onSuccess) {
 
             if (platform === 'youtube') {
                 creator = await YouTube.resolveChannel(handle);
+                if (!creator) {
+                    if (setPendingCreators) setPendingCreators(prev => prev.filter(p => p.handle !== handle));
+                    return;
+                }
             } else if (platform === 'instagram') {
                 const profile = await Instagram.fetchProfile(handle);
+                if (!profile) {
+                    if (setPendingCreators) setPendingCreators(prev => prev.filter(p => p.handle !== handle));
+                    return;
+                }
                 creator = {
                     id: profile.creatorId,
                     name: profile.fullName || profile.username,
@@ -73,6 +68,10 @@ export default function useAddChannel(onSuccess) {
                 };
             } else if (platform === 'tiktok') {
                 const vids = await TikTok.fetchVideos(handle);
+                if (!vids) {
+                    if (setPendingCreators) setPendingCreators(prev => prev.filter(p => p.handle !== handle));
+                    return;
+                }
                 creator = {
                     id: vids?.[0]?.creatorId,
                     name: vids?.[0]?.channelTitle,
@@ -89,6 +88,22 @@ export default function useAddChannel(onSuccess) {
                     setPendingCreators(prev => prev.filter(p => p.handle !== handle));
                 }
                 throw new Error('No channel found / Creator ID missing');
+            }
+
+            // Deduct tokens ONLY after successful resolution
+            const deduction = await deductTokens('ADD_CREATOR');
+            if (!deduction.success) {
+                const err = deduction.error || `Insufficient tokens. You need ${deduction.required} tokens.`;
+                setError(err);
+                toast.warning(err);
+                if (setPendingCreators) {
+                    setPendingCreators(prev => prev.filter(p => p.handle !== handle));
+                }
+                return;
+            }
+
+            if (deduction.newBalance !== undefined) {
+                setBalance(deduction.newBalance);
             }
 
             // 2. Update/Replace Placeholder
@@ -130,6 +145,13 @@ export default function useAddChannel(onSuccess) {
 
             if (!saveRes.ok) {
                 const saveData = await saveRes.json().catch(() => ({}));
+                if (saveRes.status === 409) {
+                    toast.info(saveData?.error || 'Creator already exists in your list');
+                    if (setPendingCreators) {
+                        setPendingCreators(prev => prev.filter(p => p.handle !== handle && (!resolvedCreatorId || p.id !== resolvedCreatorId)));
+                    }
+                    return;
+                }
                 throw new Error(saveData?.error || 'Failed to add creator');
             }
 
@@ -190,7 +212,7 @@ export default function useAddChannel(onSuccess) {
         } catch (e) {
             console.error(e);
             if (setPendingCreators) {
-                setPendingCreators(prev => prev.filter(p => (resolvedCreatorId && p.id !== resolvedCreatorId) && p.handle !== handle));
+                setPendingCreators(prev => prev.filter(p => p.handle !== handle && (!resolvedCreatorId || p.id !== resolvedCreatorId)));
             }
             setError(e.message);
             toast.error('Error adding channel: ' + e.message);

@@ -82,6 +82,25 @@ export async function POST(request) {
       );
     }
 
+    // 0) Check if user is already subscribed to this creator
+    const { data: userSub, error: subErr } = await supabase
+      .from("user_creators")
+      .select("creator_id")
+      .eq("user_id", user_id)
+      .eq("creator_id", creatorId)
+      .maybeSingle();
+
+    if (subErr) {
+      return NextResponse.json({ error: subErr.message }, { status: 500 });
+    }
+
+    if (userSub) {
+      return NextResponse.json(
+        { error: "Creator already exists in your list" },
+        { status: 409 }
+      );
+    }
+
     // 1) upsert creator (preserve existing name/avatar if FE sends null)
     const { data: existing, error: existErr } = await supabase
       .from("creators")
