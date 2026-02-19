@@ -221,9 +221,6 @@ const pageLoading = authLoading || videoLoading;
     );
   }
 
-  const daysAgo = Math.floor(
-    (new Date() - new Date(displayVideo.publishedAt)) / (1000 * 60 * 60 * 24)
-  );
   const engPercent = ((displayVideo.metrics?.engagement || 0) * 100).toFixed(0);
   const useStandardImg =
     displayVideo.platform === 'tiktok' || displayVideo.platform === 'instagram';
@@ -233,7 +230,7 @@ const pageLoading = authLoading || videoLoading;
   return (
     <Layout currentView="videos" onNavigate={handleNavigate}>
       <div className="view-container" style={{ padding: '32px' }}>
-        <Header video={displayVideo} daysAgo={daysAgo} />
+        <Header video={displayVideo} />
 
         {contentLoading && (
           <div
