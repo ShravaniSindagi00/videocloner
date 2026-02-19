@@ -3,7 +3,7 @@
 Trust these instructions as the primary source of truth for working on this codebase. Only perform broad searches if information here is incomplete or encountered errors.
 
 ## Project Overview
-- **Repository**: `video-cloner` (brand name: **Emuliance**)
+- **Repository**: `video-cloner` (brand name: **Emulaince**)
 - **Description**: An AI-powered platform for video content strategy, script generation, and social media analytics. It focuses on discovering trending channels, analyzing viral content patterns, and automating the content creation workflow.
 - **Tech Stack**: 
   - **Framework**: Next.js 16 (App Router)

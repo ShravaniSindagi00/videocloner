@@ -347,7 +347,7 @@ function NavigationContent({
             <div className="nav-logo-icon" aria-hidden="true">
               <img src="/favicon.ico" alt="" />
             </div>
-            <span className="nav-logo-text nav-logo">Emuliance</span>
+            <span className="nav-logo-text nav-logo">Emulaince</span>
           </div>
           <button
             className="nav-toggle-btn"
