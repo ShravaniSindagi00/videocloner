@@ -8,8 +8,6 @@ import useAuth from '@/hooks/useAuth'
 import { Storage } from '@/lib/storage'
 import { formatNumber, extractHandleFromUrl } from '@/lib/utils'
 import {
-  getAlertConfig,
-  setAlertConfig,
   getRecentActivity,
   pollAllChannels,
 } from '@/lib/competitor-monitor'
@@ -46,34 +44,38 @@ export default function WatchlistPage() {
   const fetchCreators = async () => {
     if (!user?.id) return
     try {
-      // 1. Fetch all creators for this user
-      const creatorsRes = await fetch(`/api/creators?userId=${user.id}`);
-      if (!creatorsRes.ok) throw new Error('Failed to fetch creators');
-      const creatorsData = await creatorsRes.json();
-
-      // 2. Fetch all watchlist entries for this user
+      // 1. Fetch watchlist entries to get the creator IDs we care about
       const watchlistRes = await fetch('/api/watchlists');
       if (!watchlistRes.ok) throw new Error('Failed to fetch watchlists');
       const watchlistData = await watchlistRes.json();
 
-      // 3. Create a set of creator IDs that are in at least one watchlist
-      const watchlistedIds = new Set(watchlistData.map(item => String(item.creator_id)));
+      if (!watchlistData || watchlistData.length === 0) {
+        setCreators([]);
+        setLoading(false);
+        return;
+      }
 
-      // 4. Filter creators and format
-      const filteredCreators = creatorsData
-        .filter(c => watchlistedIds.has(String(c.id)))
-        .map(c => ({
-          id: c.id,
-          name: c.name,
-          platform: c.platform,
-          subscriberCount: c.subscriber_count,
-          avatar: c.avatar_url,
-          handle: c.handle || c.name,
-        }));
+      // 2. Build a unique set of creator IDs from the watchlist
+      const uniqueIds = [...new Set(watchlistData.map(item => String(item.creator_id)))];
 
-      setCreators(filteredCreators);
+      // 3. Fetch ONLY those creators by ID — no client-side filtering needed
+      const creatorsRes = await fetch(`/api/creators?ids=${uniqueIds.join(',')}`);
+      if (!creatorsRes.ok) throw new Error('Failed to fetch creators');
+      const creatorsData = await creatorsRes.json();
+
+      // 4. Format creators
+      const formatted = creatorsData.map(c => ({
+        id: c.id,
+        name: c.name,
+        platform: c.platform,
+        subscriberCount: c.subscriber_count,
+        avatar: c.avatar_url,
+        handle: c.handle || c.name,
+      }));
+
+      setCreators(formatted);
       // Sync local storage for faster initial load next time
-      Storage.set('sa_creators', filteredCreators);
+      Storage.set('sa_creators', formatted);
 
     } catch (error) {
       console.error('Error loading creators or watchlists:', error);
@@ -84,6 +86,7 @@ export default function WatchlistPage() {
       setLoading(false);
     }
   };
+
 
   useEffect(() => {
     if (!authLoading) {
@@ -125,6 +128,8 @@ export default function WatchlistPage() {
           setCreators(updated)
           Storage.set('sa_creators', updated)
           toast.success('Removed from watchlist')
+        } else {
+          toast.error('Failed to remove from watchlist')
         }
       } catch (error) {
         console.error('Error removing channel from watchlist:', error)
@@ -146,12 +151,7 @@ export default function WatchlistPage() {
     router.push(`/?view=${view}`)
   }
 
-  const handleToggleAlert = (creatorId) => {
-    const config = getAlertConfig(creatorId)
-    setAlertConfig(creatorId, !config.enabled)
-    // Force re-render
-    setCreators([...creators])
-  }
+  // Alert toggle removed — feature not yet implemented
 
   const handleCheckNow = async () => {
     if (!notificationsEnabled) {
@@ -186,9 +186,6 @@ export default function WatchlistPage() {
       setChecking(false)
     }
   }
-
-  const getTrendClass = (val) => (val > 0 ? '#10b981' : '#ef4444')
-  const getTrendIcon = (val) => (val > 0 ? 'fa-arrow-up' : 'fa-arrow-down')
 
   const getTimeSince = (dateString) => {
     const date = new Date(dateString)
@@ -394,7 +391,11 @@ export default function WatchlistPage() {
                     </div>
                   </div>
                   <a
-                    href={`https://youtube.com/watch?v=${item.videoId}`}
+                    href={
+                      item.platform === 'instagram' ? `https://instagram.com/reel/${item.videoId}/` :
+                        item.platform === 'tiktok' ? `https://tiktok.com/@${item.creatorHandle || item.creatorName}/video/${item.videoId}` :
+                          `https://youtube.com/watch?v=${item.videoId}`
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
@@ -512,344 +513,351 @@ export default function WatchlistPage() {
                 className="watchlist-table"
                 style={{ width: '100%', borderCollapse: 'collapse', minWidth: '900px' }}
               >
-              <thead>
-                <tr
-                  style={{
-                    background: '#f9fafb',
-                    borderBottom: '1px solid #e5e7eb',
-                  }}
-                >
-                  <th
+                <thead>
+                  <tr
                     style={{
-                      padding: '16px 24px',
-                      textAlign: 'left',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      color: '#6b7280',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
+                      background: '#f9fafb',
+                      borderBottom: '1px solid #e5e7eb',
                     }}
                   >
-                    Channel
-                  </th>
-                  <th
-                    style={{
-                      padding: '16px 24px',
-                      textAlign: 'left',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      color: '#6b7280',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    Platform
-                  </th>
-                  <th
-                    style={{
-                      padding: '16px 24px',
-                      textAlign: 'left',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      color: '#6b7280',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    Followers
-                  </th>
-                  <th
-                    style={{
-                      padding: '16px 24px',
-                      textAlign: 'left',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      color: '#6b7280',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    Velocity (48h)
-                  </th>
-                  <th
-                    style={{
-                      padding: '16px 24px',
-                      textAlign: 'left',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      color: '#6b7280',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    Engagement
-                  </th>
-                  <th
-                    style={{
-                      padding: '16px 24px',
-                      textAlign: 'center',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      color: '#6b7280',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    Alerts
-                  </th>
-                  <th
-                    style={{
-                      padding: '16px 24px',
-                      textAlign: 'right',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      color: '#6b7280',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {creators.map((creator, index) => {
-                  const seed = creator.id.length + (creator.name || '').length
-                  const velocity = (seed % 20) - 5
-                  const engagement = ((seed % 5) + 2).toFixed(1)
-                  const alertConfig = getAlertConfig(creator.id)
-
-                  const platformColors = {
-                    youtube: { bg: '#fee2e2', text: '#dc2626' },
-                    instagram: { bg: '#fce7f3', text: '#db2777' },
-                    tiktok: { bg: '#f3f4f6', text: '#374151' },
-                  }
-
-                  const colors =
-                    platformColors[creator.platform] || platformColors.tiktok
-
-                  return (
-                    <tr
-                      key={creator.id}
+                    <th
                       style={{
-                        borderBottom:
-                          index < creators.length - 1
-                            ? '1px solid #f3f4f6'
-                            : 'none',
-                        transition: 'background-color 0.15s',
+                        padding: '16px 24px',
+                        textAlign: 'left',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        color: '#6b7280',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
                       }}
-                      onMouseEnter={(e) =>
-                        (e.currentTarget.style.backgroundColor = '#f9fafb')
-                      }
-                      onMouseLeave={(e) =>
-                        (e.currentTarget.style.backgroundColor = 'transparent')
-                      }
                     >
-                      <td style={{ padding: '20px 24px' }}>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '12px',
-                          }}
-                        >
-                          <img
-                            src={creator.avatar}
-                            alt={creator.name}
+                      Channel
+                    </th>
+                    <th
+                      style={{
+                        padding: '16px 24px',
+                        textAlign: 'left',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        color: '#6b7280',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      Platform
+                    </th>
+                    <th
+                      style={{
+                        padding: '16px 24px',
+                        textAlign: 'left',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        color: '#6b7280',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      Followers
+                    </th>
+                    <th
+                      style={{
+                        padding: '16px 24px',
+                        textAlign: 'left',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        color: '#6b7280',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      Velocity (48h)
+                    </th>
+                    <th
+                      style={{
+                        padding: '16px 24px',
+                        textAlign: 'left',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        color: '#6b7280',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      Engagement
+                    </th>
+                    <th
+                      style={{
+                        padding: '16px 24px',
+                        textAlign: 'center',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        color: '#6b7280',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      Alerts
+                    </th>
+                    <th
+                      style={{
+                        padding: '16px 24px',
+                        textAlign: 'right',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        color: '#6b7280',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {creators.map((creator, index) => {
+
+
+                    const platformColors = {
+                      youtube: { bg: '#fee2e2', text: '#dc2626' },
+                      instagram: { bg: '#fce7f3', text: '#db2777' },
+                      tiktok: { bg: '#f3f4f6', text: '#374151' },
+                    }
+
+                    const colors =
+                      platformColors[creator.platform] || platformColors.tiktok
+
+                    return (
+                      <tr
+                        key={creator.id}
+                        style={{
+                          borderBottom:
+                            index < creators.length - 1
+                              ? '1px solid #f3f4f6'
+                              : 'none',
+                          transition: 'background-color 0.15s',
+                        }}
+                        onMouseEnter={(e) =>
+                          (e.currentTarget.style.backgroundColor = '#f9fafb')
+                        }
+                        onMouseLeave={(e) =>
+                          (e.currentTarget.style.backgroundColor = 'transparent')
+                        }
+                      >
+                        <td style={{ padding: '20px 24px' }}>
+                          <div
                             style={{
-                              width: '44px',
-                              height: '44px',
-                              borderRadius: '50%',
-                              objectFit: 'cover',
-                              border: '2px solid #f3f4f6',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '12px',
                             }}
-                          />
-                          <div>
-                            <div
-                              style={{
-                                fontSize: '14px',
-                                fontWeight: '600',
-                                color: '#111827',
-                                marginBottom: '2px',
+                          >
+                            <img
+                              src={creator.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name || 'C')}&background=random&color=fff&size=88`}
+                              alt={creator.name}
+                              onError={(e) => {
+                                e.target.onerror = null;
+                                e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name || 'C')}&background=random&color=fff&size=88`;
                               }}
-                            >
-                              {creator.name}
-                            </div>
-                            <div
                               style={{
-                                fontSize: '13px',
-                                color: '#6b7280',
-                                maxWidth: '200px',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
+                                width: '44px',
+                                height: '44px',
+                                borderRadius: '50%',
+                                objectFit: 'cover',
+                                border: '2px solid #f3f4f6',
                               }}
-                            >
-                              {creator.handle || creator.name}
+                            />
+                            <div>
+                              <div
+                                style={{
+                                  fontSize: '14px',
+                                  fontWeight: '600',
+                                  color: '#111827',
+                                  marginBottom: '2px',
+                                }}
+                              >
+                                {creator.name}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: '13px',
+                                  color: '#6b7280',
+                                  maxWidth: '200px',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {creator.handle || creator.name}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </td>
-                      <td style={{ padding: '20px 24px' }}>
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '6px 12px',
-                            borderRadius: '6px',
-                            fontSize: '13px',
-                            fontWeight: '600',
-                            background: colors.bg,
-                            color: colors.text,
-                            textTransform: 'capitalize',
-                          }}
-                        >
-                          <i className={`fa-brands fa-${creator.platform}`}></i>
-                          {creator.platform}
-                        </span>
-                      </td>
-                      <td
-                        style={{
-                          padding: '20px 24px',
-                          fontSize: '14px',
-                          color: '#374151',
-                          fontWeight: '500',
-                        }}
-                      >
-                        {formatNumber(creator.subscriberCount)}
-                      </td>
-                      <td style={{ padding: '20px 24px' }}>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            fontSize: '14px',
-                            fontWeight: '600',
-                            color: getTrendClass(velocity),
-                          }}
-                        >
-                          <i
-                            className={`fa-solid ${getTrendIcon(velocity)}`}
-                            style={{ fontSize: '12px' }}
-                          ></i>
-                          {Math.abs(velocity)}%
-                        </div>
-                      </td>
-                      <td
-                        style={{
-                          padding: '20px 24px',
-                          fontSize: '14px',
-                          color: '#374151',
-                          fontWeight: '500',
-                        }}
-                      >
-                        {engagement}%
-                      </td>
-                      <td style={{ padding: '20px 24px', textAlign: 'center' }}>
-                        <button
-                          disabled
-                          style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '6px',
-                            border: '1px solid #e5e7eb',
-                            background: '#f3f4f6',
-                            color: '#9ca3af',
-                            cursor: 'not-allowed',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            transition: 'all 0.15s',
-                            fontSize: '14px',
-                            opacity: 0.6,
-                          }}
-                          title="Coming Soon"
-                        >
-                          <i className="fa-solid fa-bell-slash"></i>
-                        </button>
-                      </td>
-                      <td style={{ padding: '20px 24px', textAlign: 'right' }}>
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'flex-end',
-                            gap: '8px',
-                          }}
-                        >
-                          <button
-                            onClick={() => {
-                              router.push(
-                                `/competitor-analytics?id=${creator.id}&platform=${creator.platform}`,
-                              )
-                            }}
+                        </td>
+                        <td style={{ padding: '20px 24px' }}>
+                          <span
                             style={{
-                              width: '32px',
-                              height: '32px',
-                              borderRadius: '6px',
-                              border: '1px solid #e5e7eb',
-                              background: 'white',
-                              color: '#6b7280',
-                              cursor: 'pointer',
                               display: 'inline-flex',
                               alignItems: 'center',
-                              justifyContent: 'center',
-                              transition: 'all 0.15s',
-                              fontSize: '14px',
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = '#f9fafb'
-                              e.currentTarget.style.color = '#111827'
-                              e.currentTarget.style.borderColor = '#d1d5db'
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = 'white'
-                              e.currentTarget.style.color = '#6b7280'
-                              e.currentTarget.style.borderColor = '#e5e7eb'
-                            }}
-                            title="View Analytics"
-                          >
-                            <i className="fa-solid fa-chart-line"></i>
-                          </button>
-                          <button
-                            onClick={() => handleRemove(creator.id)}
-                            style={{
-                              width: '32px',
-                              height: '32px',
+                              gap: '6px',
+                              padding: '6px 12px',
                               borderRadius: '6px',
-                              border: '1px solid #e5e7eb',
-                              background: 'white',
+                              fontSize: '13px',
+                              fontWeight: '600',
+                              background: colors.bg,
+                              color: colors.text,
+                              textTransform: 'capitalize',
+                            }}
+                          >
+                            <i className={`fa-brands fa-${creator.platform}`}></i>
+                            {creator.platform}
+                          </span>
+                        </td>
+                        <td
+                          style={{
+                            padding: '20px 24px',
+                            fontSize: '14px',
+                            color: '#374151',
+                            fontWeight: '500',
+                          }}
+                        >
+                          {formatNumber(creator.subscriberCount)}
+                        </td>
+                        <td style={{ padding: '20px 24px' }}>
+                          <span
+                            title="Coming Soon — requires historical data collection"
+                            style={{
+                              display: 'inline-block',
+                              padding: '4px 10px',
+                              borderRadius: '6px',
+                              fontSize: '12px',
+                              fontWeight: '600',
+                              background: '#f3f4f6',
                               color: '#9ca3af',
-                              cursor: 'pointer',
+                              cursor: 'default',
+                            }}
+                          >
+                            Coming Soon
+                          </span>
+                        </td>
+                        <td style={{ padding: '20px 24px' }}>
+                          <span
+                            title="Coming Soon — requires video data sync"
+                            style={{
+                              display: 'inline-block',
+                              padding: '4px 10px',
+                              borderRadius: '6px',
+                              fontSize: '12px',
+                              fontWeight: '600',
+                              background: '#f3f4f6',
+                              color: '#9ca3af',
+                              cursor: 'default',
+                            }}
+                          >
+                            Coming Soon
+                          </span>
+                        </td>
+                        <td style={{ padding: '20px 24px', textAlign: 'center' }}>
+                          <button
+                            disabled
+                            style={{
+                              width: '32px',
+                              height: '32px',
+                              borderRadius: '6px',
+                              border: '1px solid #e5e7eb',
+                              background: '#f3f4f6',
+                              color: '#9ca3af',
+                              cursor: 'not-allowed',
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'center',
                               transition: 'all 0.15s',
                               fontSize: '14px',
+                              opacity: 0.6,
                             }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = '#fee2e2'
-                              e.currentTarget.style.color = '#dc2626'
-                              e.currentTarget.style.borderColor = '#fca5a5'
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = 'white'
-                              e.currentTarget.style.color = '#9ca3af'
-                              e.currentTarget.style.borderColor = '#e5e7eb'
-                            }}
-                            title="Remove from watchlist"
+                            title="Coming Soon"
                           >
-                            <i className="fa-solid fa-trash"></i>
+                            <i className="fa-solid fa-bell-slash"></i>
                           </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                        </td>
+                        <td style={{ padding: '20px 24px', textAlign: 'right' }}>
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'flex-end',
+                              gap: '8px',
+                            }}
+                          >
+                            <button
+                              onClick={() => {
+                                router.push(
+                                  `/competitor-analytics?id=${creator.id}&platform=${creator.platform}`,
+                                )
+                              }}
+                              style={{
+                                width: '32px',
+                                height: '32px',
+                                borderRadius: '6px',
+                                border: '1px solid #e5e7eb',
+                                background: 'white',
+                                color: '#6b7280',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                transition: 'all 0.15s',
+                                fontSize: '14px',
+                              }}
+                              onMouseEnter={(e) => {
+                                e.currentTarget.style.background = '#f9fafb'
+                                e.currentTarget.style.color = '#111827'
+                                e.currentTarget.style.borderColor = '#d1d5db'
+                              }}
+                              onMouseLeave={(e) => {
+                                e.currentTarget.style.background = 'white'
+                                e.currentTarget.style.color = '#6b7280'
+                                e.currentTarget.style.borderColor = '#e5e7eb'
+                              }}
+                              title="View Analytics"
+                            >
+                              <i className="fa-solid fa-chart-line"></i>
+                            </button>
+                            <button
+                              onClick={() => handleRemove(creator.id)}
+                              style={{
+                                width: '32px',
+                                height: '32px',
+                                borderRadius: '6px',
+                                border: '1px solid #e5e7eb',
+                                background: 'white',
+                                color: '#9ca3af',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                transition: 'all 0.15s',
+                                fontSize: '14px',
+                              }}
+                              onMouseEnter={(e) => {
+                                e.currentTarget.style.background = '#fee2e2'
+                                e.currentTarget.style.color = '#dc2626'
+                                e.currentTarget.style.borderColor = '#fca5a5'
+                              }}
+                              onMouseLeave={(e) => {
+                                e.currentTarget.style.background = 'white'
+                                e.currentTarget.style.color = '#9ca3af'
+                                e.currentTarget.style.borderColor = '#e5e7eb'
+                              }}
+                              title="Remove from watchlist"
+                            >
+                              <i className="fa-solid fa-trash"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
