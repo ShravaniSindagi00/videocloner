@@ -37,16 +37,56 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
     const platformColor = c.platform === 'tiktok' ? '#000000' :
         c.platform === 'youtube' ? '#ff0000' : '#E1306C'; // Instagram gradient approximation usually pinkish
 
-    const getProfileUrl = () => {
-        if (c.profileUrl && c.profileUrl !== '#') return c.profileUrl;
+    const sanitizeUsername = (username) => {
+        if (!username) return '';
+        return username.replace('@', '').replace(/\s+/g, '');
+    };
 
-        const handle = c.name ? c.name.replace('@', '').replace(/\s+/g, '') : '';
+    const buildChannelUrl = (channel) => {
+        if (!channel || !channel.platform) return "#";
 
-        if (c.platform === 'instagram') return `https://www.instagram.com/${handle}/`;
-        if (c.platform === 'youtube') return `https://www.youtube.com/@${handle}`;
-        if (c.platform === 'tiktok') return `https://www.tiktok.com/@${handle}`;
+        // Check if explicit profileUrl is provided
+        if (channel.profileUrl && channel.profileUrl !== '#') return channel.profileUrl;
 
-        return '#';
+        const platform = channel.platform.toLowerCase();
+
+        switch (platform) {
+            case "instagram":
+                if (channel.username) {
+                    return `https://www.instagram.com/${sanitizeUsername(channel.username)}/`;
+                }
+                if (channel.name) {
+                    return `https://www.instagram.com/${sanitizeUsername(channel.name)}/`;
+                }
+                break;
+
+            case "tiktok":
+                if (channel.username) {
+                    return `https://www.tiktok.com/@${sanitizeUsername(channel.username)}`;
+                }
+                if (channel.name) {
+                    return `https://www.tiktok.com/@${sanitizeUsername(channel.name)}`;
+                }
+                break;
+
+            case "youtube":
+                // safest option first
+                if (channel.channelId) {
+                    return `https://www.youtube.com/channel/${channel.channelId}`;
+                }
+
+                // second best option
+                if (channel.handle) {
+                    return `https://www.youtube.com/@${sanitizeUsername(channel.handle)}`;
+                }
+
+                // fallback (only if absolutely necessary)
+               
+
+                break;
+        }
+
+        return "#";
     };
 
     return (
@@ -96,7 +136,7 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
 
                         <div style={styles.nameContainer}>
                             <span style={styles.name}>{c.name}</span>
-                            <a href={getProfileUrl()} target="_blank" rel="noopener noreferrer" style={styles.externalLink}>
+                            <a href={buildChannelUrl(c)} target="_blank" rel="noopener noreferrer" style={styles.externalLink}>
                                 <i className="fa-solid fa-arrow-up-right-from-square" style={{ fontSize: '12px' }}></i>
                             </a>
                         </div>
