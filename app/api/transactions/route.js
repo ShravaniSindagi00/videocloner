@@ -12,7 +12,7 @@ export async function GET(req) {
         }
 
         const { data, error } = await supabase
-            .from('credit_transactions')
+            .from('token_transactions')
             .select('id, user_id, amount, action, description, metadata, created_at')
             .eq('user_id', userId)
             .order('created_at', { ascending: false })
