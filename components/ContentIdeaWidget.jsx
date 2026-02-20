@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { toast } from 'sonner'
 import {
   generateContentIdeas,
   generateQuestionPrompts,
@@ -78,7 +79,7 @@ export default function ContentIdeaWidget({ niche = 'general', onIdeaSelect }) {
       category: idea.type,
       tags: [idea.type, idea.estimatedEngagement],
     })
-    alert('Idea saved to Inbox!')
+    toast.success('Idea saved to Inbox!')
   }
 
   const handleSaveQuestion = (question) => {
@@ -88,7 +89,7 @@ export default function ContentIdeaWidget({ niche = 'general', onIdeaSelect }) {
       category: 'question',
       tags: ['engagement', 'question'],
     })
-    alert('Question saved to Inbox!')
+    toast.success('Question saved to Inbox!')
   }
 
   const typeColors = {

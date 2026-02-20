@@ -4,6 +4,7 @@ import { formatNumber, determineGenre } from '@/lib/utils'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useMemo, useEffect } from 'react'
+import { toast } from 'sonner'
 import CreatorModal from './channels/CreatorModal'
 import { Storage } from '@/lib/storage'
 import useAuth from '@/hooks/useAuth'
@@ -25,7 +26,7 @@ export default function Channels({
 
   // Dropdown state for responsive genre filter
   const [activeDropdown, setActiveDropdown] = useState(null)
-  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 })
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 })
   const [isMobile, setIsMobile] = useState(false)
   const [dropdownHovered, setDropdownHovered] = useState(false)
 
@@ -89,32 +90,61 @@ export default function Channels({
     }
 
     if (activeDropdown) {
+      // Listen to window scroll
       window.addEventListener('scroll', handleScroll, { passive: true })
-      return () => window.removeEventListener('scroll', handleScroll)
+      
+      // Also listen to scroll on the channels header container
+      const channelsHeader = document.querySelector('.channels-header-actions')
+      if (channelsHeader) {
+        channelsHeader.addEventListener('scroll', handleScroll, { passive: true })
+      }
+      
+      return () => {
+        window.removeEventListener('scroll', handleScroll)
+        if (channelsHeader) {
+          channelsHeader.removeEventListener('scroll', handleScroll)
+        }
+      }
     }
   }, [activeDropdown])
 
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (activeDropdown && !event.target.closest('.relative')) {
+      if (!activeDropdown) return
+
+      // Check if click is on the dropdown button or inside the dropdown menu
+      const isDropdownButton = event.target.closest('.channels-filter-select')
+      const isDropdownMenu = event.target.closest('.dropdown-menu')
+      
+      // If click is outside both button and menu, close dropdown
+      if (!isDropdownButton && !isDropdownMenu) {
         setActiveDropdown(null)
       }
     }
 
     if (activeDropdown) {
-      document.addEventListener('click', handleClickOutside)
-      return () => document.removeEventListener('click', handleClickOutside)
+      // Add slight delay to prevent immediate closing when opening
+      setTimeout(() => {
+        document.addEventListener('click', handleClickOutside, true)
+      }, 0)
+      
+      return () => {
+        document.removeEventListener('click', handleClickOutside, true)
+      }
     }
   }, [activeDropdown])
 
   const calculateDropdownPosition = (buttonElement) => {
-    if (!buttonElement || !isMobile) return { top: 0, left: 0 }
+    if (!buttonElement || !isMobile) return { top: 0, left: 0, width: 0 }
     
     const rect = buttonElement.getBoundingClientRect()
+    
+    // On mobile, match the button's exact position and width
     return {
-      top: rect.bottom + window.scrollY + 4,
-      left: Math.max(16, rect.left + window.scrollX),
+      top: rect.bottom + 4,
+      left: rect.left,
+      width: rect.width,
     }
   }
 
@@ -122,7 +152,9 @@ export default function Channels({
     if (activeDropdown === 'genre') {
       setActiveDropdown(null)
     } else {
-      if (isMobile && event?.currentTarget) {
+      // Always calculate position when opening, even if not mobile
+      // This ensures the position is ready when needed
+      if (event?.currentTarget) {
         const position = calculateDropdownPosition(event.currentTarget)
         setDropdownPosition(position)
       }
@@ -210,6 +242,7 @@ export default function Channels({
       // Save to database first
       if (user?.id) {
         try {
+          // 1. Add to the chosen watchlist
           const res = await fetch('/api/watchlists', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -221,20 +254,33 @@ export default function Channels({
             }),
           })
 
-          if (!res.ok) {
-            throw new Error('Failed to save to watchlist')
+          if (!res.ok) throw new Error('Failed to save to watchlist')
+
+          // 2. Also add to platform-specific default if custom
+          const platformDefault = creator.platform.charAt(0).toUpperCase() + creator.platform.slice(1);
+          if (listName !== platformDefault) {
+            await fetch('/api/watchlists', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                platform: creator.platform,
+                creator_name: creator.name,
+                creator_id: creator.id,
+                watchlist_name: platformDefault,
+              }),
+            })
           }
 
           // Refresh watchlists from database
           await fetchWatchlists()
-          alert(`Added ${creator.name} to ${listName}`)
+          toast.success(`Added ${creator.name} to ${listName}`)
         } catch (err) {
           console.error('Error saving to database:', err)
-          alert('Failed to add to watchlist. Please try again.')
+          toast.error('Failed to add to watchlist. Please try again.')
         }
       }
     } else {
-      alert(`${creator.name} is already in ${listName}`)
+      toast.info(`${creator.name} is already in ${listName}`)
     }
     setSelectedCreator(null)
   }
@@ -261,7 +307,7 @@ export default function Channels({
               {selectedGenre}
               <i 
                 className="fa-solid fa-chevron-down" 
-                style={{ fontSize: '10px', marginLeft: '4px' }}
+                style={{ fontSize: '10px' }}
               />
             </button>
 
@@ -270,17 +316,22 @@ export default function Channels({
                 className="dropdown-menu"
                 style={{
                   position: isMobile ? 'fixed' : 'absolute',
-                  top: isMobile ? dropdownPosition.top : '100%',
-                  left: isMobile ? dropdownPosition.left : 0,
-                  zIndex: isMobile ? 9999 : 50,
+                  top: isMobile ? `${dropdownPosition.top}px` : '100%',
+                  left: isMobile ? `${dropdownPosition.left}px` : 0,
+                  right: isMobile ? `${window.innerWidth - dropdownPosition.left - dropdownPosition.width}px` : 'auto',
+                  zIndex: isMobile ? 10000 : 50,
                   background: 'white',
                   border: '1px solid #e5e7eb',
                   borderRadius: '8px',
                   boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                  minWidth: '140px',
-                  maxWidth: isMobile ? 'calc(100vw - 32px)' : '140px',
+                  minWidth: isMobile ? 'auto' : '100px',
+                  maxWidth: isMobile ? 'none' : '130px',
+                  width: isMobile ? 'auto' : 'auto',
                   padding: '4px 0',
                   marginTop: isMobile ? 0 : '4px',
+                  boxSizing: 'border-box',
+                  WebkitTransform: 'translateZ(0)',
+                  transform: 'translateZ(0)',
                 }}
               >
                 {genres.map((g) => (
@@ -292,10 +343,6 @@ export default function Channels({
                       setActiveDropdown(null)
                     }}
                     style={{
-                      padding: '8px 12px',
-                      cursor: 'pointer',
-                      fontSize: '14px',
-                      color: '#374151',
                       backgroundColor: selectedGenre === g ? '#f3f4f6' : 'transparent'
                     }}
                   >

@@ -8,6 +8,7 @@ export default function AddChannelView({
   onBack,
   isAdding,
   statusMessage,
+  minimal = false,
 }) {
   const [activeTab, setActiveTab] = useState('direct') // 'direct' | 'discover'
   const [platform, setPlatform] = useState('youtube')
@@ -116,36 +117,38 @@ export default function AddChannelView({
         margin: '0 auto',
       }}
     >
-      <div className="add-channel-header">
-        <button
-          onClick={onBack}
-          onMouseEnter={() => setBackHover(true)}
-          onMouseLeave={() => setBackHover(false)}
-          style={{
-            background: 'none',
-            border: 'none',
-            fontSize: '16px',
-            color: backHover ? '#111827' : '#6b7280',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            transition: 'color 0.2s',
-          }}
-        >
-          <i className="fa-solid fa-arrow-left"></i> Back
-        </button>
-        <h1
-          style={{
-            fontSize: '24px',
-            fontWeight: '600',
-            color: '#111827',
-            margin: '0',
-          }}
-        >
-          Add New Channels
-        </h1>
-      </div>
+      {!minimal && (
+        <div className="add-channel-header">
+          <button
+            onClick={onBack}
+            onMouseEnter={() => setBackHover(true)}
+            onMouseLeave={() => setBackHover(false)}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: '16px',
+              color: backHover ? '#111827' : '#6b7280',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              transition: 'color 0.2s',
+            }}
+          >
+            <i className="fa-solid fa-arrow-left"></i> Back
+          </button>
+          <h1
+            style={{
+              fontSize: '24px',
+              fontWeight: '600',
+              color: '#111827',
+              margin: '0',
+            }}
+          >
+            Add New Channels
+          </h1>
+        </div>
+      )}
 
       <div className="add-channel-card">
         {/* Tabs */}

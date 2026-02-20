@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import useAuth from '@/hooks/useAuth'
+import { toast } from 'sonner'
 import { getCredits } from '@/lib/credits'
 import { motion } from 'framer-motion'
 import Layout from '@/components/Layout'
@@ -75,7 +76,7 @@ export default function BillingPage() {
 
         } catch (err) {
             console.error('Checkout error:', err);
-            alert('Failed to start checkout. Please try again.');
+            toast.error('Failed to start checkout. Please try again.');
         }
     };
 

@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { ViralAnalysis } from '@/lib/viralAnalysis';
 import { Storage } from '@/lib/storage';
 
@@ -71,7 +72,7 @@ export default function ViralDNA({ video, analysis }) {
             }
 
             if (!textToAnalyze || textToAnalyze.length < 50) {
-                alert("Not enough text content found to analyze pacing.");
+                toast.warning("Not enough text content found to analyze pacing.");
                 setLoadingPacing(false);
                 return;
             }

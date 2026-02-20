@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import Layout from '@/components/Layout';
 import {
     getFeeds,
@@ -46,7 +47,7 @@ export default function FeedsPage() {
 
     const handleAddFeed = () => {
         if (!newFeedUrl || !newFeedName) {
-            alert('Please enter both URL and name');
+            toast.warning('Please enter both URL and name');
             return;
         }
 
@@ -64,10 +65,20 @@ export default function FeedsPage() {
     };
 
     const handleDeleteFeed = (feedId) => {
-        if (confirm('Delete this feed?')) {
-            deleteFeed(feedId);
-            loadData();
-        }
+        const feed = feeds.find(f => f.id === feedId);
+        toast(`Delete "${feed?.name || 'this feed'}"?`, {
+            description: 'Are you sure you want to delete this feed?',
+            action: {
+                label: 'Delete',
+                onClick: () => executeDeleteFeed(feedId)
+            }
+        });
+    };
+
+    const executeDeleteFeed = (feedId) => {
+        deleteFeed(feedId);
+        loadData();
+        toast.success('Feed deleted successfully');
     };
 
     const handleToggleFeed = (feedId) => {
@@ -80,7 +91,7 @@ export default function FeedsPage() {
         await fetchAllFeeds();
         loadData();
         setLoading(false);
-        alert('✅ All feeds refreshed!');
+        toast.success('All feeds refreshed!');
     };
 
     const handleSaveIdeaFromItem = (item) => {
@@ -90,7 +101,7 @@ export default function FeedsPage() {
             category: 'curated',
             tags: ['rss', 'curated']
         });
-        alert('✅ Saved to Idea Inbox!');
+        toast.success('Saved to Idea Inbox!');
     };
 
     const handleVideoScript = (item) => {
@@ -117,11 +128,11 @@ export default function FeedsPage() {
                 setGeneratedBlog(result.blog);
                 setShowBlogModal(true);
             } else {
-                alert('Failed to generate blog: ' + result.error);
+                toast.error('Failed to generate blog: ' + result.error);
             }
         } catch (e) {
             console.error(e);
-            alert('Error generating blog');
+            toast.error('Error generating blog');
         } finally {
             setGeneratingBlog(false);
         }
@@ -135,7 +146,7 @@ export default function FeedsPage() {
             category: 'blog-post',
             tags: ['seo', 'ai-generated', ...(generatedBlog.tags || [])]
         });
-        alert('✅ Blog post saved to Drafts!');
+        toast.success('Blog post saved to Drafts!');
         setShowBlogModal(false);
     };
 

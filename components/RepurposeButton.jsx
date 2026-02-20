@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { repurposeVideoToPost, repurposeToMultiplePlatforms, saveRepurposedPost } from '@/lib/content-repurposing';
 import { saveIdea } from '@/lib/idea-inbox';
 
@@ -32,7 +33,7 @@ export default function RepurposeButton({ video, isOpen: externalIsOpen, onClose
             }
         } catch (error) {
             console.error('Repurpose error:', error);
-            alert('Failed to repurpose content');
+            toast.error('Failed to repurpose content');
         } finally {
             setLoading(false);
         }
@@ -47,8 +48,7 @@ export default function RepurposeButton({ video, isOpen: externalIsOpen, onClose
             category: 'repurposed',
             tags: ['repurposed', 'video']
         });
-
-        alert('Saved to Idea Inbox!');
+        toast.success('Saved to Idea Inbox!');
     };
 
     const platformColors = {

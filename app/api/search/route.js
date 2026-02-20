@@ -1,6 +1,7 @@
 import { parseQuery } from '@/lib/search/queryParser';
 import { generateSerperQueries, generateModashQuery } from '@/lib/search/queryGenerator';
 import { parseSerperResults, generateAvatarPlaceholder, parseModashResults } from '@/lib/search/serperParser';
+import { perplexity } from '@/lib/perplexity';
 
 const SERPER_API_KEY = process.env.SERPER_API_KEY;
 const SCRAPECREATORS_API_KEY = process.env.SCRAPECREATORS_API_KEY;
@@ -8,7 +9,7 @@ const SCRAPECREATORS_API_KEY = process.env.SCRAPECREATORS_API_KEY;
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q');
-    const mode = searchParams.get('mode'); // 'smart' = Serper, 'enhanced' = Modash, 'direct' = handle lookup
+    const mode = searchParams.get('mode'); // 'perplexity' = AI discovery, 'smart' = Serper, 'enhanced' = Modash, 'direct' = handle lookup
 
     if (!query) {
         return Response.json({ error: 'Query parameter required' }, { status: 400 });
@@ -21,6 +22,160 @@ export async function GET(request) {
     const allProfiles = [];
     const errors = [];
     let modashListings = [];
+
+    if (mode === 'perplexity') {
+        // ============================================
+        // PERPLEXITY AI-POWERED DISCOVERY (Single System)
+        // + Lightweight Verification for real avatars & accurate stats
+        // ============================================
+
+        const PERPLEXITY_API_KEY = process.env.PERPLEXITY_API_KEY;
+        if (!PERPLEXITY_API_KEY) {
+            console.warn('[Search] PERPLEXITY_API_KEY not set, falling back to smart mode');
+        } else {
+            try {
+                console.log(`[Search] Using Perplexity discovery for: "${query}"`);
+
+                // Run parallel searches for each platform to maximize results
+                const platforms = ['youtube', 'instagram', 'tiktok'];
+                const searchPromises = platforms.map(p => perplexity.discoverCreators(query, p, parsedQuery.location));
+
+                const results = await Promise.allSettled(searchPromises);
+
+                let allCreators = [];
+                let allCitations = [];
+
+                results.forEach((result, index) => {
+                    if (result.status === 'fulfilled') {
+                        allCreators.push(...result.value.creators);
+                        allCitations.push(...result.value.citations);
+                    } else {
+                        console.error(`[Search] Perplexity failed for ${platforms[index]}:`, result.reason);
+                    }
+                });
+
+                // Deduplicate by ID (platform-handle)
+                const uniqueCreators = Array.from(new Map(allCreators.map(item => [item.id, item])).values());
+
+                console.log(`[Search] Perplexity returned ${uniqueCreators.length} unique creators (from ${allCreators.length} total), ${allCitations.length} citations`);
+
+                // ── Lightweight Verification Pass ──
+                // Limit verification to top 50 to avoid massive API spikes if result count is huge
+                const creatorsToVerify = uniqueCreators.slice(0, 50);
+
+                // For each creator, try to fetch real avatar + accurate stats.
+                // If enrichment fails for any creator, we keep Perplexity's data (no discard).
+                const enrichmentPromises = creatorsToVerify.map(async (profile) => {
+                    try {
+                        if (profile.platform === 'instagram') {
+                            const enriched = await enrichInstagramProfile(profile.handle);
+                            if (enriched) {
+                                profile.followers = enriched.followers || profile.followers;
+                                profile.avatar = enriched.avatar || profile.avatar;
+                                profile.name = enriched.name || profile.name;
+
+                                // Only overwrite description if Perplexity didn't give us a rich analysis
+                                if (!profile.attributes?.description && enriched.description && enriched.description.length > 20) {
+                                    profile.description = enriched.description;
+                                }
+
+                                profile.id = enriched.id || profile.id;
+                                profile.provenance = 'perplexity+verified';
+                            }
+                        } else if (profile.platform === 'tiktok') {
+                            const enriched = await enrichTikTokProfile(profile.handle);
+                            if (enriched) {
+                                profile.followers = enriched.followers || profile.followers;
+                                profile.avatar = enriched.avatar || profile.avatar;
+                                profile.name = enriched.name || profile.name;
+
+                                if (!profile.attributes?.description && enriched.description && enriched.description.length > 20) {
+                                    profile.description = enriched.description;
+                                }
+
+                                profile.id = enriched.id || profile.id;
+                                profile.provenance = 'perplexity+verified';
+                            }
+                        } else if (profile.platform === 'youtube') {
+                            const enriched = await enrichYouTubeChannel(profile.handle);
+                            if (enriched) {
+                                profile.followers = enriched.subscribers || profile.followers;
+                                profile.views = enriched.viewCount || profile.views;
+                                profile.avatar = enriched.avatar || profile.avatar;
+                                profile.name = enriched.name || profile.name;
+
+                                if (!profile.attributes?.description && enriched.description && enriched.description.length > 20) {
+                                    profile.description = enriched.description;
+                                }
+
+                                profile.id = enriched.id || profile.id;
+                                profile.provenance = 'perplexity+verified';
+                            }
+                        }
+                    } catch (e) {
+                        // Enrichment failed — keep Perplexity's data as-is
+                        console.log(`[Enrich] Skipping ${profile.handle} (${profile.platform}): ${e.message}`);
+                    }
+
+                    // Ensure avatar placeholder if still missing after enrichment
+                    if (!profile.avatar) {
+                        profile.avatar = generateAvatarPlaceholder(profile.handle, profile.platform);
+                    }
+                });
+
+                await Promise.all(enrichmentPromises);
+
+                // Ensure avatar placeholders for ALL creators (even those skipped by verification)
+                uniqueCreators.forEach(c => {
+                    if (!c.avatar) {
+                        c.avatar = generateAvatarPlaceholder(c.handle, c.platform);
+                    }
+                });
+
+                // Sort by followers
+                uniqueCreators.sort((a, b) => (b.followers || 0) - (a.followers || 0));
+
+                // Group by platform
+                const byPlatform = {
+                    instagram: uniqueCreators.filter(p => p.platform === 'instagram'),
+                    tiktok: uniqueCreators.filter(p => p.platform === 'tiktok'),
+                    youtube: uniqueCreators.filter(p => p.platform === 'youtube')
+                };
+
+                const verifiedCount = uniqueCreators.filter(c => c.provenance === 'perplexity+verified').length;
+                console.log(`[Search] Verification complete: ${verifiedCount}/${uniqueCreators.length} verified`);
+
+                return Response.json({
+                    results: uniqueCreators,
+                    byPlatform,
+                    modashListings: [],
+                    meta: {
+                        query,
+                        parsedQuery: {
+                            topic: parsedQuery.topic,
+                            location: parsedQuery.location,
+                            hasLocation: parsedQuery.hasLocation
+                        },
+                        count: uniqueCreators.length,
+                        breakdown: {
+                            instagram: byPlatform.instagram.length,
+                            tiktok: byPlatform.tiktok.length,
+                            youtube: byPlatform.youtube.length,
+                            modash: 0
+                        },
+                        verified: verifiedCount,
+                        citations: allCitations,
+                        errors: [],
+                        mode: 'perplexity'
+                    }
+                });
+            } catch (e) {
+                console.error('[Search] Perplexity discovery failed, falling back to Serper:', e.message);
+                errors.push(`perplexity: ${e.message}`);
+                // Fall through to smart mode below
+            }
+        }
+    }
 
     if (mode === 'enhanced') {
         // ============================================
@@ -265,8 +420,143 @@ export async function GET(request) {
 }
 
 
+// ===== Region Detection (keyword-based) =====
+const REGION_MAP = {
+    // Multi-word (checked first, longest match wins)
+    'abu dhabi': { location: 'Abu Dhabi, United Arab Emirates', gl: 'ae', hl: 'en' },
+    'ras al khaimah': { location: 'Ras Al Khaimah, United Arab Emirates', gl: 'ae', hl: 'en' },
+    'new york': { location: 'New York, United States', gl: 'us', hl: 'en' },
+    'los angeles': { location: 'Los Angeles, California, United States', gl: 'us', hl: 'en' },
+    'san francisco': { location: 'San Francisco, California, United States', gl: 'us', hl: 'en' },
+    'ho chi minh': { location: 'Ho Chi Minh City, Vietnam', gl: 'vn', hl: 'en' },
+    'hong kong': { location: 'Hong Kong', gl: 'hk', hl: 'en' },
+    'kuala lumpur': { location: 'Kuala Lumpur, Malaysia', gl: 'my', hl: 'en' },
+    'south korea': { location: 'South Korea', gl: 'kr', hl: 'en' },
+    'south africa': { location: 'South Africa', gl: 'za', hl: 'en' },
+    'saudi arabia': { location: 'Saudi Arabia', gl: 'sa', hl: 'en' },
+    'cape town': { location: 'Cape Town, South Africa', gl: 'za', hl: 'en' },
+    'buenos aires': { location: 'Buenos Aires, Argentina', gl: 'ar', hl: 'es' },
+    'mexico city': { location: 'Mexico City, Mexico', gl: 'mx', hl: 'es' },
+    'sao paulo': { location: 'Sao Paulo, Brazil', gl: 'br', hl: 'pt' },
+    // Single-word
+    'dubai': { location: 'Dubai, United Arab Emirates', gl: 'ae', hl: 'en' },
+    'sharjah': { location: 'Sharjah, United Arab Emirates', gl: 'ae', hl: 'en' },
+    'uae': { location: 'United Arab Emirates', gl: 'ae', hl: 'en' },
+    'ajman': { location: 'Ajman, United Arab Emirates', gl: 'ae', hl: 'en' },
+    'fujairah': { location: 'Fujairah, United Arab Emirates', gl: 'ae', hl: 'en' },
+    'nyc': { location: 'New York, United States', gl: 'us', hl: 'en' },
+    'la': { location: 'Los Angeles, California, United States', gl: 'us', hl: 'en' },
+    'sf': { location: 'San Francisco, California, United States', gl: 'us', hl: 'en' },
+    'chicago': { location: 'Chicago, Illinois, United States', gl: 'us', hl: 'en' },
+    'miami': { location: 'Miami, Florida, United States', gl: 'us', hl: 'en' },
+    'houston': { location: 'Houston, Texas, United States', gl: 'us', hl: 'en' },
+    'dallas': { location: 'Dallas, Texas, United States', gl: 'us', hl: 'en' },
+    'seattle': { location: 'Seattle, Washington, United States', gl: 'us', hl: 'en' },
+    'boston': { location: 'Boston, Massachusetts, United States', gl: 'us', hl: 'en' },
+    'atlanta': { location: 'Atlanta, Georgia, United States', gl: 'us', hl: 'en' },
+    'usa': { location: 'United States', gl: 'us', hl: 'en' },
+    'london': { location: 'London, United Kingdom', gl: 'uk', hl: 'en' },
+    'uk': { location: 'United Kingdom', gl: 'uk', hl: 'en' },
+    'toronto': { location: 'Toronto, Ontario, Canada', gl: 'ca', hl: 'en' },
+    'vancouver': { location: 'Vancouver, British Columbia, Canada', gl: 'ca', hl: 'en' },
+    'montreal': { location: 'Montreal, Quebec, Canada', gl: 'ca', hl: 'en' },
+    'canada': { location: 'Canada', gl: 'ca', hl: 'en' },
+    'mumbai': { location: 'Mumbai, Maharashtra, India', gl: 'in', hl: 'en' },
+    'delhi': { location: 'Delhi, India', gl: 'in', hl: 'en' },
+    'bangalore': { location: 'Bangalore, Karnataka, India', gl: 'in', hl: 'en' },
+    'hyderabad': { location: 'Hyderabad, Telangana, India', gl: 'in', hl: 'en' },
+    'chennai': { location: 'Chennai, Tamil Nadu, India', gl: 'in', hl: 'en' },
+    'kolkata': { location: 'Kolkata, West Bengal, India', gl: 'in', hl: 'en' },
+    'pune': { location: 'Pune, Maharashtra, India', gl: 'in', hl: 'en' },
+    'india': { location: 'India', gl: 'in', hl: 'en' },
+    'sydney': { location: 'Sydney, New South Wales, Australia', gl: 'au', hl: 'en' },
+    'melbourne': { location: 'Melbourne, Victoria, Australia', gl: 'au', hl: 'en' },
+    'australia': { location: 'Australia', gl: 'au', hl: 'en' },
+    'tokyo': { location: 'Tokyo, Japan', gl: 'jp', hl: 'en' },
+    'osaka': { location: 'Osaka, Japan', gl: 'jp', hl: 'en' },
+    'japan': { location: 'Japan', gl: 'jp', hl: 'en' },
+    'seoul': { location: 'Seoul, South Korea', gl: 'kr', hl: 'en' },
+    'korea': { location: 'South Korea', gl: 'kr', hl: 'en' },
+    'taipei': { location: 'Taipei, Taiwan', gl: 'tw', hl: 'en' },
+    'china': { location: 'China', gl: 'cn', hl: 'en' },
+    'shanghai': { location: 'Shanghai, China', gl: 'cn', hl: 'en' },
+    'beijing': { location: 'Beijing, China', gl: 'cn', hl: 'en' },
+    'singapore': { location: 'Singapore', gl: 'sg', hl: 'en' },
+    'malaysia': { location: 'Malaysia', gl: 'my', hl: 'en' },
+    'jakarta': { location: 'Jakarta, Indonesia', gl: 'id', hl: 'en' },
+    'indonesia': { location: 'Indonesia', gl: 'id', hl: 'en' },
+    'bangkok': { location: 'Bangkok, Thailand', gl: 'th', hl: 'en' },
+    'thailand': { location: 'Thailand', gl: 'th', hl: 'en' },
+    'manila': { location: 'Manila, Philippines', gl: 'ph', hl: 'en' },
+    'philippines': { location: 'Philippines', gl: 'ph', hl: 'en' },
+    'hanoi': { location: 'Hanoi, Vietnam', gl: 'vn', hl: 'en' },
+    'vietnam': { location: 'Vietnam', gl: 'vn', hl: 'en' },
+    'paris': { location: 'Paris, France', gl: 'fr', hl: 'en' },
+    'france': { location: 'France', gl: 'fr', hl: 'en' },
+    'berlin': { location: 'Berlin, Germany', gl: 'de', hl: 'en' },
+    'germany': { location: 'Germany', gl: 'de', hl: 'en' },
+    'amsterdam': { location: 'Amsterdam, Netherlands', gl: 'nl', hl: 'en' },
+    'netherlands': { location: 'Netherlands', gl: 'nl', hl: 'en' },
+    'madrid': { location: 'Madrid, Spain', gl: 'es', hl: 'en' },
+    'barcelona': { location: 'Barcelona, Spain', gl: 'es', hl: 'en' },
+    'spain': { location: 'Spain', gl: 'es', hl: 'en' },
+    'rome': { location: 'Rome, Italy', gl: 'it', hl: 'en' },
+    'milan': { location: 'Milan, Italy', gl: 'it', hl: 'en' },
+    'italy': { location: 'Italy', gl: 'it', hl: 'en' },
+    'lisbon': { location: 'Lisbon, Portugal', gl: 'pt', hl: 'en' },
+    'riyadh': { location: 'Riyadh, Saudi Arabia', gl: 'sa', hl: 'en' },
+    'jeddah': { location: 'Jeddah, Saudi Arabia', gl: 'sa', hl: 'en' },
+    'saudi': { location: 'Saudi Arabia', gl: 'sa', hl: 'en' },
+    'doha': { location: 'Doha, Qatar', gl: 'qa', hl: 'en' },
+    'qatar': { location: 'Qatar', gl: 'qa', hl: 'en' },
+    'kuwait': { location: 'Kuwait', gl: 'kw', hl: 'en' },
+    'bahrain': { location: 'Bahrain', gl: 'bh', hl: 'en' },
+    'muscat': { location: 'Muscat, Oman', gl: 'om', hl: 'en' },
+    'oman': { location: 'Oman', gl: 'om', hl: 'en' },
+    'amman': { location: 'Amman, Jordan', gl: 'jo', hl: 'en' },
+    'beirut': { location: 'Beirut, Lebanon', gl: 'lb', hl: 'en' },
+    'cairo': { location: 'Cairo, Egypt', gl: 'eg', hl: 'en' },
+    'egypt': { location: 'Egypt', gl: 'eg', hl: 'en' },
+    'istanbul': { location: 'Istanbul, Turkey', gl: 'tr', hl: 'en' },
+    'turkey': { location: 'Turkey', gl: 'tr', hl: 'en' },
+    'pakistan': { location: 'Pakistan', gl: 'pk', hl: 'en' },
+    'bangladesh': { location: 'Bangladesh', gl: 'bd', hl: 'en' },
+    'lagos': { location: 'Lagos, Nigeria', gl: 'ng', hl: 'en' },
+    'nigeria': { location: 'Nigeria', gl: 'ng', hl: 'en' },
+    'nairobi': { location: 'Nairobi, Kenya', gl: 'ke', hl: 'en' },
+    'kenya': { location: 'Kenya', gl: 'ke', hl: 'en' },
+    'johannesburg': { location: 'Johannesburg, South Africa', gl: 'za', hl: 'en' },
+    'mexico': { location: 'Mexico', gl: 'mx', hl: 'es' },
+    'brazil': { location: 'Brazil', gl: 'br', hl: 'pt' },
+    'argentina': { location: 'Argentina', gl: 'ar', hl: 'es' },
+    'bogota': { location: 'Bogota, Colombia', gl: 'co', hl: 'es' },
+    'colombia': { location: 'Colombia', gl: 'co', hl: 'es' },
+    'lima': { location: 'Lima, Peru', gl: 'pe', hl: 'es' },
+    'peru': { location: 'Peru', gl: 'pe', hl: 'es' },
+    'santiago': { location: 'Santiago, Chile', gl: 'cl', hl: 'es' },
+    'chile': { location: 'Chile', gl: 'cl', hl: 'es' },
+};
+
+const MULTI_WORD_KEYS = Object.keys(REGION_MAP).filter(k => k.includes(' ')).sort((a, b) => b.length - a.length);
+
+function getRegionFromQuery(query) {
+    const q = query.toLowerCase();
+    // Check multi-word locations first (longest match wins)
+    for (const key of MULTI_WORD_KEYS) {
+        if (q.includes(key)) return REGION_MAP[key];
+    }
+    // Check single-word locations
+    for (const word of q.split(/\s+/)) {
+        if (REGION_MAP[word]) return REGION_MAP[word];
+    }
+    return { location: 'United States', gl: 'us', hl: 'en' }; // default
+}
+
 // ===== Serper API Search =====
 async function searchSerper(query) {
+    const region = getRegionFromQuery(query);
+    console.log(`[Serper] query="${query}" location=${region.location} gl=${region.gl} hl=${region.hl}`);
+
     const res = await fetch('https://google.serper.dev/search', {
         method: 'POST',
         headers: {
@@ -275,7 +565,10 @@ async function searchSerper(query) {
         },
         body: JSON.stringify({
             q: query,
-            num: 30  // Get more results
+            location: region.location,
+            gl: region.gl,
+            hl: region.hl,
+            num: 30
         })
     });
 

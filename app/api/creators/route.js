@@ -82,6 +82,25 @@ export async function POST(request) {
       );
     }
 
+    // 0) Check if user is already subscribed to this creator
+    const { data: userSub, error: subErr } = await supabase
+      .from("user_creators")
+      .select("creator_id")
+      .eq("user_id", user_id)
+      .eq("creator_id", creatorId)
+      .maybeSingle();
+
+    if (subErr) {
+      return NextResponse.json({ error: subErr.message }, { status: 500 });
+    }
+
+    if (userSub) {
+      return NextResponse.json(
+        { error: "Creator already exists in your list" },
+        { status: 409 }
+      );
+    }
+
     // 1) upsert creator (preserve existing name/avatar if FE sends null)
     const { data: existing, error: existErr } = await supabase
       .from("creators")
@@ -282,14 +301,25 @@ export async function DELETE(request) {
 
     // unsubscribe flow
     if (userId) {
-      const { error } = await supabase
+      const { error: unsubError } = await supabase
         .from("user_creators")
         .delete()
         .eq("user_id", Number(userId))
         .eq("creator_id", creatorId);
 
-      if (error)
-        return NextResponse.json({ error: error.message }, { status: 500 });
+      if (unsubError)
+        return NextResponse.json({ error: unsubError.message }, { status: 500 });
+
+      // also cleanup watchlists_data
+      const { error: watchlistError } = await supabase
+        .from("watchlists_data")
+        .delete()
+        .eq("user_id", Number(userId))
+        .eq("creator_id", creatorId);
+
+      if (watchlistError) {
+        console.error(`[DELETE] /api/creators - Watchlist cleanup failed: ${watchlistError.message}`);
+      }
 
       return NextResponse.json({ success: true, unsubscribed: true });
     }

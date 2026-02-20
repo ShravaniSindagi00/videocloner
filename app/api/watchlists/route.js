@@ -102,17 +102,27 @@ export async function DELETE(request) {
         const { searchParams } = new URL(request.url);
         const creatorId = searchParams.get('creator_id');
         const watchlistName = searchParams.get('watchlist_name');
+        const deleteAll = searchParams.get('all') === 'true';
 
-        if (!creatorId || !watchlistName) {
-            return NextResponse.json({ error: 'Missing required parameters: creator_id and watchlist_name' }, { status: 400 });
+        if (!creatorId) {
+            return NextResponse.json({ error: 'Missing required parameter: creator_id' }, { status: 400 });
         }
 
-        const { error } = await supabase
+        if (!deleteAll && !watchlistName) {
+            return NextResponse.json({ error: 'Missing required parameter: watchlist_name or all=true' }, { status: 400 });
+        }
+
+        let query = supabase
             .from('watchlists_data')
             .delete()
             .eq('user_id', userId)
-            .eq('creator_id', creatorId)
-            .eq('watchlist_name', watchlistName);
+            .eq('creator_id', creatorId);
+
+        if (!deleteAll) {
+            query = query.eq('watchlist_name', watchlistName);
+        }
+
+        const { error } = await query;
 
         if (error) {
             console.error('Supabase error deleting watchlist entry:', error);

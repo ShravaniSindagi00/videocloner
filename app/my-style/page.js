@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import Layout from '@/components/Layout'
 import useAuth from '@/hooks/useAuth'
 
@@ -51,9 +52,9 @@ export default function MyStylePage() {
 
   const handleSave = async () => {
     if (!currentStyle.name || !currentStyle.prompt)
-      return alert('Please fill in a name and style prompt.')
+      return toast.warning('Please fill in a name and style prompt.')
     if (!user || !user.username)
-      return alert('User not identified. Please sign in.')
+      return toast.error('User not identified. Please sign in.')
 
     try {
       const payload = {
@@ -101,27 +102,36 @@ export default function MyStylePage() {
         setCurrentStyle({ name: '', prompt: '', samples: '' })
       } else {
         const err = await res.json()
-        alert('Failed to save: ' + (err.error || 'Unknown error'))
+        toast.error('Failed to save: ' + (err.error || 'Unknown error'))
       }
     } catch (e) {
       console.error('Error saving style:', e)
-      alert('Error saving style.')
+      toast.error('Error saving style.')
     }
   }
 
-  const handleDelete = async (id) => {
-    if (!confirm('Are you sure?')) return
+  const handleDelete = (id) => {
+    toast('Delete this style?', {
+      description: 'Are you sure you want to delete this custom style?',
+      action: {
+        label: 'Delete',
+        onClick: () => executeDelete(id),
+      },
+    })
+  }
 
+  const executeDelete = async (id) => {
     try {
       const res = await fetch(`/api/mystyle?id=${id}`, { method: 'DELETE' })
       if (res.ok) {
         setStyles((prev) => prev.filter((s) => s.id !== id))
+        toast.success('Style deleted successfully')
       } else {
-        alert('Failed to delete style')
+        toast.error('Failed to delete style')
       }
     } catch (e) {
       console.error('Error deleting style:', e)
-      alert('Error deleting style')
+      toast.error('Error deleting style')
     }
   }
 
@@ -138,7 +148,7 @@ export default function MyStylePage() {
 
   const handleAnalyze = async () => {
     if (!currentStyle.samples || currentStyle.samples.length < 50)
-      return alert('Please provide more sample text for analysis.')
+      return toast.warning('Please provide more sample text for analysis.')
 
     setAnalyzing(true)
     try {
@@ -158,11 +168,11 @@ export default function MyStylePage() {
       if (data.success) {
         setCurrentStyle((prev) => ({ ...prev, prompt: data.data }))
       } else {
-        alert('Analysis failed. Try again.')
+        toast.error('Analysis failed. Try again.')
       }
     } catch (e) {
       console.error(e)
-      alert('Error analyzing style.')
+      toast.error('Error analyzing style.')
     } finally {
       setAnalyzing(false)
     }

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import DailyIdeaCard from './DailyIdeaCard'
+import { toast } from 'sonner'
 import { saveIdea } from '@/lib/idea-inbox'
 import { useKeywordAnalyzer } from '@/hooks/useKeywordAnalyzer'
 import ResearchResults from './keywords/ResearchResults'
@@ -164,7 +165,9 @@ export default function DailyIdeasView({ videos, creators }) {
     setIdeas(ideas.filter((i) => i.id !== idea.id))
 
     // Visual feedback
-    alert(`✅ Saved to Drafts!\nYou can find this in the "Drafts" section.`)
+    toast.success(`Saved to Drafts!`, {
+      description: `You can find this in the "Drafts" section.`
+    })
   }
 
   const handleDismiss = (idea) => {

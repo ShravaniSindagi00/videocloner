@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -64,11 +65,11 @@ export default function ScriptRefinement({
                 
                 if (onUpdate) onUpdate(newContent);
             } else {
-                alert(data.error || 'Failed to refine script');
+                toast.error(data.error || 'Failed to refine script');
             }
         } catch (error) {
             console.error('Refinement error:', error);
-            alert('Something went wrong during refinement.');
+            toast.error('Something went wrong during refinement.');
         } finally {
             setLoading(false);
         }

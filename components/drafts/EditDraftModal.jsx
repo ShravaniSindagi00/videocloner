@@ -1,6 +1,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import Layout from '@/components/Layout';
 import AIToolbar from '@/components/AIToolbar';
@@ -35,7 +36,7 @@ export default function EditDraftModal({ editingIdea, editContent, setEditConten
             setPrediction(result);
         } catch (error) {
             console.error(error);
-            alert('Failed to generate prediction');
+            toast.error('Failed to generate prediction');
         } finally {
             setPredicting(false);
         }

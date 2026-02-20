@@ -2,11 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import Layout from '@/components/Layout';
 import { YouTube } from '@/lib/youtube';
 import { Instagram } from '@/lib/instagram';
 import { TikTok } from '@/lib/tiktok';
 import { Storage } from '@/lib/storage';
+import useAuth from '@/hooks/useAuth';
 
 import Header from '@/components/channels/discover/Header';
 import SearchForm from '@/components/channels/discover/SearchForm';
@@ -15,6 +17,7 @@ import NewsjackingRadar from '@/components/channels/discover/NewsjackingRadar';
 
 export default function DiscoverChannelsPage() {
     const router = useRouter();
+    const { user, loading: authLoading } = useAuth();
     const [query, setQuery] = useState('');
     const [hasSearched, setHasSearched] = useState(false);
     const [results, setResults] = useState([]);
@@ -25,12 +28,40 @@ export default function DiscoverChannelsPage() {
 
     // Load existing channels
     useEffect(() => {
-        const saved = Storage.get('sa_creators', []);
-        const map = {};
-        // Mark existing as complete (or true)
-        saved.forEach(c => map[c.id] = 'complete');
-        setAddedChannels(map);
-    }, []);
+        if (authLoading) return;
+
+        const loadExisting = async () => {
+            let saved = [];
+            if (user?.id) {
+                try {
+                    const res = await fetch(`/api/creators?userId=${user.id}`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        saved = data.map(c => ({
+                            id: c.id,
+                            name: c.name,
+                            platform: c.platform,
+                            subscriberCount: c.subscriber_count,
+                            avatar: c.avatar_url,
+                            handle: c.handle || c.name,
+                        }));
+                        Storage.set('sa_creators', saved);
+                    }
+                } catch (err) {
+                    console.error('Error loading creators:', err);
+                    saved = Storage.get('sa_creators', []);
+                }
+            } else {
+                saved = Storage.get('sa_creators', []);
+            }
+
+            const map = {};
+            saved.forEach(c => map[c.id] = 'complete');
+            setAddedChannels(map);
+        };
+
+        loadExisting();
+    }, [user, authLoading]);
 
     // Helper to extract topics
     const extractTopics = (description, query) => {
@@ -61,19 +92,19 @@ export default function DiscoverChannelsPage() {
         setResults([]);
 
         try {
-            // Use Unified Search with Smart Discovery Mode (OSINT)
-            const data = await YouTube.unifiedSearch(query, 'smart');
+            // Use Perplexity AI-powered discovery (single system)
+            const data = await YouTube.unifiedSearch(query, 'perplexity');
 
             console.log(data,
                 "data"
             );
 
             if (data && data.results) {
-                // Enhance with topics if missing
+                // Perplexity returns topics directly; fall back to extractTopics only if missing
                 const enhancedResults = data.results.map(ch => ({
                     ...ch,
                     bio: ch.description || 'No description available',
-                    topics: extractTopics(ch.description || '', query)
+                    topics: (ch.topics && ch.topics.length > 0) ? ch.topics : extractTopics(ch.description || '', query)
                 }));
                 setResults(enhancedResults);
             } else {
@@ -81,7 +112,7 @@ export default function DiscoverChannelsPage() {
             }
         } catch (error) {
             console.error("Search failed:", error);
-            alert("Failed to search. Please try again.");
+            toast.error("Failed to search. Please try again.");
             setResults([]);
         } finally {
             setHasSearched(true);
@@ -113,6 +144,54 @@ export default function DiscoverChannelsPage() {
                 platform: channel.platform || 'youtube',
                 handle: channel.handle
             };
+
+            // Save to Database
+            if (user?.id) {
+                try {
+                    await fetch('/api/creators', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            creatorId: newCreator.id,
+                            platform: newCreator.platform,
+                            user_id: user.id,
+                            name: newCreator.name,
+                            avatar_url: newCreator.avatar,
+                            subscriber_count: newCreator.subscriberCount,
+                            handle: newCreator.handle
+                        }),
+                    });
+
+                    // Automatically add to platform-specific watchlist
+                    let watchlistName = newCreator.platform.toLowerCase() === 'youtube' ? 'YouTube' :
+                        newCreator.platform.toLowerCase() === 'tiktok' ? 'TikTok' :
+                            newCreator.platform.charAt(0).toUpperCase() + newCreator.platform.slice(1);
+
+                    try {
+                        const wlRes = await fetch('/api/watchlists');
+                        if (wlRes.ok) {
+                            const existing = await wlRes.json();
+                            const match = existing.find(l => l.platform?.toLowerCase() === newCreator.platform.toLowerCase());
+                            if (match) watchlistName = match.watchlist_name;
+                        }
+                    } catch (e) {
+                        console.error('Error fetching watchlists:', e);
+                    }
+
+                    await fetch('/api/watchlists', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            platform: newCreator.platform,
+                            creator_name: newCreator.name,
+                            creator_id: newCreator.id,
+                            watchlist_name: watchlistName,
+                        }),
+                    })
+                } catch (err) {
+                    console.error('Error persisting creator to database:', err);
+                }
+            }
 
             const updatedCreators = [...savedCreators, newCreator];
             Storage.set('sa_creators', updatedCreators);
@@ -148,7 +227,7 @@ export default function DiscoverChannelsPage() {
             console.error("Ingestion failed", e);
             // Revert state or show error? For now, revert to not added so user can retry
             // Or keep as error state
-            alert(`Failed to sync videos: ${e.message}`);
+            toast.error(`Failed to sync videos: ${e.message}`);
             setAddedChannels(prev => {
                 const copy = { ...prev };
                 delete copy[channel.id];
@@ -176,8 +255,8 @@ export default function DiscoverChannelsPage() {
             // Artificial delay for UX
             await new Promise(r => setTimeout(r, 600));
 
-            // Unified Search for lookalikes
-            const data = await YouTube.unifiedSearch(similarQuery);
+            // Unified Search for lookalikes via Perplexity
+            const data = await YouTube.unifiedSearch(similarQuery, 'perplexity');
 
             if (data && data.results) {
                 const enhancedResults = data.results.map(ch => ({

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Layout from '@/components/Layout';
 import useAuth from '@/hooks/useAuth';
 import ChannelsComponent from '@/components/Channels';
+import { toast } from 'sonner';
 
 export default function ChannelsPage() {
   const [creators, setCreators] = useState([]);
@@ -37,16 +38,28 @@ export default function ChannelsPage() {
     }
   }, [user, authLoading]);
 
-  const handleRemoveChannel = async (id) => {
-    if (confirm('Are you sure you want to remove this channel?')) {
-      try {
-        const res = await fetch(`/api/creators?id=${id}`, { method: 'DELETE' });
-        if (res.ok) {
-          setCreators(prev => prev.filter(c => c.id !== id));
-        }
-      } catch (error) {
-        console.error('Error removing channel:', error);
+  const handleRemoveChannel = (id) => {
+    toast('Remove this channel?', {
+      description: 'Are you sure you want to remove this channel? This will delete all its data from your watchlist.',
+      action: {
+        label: 'Remove',
+        onClick: () => executeRemoveChannel(id)
       }
+    });
+  };
+
+  const executeRemoveChannel = async (id) => {
+    try {
+      const res = await fetch(`/api/creators?id=${id}&userId=${user.id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setCreators(prev => prev.filter(c => c.id !== id));
+        toast.success('Channel removed successfully');
+      } else {
+        toast.error('Failed to remove channel');
+      }
+    } catch (error) {
+      console.error('Error removing channel:', error);
+      toast.error('Error removing channel');
     }
   };
 

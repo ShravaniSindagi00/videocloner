@@ -129,6 +129,65 @@ async function handleCheckoutSessionCompleted(session) {
         action: "subscription_upgrade",
         description: `Upgraded to ${planName} plan`
     });
+
+    // 🔹 Send Subscription Success Email
+    try {
+        const { data: user } = await supabase
+            .from('users')
+            .select('first_name, fullname, username')
+            .eq('id', userId)
+            .single();
+
+        if (user && user.username) {
+            const { sendSubscriptionSuccessEmail } = await import('@/lib/email');
+            sendSubscriptionSuccessEmail({
+                userName: user.first_name || user.fullname || 'there',
+                userEmail: user.username,
+                planName: planName.charAt(0).toUpperCase() + planName.slice(1),
+                credits: allowance
+            }).catch(err => console.error('[Email] Subscription success email failed:', err));
+        }
+    } catch (emailErr) {
+        console.error('[Email] Failed to notify user of subscription success:', emailErr);
+    }
+
+    // 🔹 Referral Conversion Tracking
+    // Check if this user was referred — if so, update referral status and notify referrer
+    try {
+        const { data: referral } = await supabase
+            .from('referrals')
+            .select('id, referrer_id, status')
+            .eq('referred_id', userId)
+            .single();
+
+        if (referral && referral.status !== 'subscribed') {
+            // Update referral status to "subscribed"
+            await supabase
+                .from('referrals')
+                .update({ status: 'subscribed' })
+                .eq('id', referral.id);
+
+            console.log(`[Referral] 🎉 Referred user ${userId} converted to ${planName}! Referrer: ${referral.referrer_id}`);
+
+            // Notify the referrer via email (async)
+            const { sendReferralSubscribedEmail } = await import('@/lib/email');
+            const [referrerResult, referredResult] = await Promise.all([
+                supabase.from('users').select('first_name, fullname, username').eq('id', referral.referrer_id).single(),
+                supabase.from('users').select('first_name, fullname').eq('id', userId).single()
+            ]);
+
+            if (referrerResult.data?.username) {
+                sendReferralSubscribedEmail({
+                    referrerName: referrerResult.data?.first_name || referrerResult.data?.fullname || 'there',
+                    referredName: referredResult.data?.first_name || referredResult.data?.fullname || 'Someone',
+                    referrerEmail: referrerResult.data.username
+                }).catch(err => console.error('[Referral] Subscription email failed:', err));
+            }
+        }
+    } catch (refErr) {
+        // Don't fail the webhook if referral tracking errors
+        console.error('[Referral] Conversion tracking error:', refErr);
+    }
 }
 
 async function handleSubscriptionDeleted(subscription) {

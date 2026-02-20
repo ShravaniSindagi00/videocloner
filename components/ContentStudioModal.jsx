@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { generateContentVariations, saveVariation } from '@/lib/content-studio';
 import { saveIdea } from '@/lib/idea-inbox';
 import { Storage } from '@/lib/storage';
@@ -54,12 +55,12 @@ export default function ContentStudioModal({ isOpen, onClose, initialIdea = '' }
 
     const handleGenerate = async () => {
         if (!idea.trim()) {
-            alert('Please enter a content idea');
+            toast.warning('Please enter a content idea');
             return;
         }
 
         if (selectedPlatforms.length === 0) {
-            alert('Please select at least one platform');
+            toast.warning('Please select at least one platform');
             return;
         }
 
@@ -91,12 +92,12 @@ export default function ContentStudioModal({ isOpen, onClose, initialIdea = '' }
                     used_custom_style: useMyStyle,
                 });
             } else {
-                alert('Failed to generate variations. Please try again.');
+                toast.error('Failed to generate variations. Please try again.');
             }
         } catch (error) {
             console.error('Generation error:', error);
             posthog.captureException(error);
-            alert('An error occurred. Please try again.');
+            toast.error('An error occurred. Please try again.');
         } finally {
             setLoading(false);
         }
@@ -121,7 +122,7 @@ export default function ContentStudioModal({ isOpen, onClose, initialIdea = '' }
             has_cta: Boolean(variation.cta),
         });
 
-        alert('Saved to Idea Inbox!');
+        toast.success('Saved to Idea Inbox!');
     };
 
     const platformColors = {

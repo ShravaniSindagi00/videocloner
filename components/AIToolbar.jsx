@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { improveContent, generateHashtags, generateCTA } from '@/lib/content-improver';
 
 export default function AIToolbar({ content, onContentChange, platform }) {
@@ -16,11 +17,11 @@ export default function AIToolbar({ content, onContentChange, platform }) {
             if (result.success) {
                 onContentChange(result.content);
             } else {
-                alert('Failed to improve content. Please try again.');
+                toast.error('Failed to improve content. Please try again.');
             }
         } catch (error) {
             console.error('AI action error:', error);
-            alert('An error occurred. Please try again.');
+            toast.error('An error occurred. Please try again.');
         } finally {
             setLoading(false);
             setAction(null);

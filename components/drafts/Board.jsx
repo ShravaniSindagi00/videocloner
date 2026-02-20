@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import {
   getIdeas,
   updateIdea,
@@ -33,9 +34,23 @@ export default function Board({
     e.dataTransfer.effectAllowed = 'move'
   }
   const handleDelete = (ideaId) => {
-    if (confirm('Delete this idea?')) {
+    toast('Delete this idea?', {
+      description: 'Are you sure you want to permanently delete this idea?',
+      action: {
+        label: 'Delete',
+        onClick: () => executeDelete(ideaId)
+      }
+    });
+  }
+
+  const executeDelete = (ideaId) => {
+    try {
       deleteIdea(ideaId)
       loadIdeas()
+      toast.success('Idea deleted successfully')
+    } catch (error) {
+      console.error('Failed to delete idea:', error)
+      toast.error('Failed to delete idea')
     }
   }
 
@@ -70,9 +85,9 @@ export default function Board({
           notes: `Imported from Drafts: ${draggedItem.category || 'General'}`,
         })
 
-        alert(
-          `✅ Auto-scheduled for tomorrow (${dateStr})!\nCheck the Calendar to adjust time.`,
-        )
+        toast.success(`Auto-scheduled for tomorrow (${dateStr})!`, {
+          description: 'Check the Calendar to adjust time.'
+        })
       }
 
       setDraggedItem(null)
@@ -154,7 +169,7 @@ export default function Board({
                   compact={true}
                   onSelectTime={(slot) => {
                     // Could open a scheduling modal here
-                    alert(`Schedule for ${slot.displayDate || slot.label}`)
+                    toast.info(`Schedule for ${slot.displayDate || slot.label}`)
                   }}
                 />
               </div>

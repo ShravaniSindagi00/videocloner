@@ -78,7 +78,7 @@ export default function NewScriptPage() {
     useEffect(() => {
         // Only run on client
         if (typeof window === 'undefined') return;
-        
+
         const remixScript = localStorage.getItem('remix_script');
         const remixPrompt = localStorage.getItem('remix_prompt');
         const remixTopic = localStorage.getItem('remix_topic');
@@ -297,11 +297,11 @@ export default function NewScriptPage() {
             const response = await fetch(`/api/scripts/${scriptId}/generate`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
+                body: JSON.stringify({
                     style: stylePrompt || style, // Use custom prompt if available, otherwise use style name
-                    length: 'Medium', 
-                    format: 'Story', 
-                    language 
+                    length: 'Medium',
+                    format: 'Story',
+                    language
                 })
             });
 
@@ -655,7 +655,7 @@ export default function NewScriptPage() {
                                 const isCompleted = completedSteps[stepKey];
                                 return (
                                     <div key={step} className="step-indicator-item">
-                                        <div 
+                                        <div
                                             className="step-indicator-badge"
                                             style={{
                                                 background: isCompleted ? '#dbeafe' : '#f3f4f6',
@@ -890,12 +890,12 @@ export default function NewScriptPage() {
                         >
                             {/* Predefined Styles */}
                             <div style={{ marginBottom: '20px' }}>
-                                <label style={{ 
-                                    display: 'block', 
-                                    fontSize: '12px', 
-                                    fontWeight: '600', 
-                                    color: '#4b5563', 
-                                    marginBottom: '12px' 
+                                <label style={{
+                                    display: 'block',
+                                    fontSize: '12px',
+                                    fontWeight: '600',
+                                    color: '#4b5563',
+                                    marginBottom: '12px'
                                 }}>
                                     Quick Presets
                                 </label>
@@ -926,13 +926,13 @@ export default function NewScriptPage() {
                             {/* Custom Styles Dropdown */}
                             {userStyles.length > 0 && (
                                 <div style={{ paddingBottom: '24px' }}>
-                                    <label style={{ 
-                                        display: 'flex', 
+                                    <label style={{
+                                        display: 'flex',
                                         alignItems: 'center',
                                         gap: '8px',
-                                        fontSize: '12px', 
-                                        fontWeight: '600', 
-                                        color: '#4b5563', 
+                                        fontSize: '12px',
+                                        fontWeight: '600',
+                                        color: '#4b5563',
                                         marginBottom: '10px'
                                     }}>
                                         <span style={{ background: 'linear-gradient(135deg, #7c3aed, #a855f7)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontWeight: '700' }}>
@@ -941,14 +941,14 @@ export default function NewScriptPage() {
                                     </label>
                                     <div style={{ position: 'relative' }}>
                                         <select
-                                            value={stylePrompt ? style : ''}
+                                            value={stylePrompt ? (userStyles.find(s => s.name === style)?.id || '') : ''}
                                             onChange={(e) => {
                                                 const selectedId = e.target.value;
                                                 if (selectedId) {
                                                     const customStyle = userStyles.find(s => s.id === selectedId);
                                                     if (customStyle) {
                                                         handleSelectStyle(
-                                                            customStyle.name, 
+                                                            customStyle.name,
                                                             customStyle.system_instruction || customStyle.prompt
                                                         );
                                                     }
@@ -967,8 +967,8 @@ export default function NewScriptPage() {
                                                 cursor: 'pointer',
                                                 outline: 'none',
                                                 transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                                                boxShadow: stylePrompt 
-                                                    ? '0 4px 12px rgba(124, 58, 237, 0.15), 0 0 0 4px rgba(124, 58, 237, 0.05)' 
+                                                boxShadow: stylePrompt
+                                                    ? '0 4px 12px rgba(124, 58, 237, 0.15), 0 0 0 4px rgba(124, 58, 237, 0.05)'
                                                     : '0 1px 3px rgba(0, 0, 0, 0.05)',
                                                 appearance: 'none',
                                                 WebkitAppearance: 'none',
@@ -995,49 +995,7 @@ export default function NewScriptPage() {
                                             ))}
                                         </select>
                                         {/* Custom Dropdown Arrow */}
-                                        <div style={{
-                                            position: 'absolute',
-                                            right: '14px',
-                                            top: '50%',
-                                            transform: 'translateY(-50%)',
-                                            pointerEvents: 'none',
-                                            color: stylePrompt ? '#7c3aed' : '#9ca3af'
-                                        }}>
-                                           
-                                        </div>
                                     </div>
-                                    {stylePrompt && (
-                                        <div style={{
-                                            marginTop: '12px',
-                                            padding: '12px 16px',
-                                            background: 'linear-gradient(135deg, #faf5ff, #f3e8ff)',
-                                            border: '1px solid #e9d5ff',
-                                            borderRadius: '10px',
-                                            fontSize: '13px',
-                                            color: '#6b21a8',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '8px',
-                                            boxShadow: '0 2px 8px rgba(124, 58, 237, 0.08)',
-                                            animation: 'slideIn 0.3s ease-out'
-                                        }}>
-                                            <div style={{
-                                                width: '20px',
-                                                height: '20px',
-                                                borderRadius: '50%',
-                                                background: 'linear-gradient(135deg, #7c3aed, #a855f7)',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                flexShrink: 0
-                                            }}>
-                                                <i className="fa-solid fa-check" style={{ fontSize: '10px', color: 'white' }}></i>
-                                            </div>
-                                            <span style={{ flex: 1 }}>
-                                                Using custom style: <strong>{style}</strong>
-                                            </span>
-                                        </div>
-                                    )}
                                 </div>
                             )}
                         </Section>

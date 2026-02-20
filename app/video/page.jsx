@@ -392,6 +392,7 @@ function VideosContent() {
   }, [])
 
   // Close dropdown on scroll
+  // Close dropdown on scroll
   useEffect(() => {
     const handleScroll = () => {
       if (activeDropdown) {
@@ -400,8 +401,48 @@ function VideosContent() {
     }
 
     if (activeDropdown) {
+      // Listen to window scroll
       window.addEventListener('scroll', handleScroll, { passive: true })
-      return () => window.removeEventListener('scroll', handleScroll)
+      
+      // Also listen to scroll on the filters container (for horizontal scroll)
+      const filtersContainer = document.querySelector('.filters-scroll-row')
+      if (filtersContainer) {
+        filtersContainer.addEventListener('scroll', handleScroll, { passive: true })
+      }
+      
+      return () => {
+        window.removeEventListener('scroll', handleScroll)
+        if (filtersContainer) {
+          filtersContainer.removeEventListener('scroll', handleScroll)
+        }
+      }
+    }
+  }, [activeDropdown])
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (!activeDropdown) return
+
+      // Check if click is on a dropdown button or inside a dropdown menu
+      const isDropdownButton = event.target.closest('.filter-chip')
+      const isDropdownMenu = event.target.closest('.dropdown-menu')
+      
+      // If click is outside both button and menu, close dropdown
+      if (!isDropdownButton && !isDropdownMenu) {
+        setActiveDropdown(null)
+      }
+    }
+
+    if (activeDropdown) {
+      // Add slight delay to prevent immediate closing when opening
+      setTimeout(() => {
+        document.addEventListener('click', handleClickOutside, true)
+      }, 0)
+      
+      return () => {
+        document.removeEventListener('click', handleClickOutside, true)
+      }
     }
   }, [activeDropdown])
 
@@ -416,9 +457,24 @@ function VideosContent() {
     if (!buttonElement || !isMobile) return { top: 0, left: 0 }
 
     const rect = buttonElement.getBoundingClientRect()
+    const viewportWidth = window.innerWidth
+    
+    // Get the actual left position from the button
+    let left = rect.left
+    
+    // Ensure dropdown doesn't go off screen on the right
+    // Use a max width estimate based on content type
+    const estimatedWidth = 160
+    if (left + estimatedWidth > viewportWidth - 16) {
+      left = Math.max(16, viewportWidth - estimatedWidth - 16)
+    }
+    
+    // Ensure minimum 16px from left edge
+    left = Math.max(16, left)
+    
     return {
       top: rect.bottom + window.scrollY + 4,
-      left: Math.max(16, rect.left + window.scrollX),
+      left: left,
     }
   }
 
@@ -512,8 +568,8 @@ function VideosContent() {
 
   return (
     <Layout currentView="videos" onNavigate={handleNavigate}>
-      <div className="view-container" onClick={() => setActiveDropdown(null)}>
-        <div className="controls-header" onClick={(e) => e.stopPropagation()}>
+      <div className="view-container">
+        <div className="controls-header">
           <div className="search-bar-full">
             <i
               className="fa-solid fa-magnifying-glass"
@@ -561,15 +617,19 @@ function VideosContent() {
                     position: isMobile ? 'fixed' : 'absolute',
                     top: isMobile ? dropdownPosition.top : '100%',
                     left: isMobile ? dropdownPosition.left : 0,
-                    zIndex: isMobile ? 9999 : 50,
+                    zIndex: isMobile ? 10000 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                    minWidth: '160px',
-                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '160px',
+                    minWidth: '120px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '170px',
+                    width: isMobile ? 'auto' : 'auto',
                     padding: '4px 0',
                     marginTop: isMobile ? 0 : '4px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
                   }}
                 >
                   <div
@@ -612,15 +672,19 @@ function VideosContent() {
                     position: isMobile ? 'fixed' : 'absolute',
                     top: isMobile ? dropdownPosition.top : '100%',
                     left: isMobile ? dropdownPosition.left : 0,
-                    zIndex: isMobile ? 9999 : 50,
+                    zIndex: isMobile ? 10000 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                    minWidth: '160px',
-                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '160px',
+                    minWidth: '110px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    width: isMobile ? 'auto' : 'auto',
                     padding: '4px 0',
                     marginTop: isMobile ? 0 : '4px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
                   }}
                 >
                   <div
@@ -664,17 +728,21 @@ function VideosContent() {
                     position: isMobile ? 'fixed' : 'absolute',
                     top: isMobile ? dropdownPosition.top : '100%',
                     left: isMobile ? dropdownPosition.left : 0,
-                    zIndex: isMobile ? 9999 : 50,
+                    zIndex: isMobile ? 10000 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                    minWidth: '200px',
-                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '200px',
+                    minWidth: '120px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '160px',
+                    width: isMobile ? 'auto' : 'auto',
                     maxHeight: '300px',
                     overflowY: 'auto',
                     padding: '4px 0',
                     marginTop: isMobile ? 0 : '4px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
                   }}
                 >
                   <div
@@ -691,8 +759,8 @@ function VideosContent() {
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '10px',
-                        padding: '8px 12px',
+                        gap: '4px',
+                        padding: '4px 8px',
                         opacity: c.isSyncing ? 0.6 : 1,
                         cursor: c.isSyncing ? 'not-allowed' : 'pointer',
                       }}
@@ -701,12 +769,12 @@ function VideosContent() {
                         <i
                           className="fa-solid fa-spinner fa-spin"
                           style={{
-                            fontSize: '12px',
+                            fontSize: '10px',
                             color: '#9ca3af',
                           }}
                         ></i>
                       )}
-                      <div style={{ position: 'relative' }}>
+                      <div style={{ position: 'relative', flexShrink: 0 }}>
                         <img
                           src={
                             (c.platform === 'tiktok' ||
@@ -718,8 +786,8 @@ function VideosContent() {
                           }
                           alt=""
                           style={{
-                            width: '28px',
-                            height: '28px',
+                            width: '24px',
+                            height: '24px',
                             borderRadius: '50%',
                             objectFit: 'cover',
                             border: '1px solid #e5e7eb',
@@ -731,14 +799,14 @@ function VideosContent() {
                             position: 'absolute',
                             bottom: '-2px',
                             right: '-2px',
-                            width: '12px',
-                            height: '12px',
+                            width: '10px',
+                            height: '10px',
                             borderRadius: '50%',
                             background: 'white',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            fontSize: '7px',
+                            fontSize: '6px',
                             boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
                           }}
                         >
@@ -762,7 +830,7 @@ function VideosContent() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div
                           style={{
-                            fontSize: '13px',
+                            fontSize: '12px',
                             fontWeight: '600',
                             color: '#111827',
                             whiteSpace: 'nowrap',
@@ -775,7 +843,7 @@ function VideosContent() {
                         {c.handle && (
                           <div
                             style={{
-                              fontSize: '11px',
+                              fontSize: '10px',
                               color: '#6b7280',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
@@ -812,15 +880,19 @@ function VideosContent() {
                     position: isMobile ? 'fixed' : 'absolute',
                     top: isMobile ? dropdownPosition.top : '100%',
                     left: isMobile ? dropdownPosition.left : 0,
-                    zIndex: isMobile ? 9999 : 50,
+                    zIndex: isMobile ? 10000 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                    minWidth: '150px',
-                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    minWidth: '100px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '130px',
+                    width: isMobile ? 'auto' : 'auto',
                     padding: '4px 0',
                     marginTop: isMobile ? 0 : '4px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
                   }}
                 >
                   {GENRES.map((g) => (
@@ -859,15 +931,19 @@ function VideosContent() {
                     position: isMobile ? 'fixed' : 'absolute',
                     top: isMobile ? dropdownPosition.top : '100%',
                     left: isMobile ? dropdownPosition.left : 0,
-                    zIndex: isMobile ? 9999 : 50,
+                    zIndex: isMobile ? 10000 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                    minWidth: '180px',
-                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '180px',
+                    minWidth: '120px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    width: isMobile ? 'auto' : 'auto',
                     padding: '4px 0',
                     marginTop: isMobile ? 0 : '4px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
                   }}
                 >
                   {DATE_RANGES.map((d) => (
@@ -940,6 +1016,7 @@ function VideosContent() {
 
               {activeDropdown === 'outliers' && (
                 <div
+                  className="dropdown-menu"
                   style={{
                     position: 'absolute',
                     top: '100%',

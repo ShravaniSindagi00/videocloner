@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 
 export default function ScriptGeneratorModal({ onGenerate, onClose }) {
     const [topic, setTopic] = useState('');
@@ -23,7 +24,7 @@ export default function ScriptGeneratorModal({ onGenerate, onClose }) {
 
     const handleGenerate = async () => {
         if (!topic) {
-            alert('Please enter a topic');
+            toast.warning('Please enter a topic');
             return;
         }
 
@@ -51,7 +52,7 @@ export default function ScriptGeneratorModal({ onGenerate, onClose }) {
             onClose();
         } catch (e) {
             console.error(e);
-            alert('Failed to generate script. Ensure API keys are set.');
+            toast.error('Failed to generate script. Ensure API keys are set.');
         } finally {
             setLoading(false);
         }
