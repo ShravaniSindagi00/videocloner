@@ -43,7 +43,19 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
     };
 
     const buildChannelUrl = (channel) => {
-        if (!channel || !channel.platform) return "#";
+        if (!channel || !channel.platform) {
+            console.log('[CreatorModal] buildChannelUrl: No channel or platform', channel);
+            return "#";
+        }
+
+        // Debug logging
+        console.log('[CreatorModal] buildChannelUrl called with:', {
+            id: channel.id,
+            name: channel.name,
+            platform: channel.platform,
+            handle: channel.handle,
+            profileUrl: channel.profileUrl
+        });
 
         // Check if explicit profileUrl is provided
         if (channel.profileUrl && channel.profileUrl !== '#') return channel.profileUrl;
@@ -52,8 +64,8 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
 
         switch (platform) {
             case "instagram":
-                if (channel.username) {
-                    return `https://www.instagram.com/${sanitizeUsername(channel.username)}/`;
+                if (channel.handle) {
+                    return `https://www.instagram.com/${sanitizeUsername(channel.handle)}/`;
                 }
                 if (channel.name) {
                     return `https://www.instagram.com/${sanitizeUsername(channel.name)}/`;
@@ -61,8 +73,8 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
                 break;
 
             case "tiktok":
-                if (channel.username) {
-                    return `https://www.tiktok.com/@${sanitizeUsername(channel.username)}`;
+                if (channel.handle) {
+                    return `https://www.tiktok.com/@${sanitizeUsername(channel.handle)}`;
                 }
                 if (channel.name) {
                     return `https://www.tiktok.com/@${sanitizeUsername(channel.name)}`;
@@ -70,22 +82,24 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
                 break;
 
             case "youtube":
-                // safest option first
-                if (channel.channelId) {
-                    return `https://www.youtube.com/channel/${channel.channelId}`;
+                // Priority 1: Direct channel ID (stored as 'id' in database)
+                if (channel.id) {
+                    return `https://www.youtube.com/channel/${channel.id}`;
                 }
-
-                // second best option
+                
+                // Priority 2: Handle
                 if (channel.handle) {
                     return `https://www.youtube.com/@${sanitizeUsername(channel.handle)}`;
                 }
 
-                // fallback (only if absolutely necessary)
-               
-
+                // Priority 3: Search fallback
+                if (channel.name) {
+                    return `https://www.youtube.com/results?search_query=${encodeURIComponent(channel.name)}`;
+                }
                 break;
         }
 
+        console.log('[CreatorModal] buildChannelUrl: No valid URL found, returning #');
         return "#";
     };
 
