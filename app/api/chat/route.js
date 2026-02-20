@@ -187,6 +187,21 @@ Transcript:
 """
 ${(transcriptText || '').slice(0, 4500)}
 """
+
+Hook Analysis:
+"""
+${videoAnalysis?.hook_analysis ? JSON.stringify(videoAnalysis.hook_analysis, null, 2) : ''}
+"""
+
+Structure Analysis:
+"""
+${videoAnalysis?.structure_analysis ? JSON.stringify(videoAnalysis.structure_analysis, null, 2) : ''}
+"""
+
+Style Analysis:
+"""
+${videoAnalysis?.style_analysis ? JSON.stringify(videoAnalysis.style_analysis, null, 2) : ''}
+"""
 `;
 }
 
@@ -369,6 +384,9 @@ export async function POST(req) {
               audio_summary: results.audio_summary,
               comprehensive_analysis: results.comprehensive_analysis,
               scene_details: results.scene_details,
+              hook_analysis: results.hook_analysis, // Added new field
+              structure_analysis: results.structure_analysis, // Added new field
+              style_analysis: results.style_analysis, // Added new field
             });
 
             if (insertError) {

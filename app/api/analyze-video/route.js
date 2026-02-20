@@ -50,7 +50,10 @@ export async function POST(req) {
                 visual_summary: existing.visual_summary,
                 transcript: existing.transcript,
                 audio_summary: existing.audio_summary,
-                comprehensive_analysis: existing.comprehensive_analysis
+                comprehensive_analysis: existing.comprehensive_analysis,
+                hook_analysis: existing.hook_analysis,
+                structure_analysis: existing.structure_analysis,
+                style_analysis: existing.style_analysis
             }
         });
     }
@@ -64,15 +67,18 @@ export async function POST(req) {
     // 4. Save to Supabase
     const { error: insertError } = await supabase
         .from('video_analysis')
-        .insert({
+        .upsert({
             video_id: videoId,
             platform: platform,
             video_url: url,
             visual_summary: results.visual_summary,
             transcript: results.transcript,
             audio_summary: results.audio_summary,
-            comprehensive_analysis: results.comprehensive_analysis
-        });
+            comprehensive_analysis: results.comprehensive_analysis,
+            hook_analysis: results.hook_analysis,
+            structure_analysis: results.structure_analysis,
+            style_analysis: results.style_analysis
+        }, { onConflict: 'video_id' });
 
     if (insertError) {
         console.error('Supabase insert error:', insertError);
