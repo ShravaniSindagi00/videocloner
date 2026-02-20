@@ -130,6 +130,27 @@ async function handleCheckoutSessionCompleted(session) {
         description: `Upgraded to ${planName} plan`
     });
 
+    // 🔹 Send Subscription Success Email
+    try {
+        const { data: user } = await supabase
+            .from('users')
+            .select('first_name, fullname, username')
+            .eq('id', userId)
+            .single();
+
+        if (user && user.username) {
+            const { sendSubscriptionSuccessEmail } = await import('@/lib/email');
+            sendSubscriptionSuccessEmail({
+                userName: user.first_name || user.fullname || 'there',
+                userEmail: user.username,
+                planName: planName.charAt(0).toUpperCase() + planName.slice(1),
+                credits: allowance
+            }).catch(err => console.error('[Email] Subscription success email failed:', err));
+        }
+    } catch (emailErr) {
+        console.error('[Email] Failed to notify user of subscription success:', emailErr);
+    }
+
     // 🔹 Referral Conversion Tracking
     // Check if this user was referred — if so, update referral status and notify referrer
     try {
