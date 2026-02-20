@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
 
-export default function RegisterPage() {
+function RegisterForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -12,6 +12,8 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const referralCode = searchParams.get('ref') || '';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,7 +26,7 @@ export default function RegisterPage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ username: email, password, name }),
+        body: JSON.stringify({ username: email, password, name, referral_code: referralCode || undefined }),
       });
 
       const data = await res.json();
@@ -123,6 +125,25 @@ export default function RegisterPage() {
             Start your journey to viral content
           </p>
         </div>
+
+        {/* Referral Badge */}
+        {referralCode && (
+          <div style={{
+            background: 'linear-gradient(135deg, #fef3c7, #fde68a)',
+            border: '1px solid #f59e0b',
+            borderRadius: '12px',
+            padding: '12px 16px',
+            marginBottom: '24px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px'
+          }}>
+            <span style={{ fontSize: '20px' }}>🎁</span>
+            <span style={{ fontSize: '14px', color: '#92400e', fontWeight: '600' }}>
+              You were referred! You'll get <strong>+10 bonus credits</strong> on signup.
+            </span>
+          </div>
+        )}
 
         {/* Error Message */}
         {error && (
@@ -430,5 +451,13 @@ export default function RegisterPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 50%, #6B8DD6 100%)' }}><div style={{ color: 'white', fontSize: '18px' }}>Loading...</div></div>}>
+      <RegisterForm />
+    </Suspense>
   );
 }

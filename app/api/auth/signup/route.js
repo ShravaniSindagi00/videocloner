@@ -4,10 +4,11 @@ import { NextResponse } from 'next/server';
 import { signToken } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import { encrypt, decrypt } from '@/lib/crypto';
+import { lookupReferralCode, applyReferral, generateReferralCode } from '@/lib/referral';
 
 export async function POST(req) {
     try {
-        const { username, password, first_name, last_name, name, fullname } = await req.json();
+        const { username, password, first_name, last_name, name, fullname, referral_code } = await req.json();
 
         if (!username || !password) {
             return NextResponse.json({ error: 'Username and password are required' }, { status: 400 });
@@ -69,6 +70,28 @@ export async function POST(req) {
             console.error('Failed to initialize user tokens:', tokenError);
         }
 
+        // ── Referral Processing ──
+        // Generate a referral code for this new user
+        generateReferralCode(data.id).catch(err => {
+            console.error('Failed to generate referral code for new user:', err);
+        });
+
+        // If they used a referral code, apply it
+        let referralResult = null;
+        if (referral_code) {
+            console.log(`[Referral] Processing code: ${referral_code} for new user ${data.id}`);
+            const referrerId = await lookupReferralCode(referral_code);
+            console.log(`[Referral] Lookup result: referrerId=${referrerId} (type: ${typeof referrerId}), newUserId=${data.id} (type: ${typeof data.id})`);
+            if (referrerId && String(referrerId) !== String(data.id)) {
+                referralResult = await applyReferral(referrerId, data.id, referral_code);
+                console.log(`[Referral] Applied code ${referral_code}: `, referralResult);
+            } else if (!referrerId) {
+                console.error(`[Referral] Code ${referral_code} not found in referral_codes table`);
+            } else {
+                console.error(`[Referral] Self-referral blocked: referrerId=${referrerId}, newUserId=${data.id}`);
+            }
+        }
+
         // Generate Token
         const decryptedUsername = decrypt(data.username);
         const token = await signToken({ sub: data.id, username: decryptedUsername });
@@ -83,7 +106,11 @@ export async function POST(req) {
             maxAge: 60 * 60 * 24 * 7 // 7 days
         });
 
-        return NextResponse.json({ message: 'User created successfully', user: { id: data.id, username: decryptedUsername } }, { status: 201 });
+        return NextResponse.json({
+            message: 'User created successfully',
+            user: { id: data.id, username: decryptedUsername },
+            referral: referralResult ? { applied: true, bonusCredits: referralResult.refereeReward } : null
+        }, { status: 201 });
     } catch (error) {
         console.error('Signup error:', error);
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
