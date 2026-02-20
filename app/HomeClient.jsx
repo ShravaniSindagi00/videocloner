@@ -4,6 +4,8 @@ import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import posthog from 'posthog-js';
 
+const SHOW_CONTENT_IDEAS = false;
+
 import Layout from '@/components/Layout';
 import Dashboard from '@/components/Dashboard';
 import Channels from '@/components/Channels';
@@ -648,7 +650,7 @@ export default function HomeClient() {
         onClose={() => setShowTemplateLibrary(false)}
       />
 
-      {currentView === 'dashboard' && (
+      {SHOW_CONTENT_IDEAS && currentView === 'dashboard' && (
         <div
           style={{
             position: 'fixed',
