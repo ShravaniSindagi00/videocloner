@@ -403,13 +403,13 @@ function VideosContent() {
     if (activeDropdown) {
       // Listen to window scroll
       window.addEventListener('scroll', handleScroll, { passive: true })
-      
+
       // Also listen to scroll on the filters container (for horizontal scroll)
       const filtersContainer = document.querySelector('.filters-scroll-row')
       if (filtersContainer) {
         filtersContainer.addEventListener('scroll', handleScroll, { passive: true })
       }
-      
+
       return () => {
         window.removeEventListener('scroll', handleScroll)
         if (filtersContainer) {
@@ -427,7 +427,7 @@ function VideosContent() {
       // Check if click is on a dropdown button or inside a dropdown menu
       const isDropdownButton = event.target.closest('.filter-chip')
       const isDropdownMenu = event.target.closest('.dropdown-menu')
-      
+
       // If click is outside both button and menu, close dropdown
       if (!isDropdownButton && !isDropdownMenu) {
         setActiveDropdown(null)
@@ -439,7 +439,7 @@ function VideosContent() {
       setTimeout(() => {
         document.addEventListener('click', handleClickOutside, true)
       }, 0)
-      
+
       return () => {
         document.removeEventListener('click', handleClickOutside, true)
       }
@@ -458,20 +458,20 @@ function VideosContent() {
 
     const rect = buttonElement.getBoundingClientRect()
     const viewportWidth = window.innerWidth
-    
+
     // Get the actual left position from the button
     let left = rect.left
-    
+
     // Ensure dropdown doesn't go off screen on the right
     // Use a max width estimate based on content type
     const estimatedWidth = 160
     if (left + estimatedWidth > viewportWidth - 16) {
       left = Math.max(16, viewportWidth - estimatedWidth - 16)
     }
-    
+
     // Ensure minimum 16px from left edge
     left = Math.max(16, left)
-    
+
     return {
       top: rect.bottom + window.scrollY + 4,
       left: left,
@@ -533,6 +533,30 @@ function VideosContent() {
         if (!creator) return false
         const genre = determineGenre(creator.name, creator.description)
         return genre === filters.genre
+      })
+    }
+
+    if (filters.sort) {
+      vids.sort((a, b) => {
+        let valA = 0
+        let valB = 0
+
+        if (filters.sort === 'views') {
+          valA = a.views || 0
+          valB = b.views || 0
+        } else if (filters.sort === 'engagement') {
+          // Calculate engagement rate: (likes + comments) / views
+          const engA = a.views ? ((a.likes || 0) + (a.comments || 0)) / a.views : 0
+          const engB = b.views ? ((b.likes || 0) + (b.comments || 0)) / b.views : 0
+          valA = engA
+          valB = engB
+        }
+
+        if (filters.sortDirection === 'asc') {
+          return valA - valB
+        } else {
+          return valB - valA
+        }
       })
     }
 
@@ -1078,10 +1102,17 @@ function VideosContent() {
               onClick={() => handleSort('views')}
             >
               Views
-              <i
-                className="fa-solid fa-chevron-down"
-                style={{ fontSize: '10px', marginLeft: '6px' }}
-              ></i>
+              {filters.sort === 'views' ? (
+                <i
+                  className={`fa-solid fa-chevron-${filters.sortDirection === 'asc' ? 'up' : 'down'}`}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
+                ></i>
+              ) : (
+                <i
+                  className="fa-solid fa-chevron-down"
+                  style={{ fontSize: '10px', marginLeft: '6px', color: '#9ca3af' }}
+                ></i>
+              )}
             </button>
 
             <button
@@ -1089,10 +1120,17 @@ function VideosContent() {
               onClick={() => handleSort('engagement')}
             >
               Engagement rate
-              <i
-                className="fa-solid fa-chevron-down"
-                style={{ fontSize: '10px', marginLeft: '6px' }}
-              ></i>
+              {filters.sort === 'engagement' ? (
+                <i
+                  className={`fa-solid fa-chevron-${filters.sortDirection === 'asc' ? 'up' : 'down'}`}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
+                ></i>
+              ) : (
+                <i
+                  className="fa-solid fa-chevron-down"
+                  style={{ fontSize: '10px', marginLeft: '6px', color: '#9ca3af' }}
+                ></i>
+              )}
             </button>
           </div>
         </div>
