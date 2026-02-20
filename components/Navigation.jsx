@@ -114,6 +114,7 @@ const MORE_TOOLS_ITEMS = [
 const PROFILE_ITEMS = [
   { id: 'my-social', icon: 'fa-link', label: 'My Social', color: '#3b82f6' },
   { id: 'my-style', icon: 'fa-pen-nib', label: 'My Style', color: '#8b5cf6' },
+  { id: 'referrals', icon: 'fa-gift', label: 'Referrals', color: '#f59e0b' },
   { id: 'billing', icon: 'fa-credit-card', label: 'Billing', color: '#eab308' },
 ]
 
@@ -186,6 +187,7 @@ function NavigationContent({
       watchlist: '/watchlist',
       'my-social': '/my-social',
       'my-style': '/my-style',
+      referrals: '/referrals',
       calendar: '/calendar',
       predict: '/predict',
       drafts: '/drafts',
