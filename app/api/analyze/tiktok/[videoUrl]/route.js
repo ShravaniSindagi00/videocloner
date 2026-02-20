@@ -10,6 +10,43 @@ export async function POST(request, { params }) {
   const body = await request.json();
   const { description } = body;
 
+  // ✅ CHECK CACHE FIRST
+  const { supabase } = await import('@/lib/supabase');
+  try {
+    const decodedUrl = decodeURIComponent(videoUrl);
+    
+    // Extract video ID from URL if possible (consistent with save logic)
+    let videoId = decodedUrl;
+    if (decodedUrl.includes('/video/')) {
+        videoId = decodedUrl.split('/video/')[1].split(/[?#\s]/)[0];
+    } else if (decodedUrl.includes('/v/')) {
+        videoId = decodedUrl.split('/v/')[1].split(/[?#\s]/)[0];
+    }
+
+    const { data: existing } = await supabase
+      .from('video_analysis')
+      .select('*')
+      .eq('video_id', videoId)
+      .single();
+
+    if (existing?.hook_analysis) {
+        console.log('[AnalyzeAPI:TT] Cache HIT:', videoId);
+        return Response.json({
+            fullText: existing.transcript || '',
+            transcript: [],
+            analysis: {
+                hook: existing.hook_analysis,
+                structure: existing.structure_analysis,
+                style: existing.style_analysis,
+                topInsight: existing.comprehensive_analysis,
+                cached: true
+            }
+        });
+    }
+  } catch (e) {
+    console.warn('[AnalyzeAPI:TT] Cache check failed:', e.message);
+  }
+
   let fullText = '';
   let transcriptSegments = [];
 
@@ -140,6 +177,35 @@ IMPORTANT:
       provider: 'openai',
       modelName: 'gpt-4o-mini',
     });
+
+    // ✅ SAVE TO DATABASE
+    const { supabase } = await import('@/lib/supabase');
+    const decodedUrl = decodeURIComponent(videoUrl);
+    
+    // Extract video ID from URL if possible (fallback to URL)
+    let videoId = decodedUrl;
+    if (decodedUrl.includes('/video/')) {
+        videoId = decodedUrl.split('/video/')[1].split(/[?#\s]/)[0];
+    } else if (decodedUrl.includes('/v/')) {
+        videoId = decodedUrl.split('/v/')[1].split(/[?#\s]/)[0];
+    }
+
+    const { error: insertError } = await supabase.from('video_analysis').upsert({
+      video_id: videoId,
+      platform: 'tiktok',
+      video_url: decodedUrl,
+      transcript: fullText,
+      comprehensive_analysis: aiAnalysis.topInsight || '',
+      hook_analysis: aiAnalysis.hook || {},
+      structure_analysis: aiAnalysis.structure || {},
+      style_analysis: aiAnalysis.style || {},
+    }, { onConflict: 'video_id' });
+
+    if (insertError) {
+      console.warn('[AnalyzeAPI:TT] Supabase INSERT error:', insertError.message);
+    } else {
+      console.log('[AnalyzeAPI:TT] Analysis saved to DB:', videoId);
+    }
 
     return Response.json({
       fullText,

@@ -11,6 +11,33 @@ export async function POST(request, { params }) {
     return Response.json({ error: 'Video ID required' }, { status: 400 });
   }
 
+  // ✅ CHECK CACHE FIRST
+  const { supabase } = await import('@/lib/supabase');
+  try {
+    const { data: existing } = await supabase
+      .from('video_analysis')
+      .select('*')
+      .eq('video_id', videoId)
+      .single();
+
+    if (existing?.hook_analysis) {
+        console.log('[AnalyzeAPI:YT] Cache HIT:', videoId);
+        return Response.json({
+            fullText: existing.transcript || '',
+            transcript: [], // Client expects array but if we have fullText it usually suffices or client handles
+            analysis: {
+                hook: existing.hook_analysis,
+                structure: existing.structure_analysis,
+                style: existing.style_analysis,
+                topInsight: existing.comprehensive_analysis,
+                cached: true
+            }
+        });
+    }
+  } catch (e) {
+    console.warn('[AnalyzeAPI:YT] Cache check failed:', e.message);
+  }
+
   let fullText = '';
   let transcriptSegments = [];
 
@@ -139,6 +166,27 @@ IMPORTANT:
       provider: "openai",
       modelName: "gpt-4o-mini"
     });
+
+    // ✅ SAVE TO DATABASE
+    const { supabase } = await import('@/lib/supabase');
+    const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+
+    const { error: insertError } = await supabase.from('video_analysis').upsert({
+      video_id: videoId,
+      platform: 'youtube',
+      video_url: videoUrl,
+      transcript: fullText,
+      comprehensive_analysis: aiAnalysis.topInsight || '',
+      hook_analysis: aiAnalysis.hook || {},
+      structure_analysis: aiAnalysis.structure || {},
+      style_analysis: aiAnalysis.style || {},
+    }, { onConflict: 'video_id' });
+
+    if (insertError) {
+      console.warn('[AnalyzeAPI:YT] Supabase INSERT error:', insertError.message);
+    } else {
+      console.log('[AnalyzeAPI:YT] Analysis saved to DB:', videoId);
+    }
 
     return Response.json({
       fullText: fullText,
