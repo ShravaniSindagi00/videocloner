@@ -255,8 +255,7 @@ function NavigationContent({
       transition={{ duration: 0.15 }}
     >
       <motion.i
-        className={`fa-solid ${item.icon}`}
-        style={{ color: isActive(item.id) ? 'inherit' : item.color }}
+        className={`fa-solid ${item.icon} nav-icon`}
         whileHover={{ scale: 1.15, rotate: 5 }}
         transition={{ duration: 0.2 }}
       />
@@ -274,8 +273,7 @@ function NavigationContent({
       transition={{ duration: 0.15 }}
     >
       <motion.i
-        className={`fa-solid ${icon}`}
-        style={{ color: color }}
+        className={`fa-solid ${icon} nav-icon`}
         whileHover={{ scale: 1.15 }}
         transition={{ duration: 0.2 }}
       />
@@ -446,8 +444,7 @@ function NavigationContent({
             whileTap={{ scale: 0.98 }}
           >
             <i
-              className="fa-solid fa-right-from-bracket"
-              style={{ color: '#ef4444' }}
+              className="fa-solid fa-right-from-bracket nav-icon"
             />
             <span>Log Out</span>
           </motion.button>
@@ -457,7 +454,7 @@ function NavigationContent({
             whileHover={{ x: 4 }}
             whileTap={{ scale: 0.98 }}
           >
-            <i className="fa-solid fa-gear" style={{ color: '#6b7280' }} />
+            <i className="fa-solid fa-gear nav-icon" />
             <span>Settings</span>
           </motion.button>
         </div>
