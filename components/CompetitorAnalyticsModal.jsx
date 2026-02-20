@@ -293,7 +293,7 @@ export default function CompetitorAnalyticsModal({ isOpen, onClose, competitor, 
                                             <i className="fa-solid fa-circle-check" style={{ color: '#2563eb', marginLeft: '6px', fontSize: '14px' }}></i>
                                         )}
                                     </h4>
-                                    <p style={{ fontSize: '14px', color: '#6b7280' }}>@{stats.username}</p>
+                                    <p style={{ fontSize: '14px', color: '#6b7280' }}>@{stats.username?.replace('@', '') || ''}</p>
                                 </div>
                             </div>
 

@@ -659,7 +659,7 @@ function CompetitorAnalyticsContent() {
                                         {stats.displayName}
                                         {stats.verified && <i className="fa-solid fa-circle-check" style={{ color: '#2563eb', fontSize: '18px' }}></i>}
                                     </h2>
-                                    <p style={{ color: '#6b7280', fontSize: '15px', marginBottom: '12px' }}>@{stats.username}</p>
+                                    <p style={{ color: '#6b7280', fontSize: '15px', marginBottom: '12px' }}>@{stats.username?.replace('@', '') || ''}</p>
                                     <p style={{ fontSize: '15px', color: '#374151', maxWidth: '600px', lineHeight: '1.5' }}>{stats.bio}</p>
                                 </div>
                             </div>
@@ -943,7 +943,7 @@ function CompetitorAnalyticsContent() {
                                                 />
                                                 <div style={{ flex: 1, minWidth: 0 }}>
                                                     <div style={{ fontSize: '13px', fontWeight: '600', color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                                                    <div style={{ fontSize: '11px', color: '#6b7280' }}>@{c.handle}</div>
+                                                    <div style={{ fontSize: '11px', color: '#6b7280' }}>@{c.handle?.replace('@', '') || ''}</div>
                                                 </div>
                                                 <i className={`fa-brands fa-${c.platform}`} style={{ fontSize: '12px', color: '#9ca3af' }}></i>
                                             </div>
