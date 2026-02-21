@@ -33,17 +33,20 @@ export async function GET(request) {
 
     const creatorIds = (mapping || []).map((m) => m.creator_id).filter(Boolean);
 
-    if (!creatorIds.length) {
-      return NextResponse.json({ error: "No creators mapped for this user" }, { status: 404 });
-    }
+    let metricRow = null;
+    let metricErr = null;
 
-    // Step 2: get metric row for this video
-    const { data: metricRow, error: metricErr } = await supabase
-      .from("video_metrics")
-      .select("id, creator_id, platform, published_at, views, likes, comments")
-      .eq("id", videoId)
-      .in("creator_id", creatorIds)
-      .maybeSingle();
+    if (creatorIds.length > 0) {
+      // Step 2: get metric row for this video
+      const res = await supabase
+        .from("video_metrics")
+        .select("id, creator_id, platform, published_at, views, likes, comments")
+        .eq("id", videoId)
+        .in("creator_id", creatorIds)
+        .maybeSingle();
+      metricRow = res.data;
+      metricErr = res.error;
+    }
 
     if (metricErr) {
       return NextResponse.json({ error: metricErr.message }, { status: 500 });
@@ -62,6 +65,15 @@ export async function GET(request) {
 
         if (ytData.items && ytData.items.length > 0) {
           const item = ytData.items[0];
+
+          // Check if user already analyzed this external video
+          const { data: ytUserMapping } = await supabase
+            .from("user_video_analysis")
+            .select("user_id")
+            .eq("user_id", userIdNum)
+            .eq("video_id", videoId)
+            .maybeSingle();
+
           return NextResponse.json({
             id: videoId,
             creator_id: null,
@@ -76,7 +88,8 @@ export async function GET(request) {
             channelTitle: item.snippet.channelTitle,
             analysis_data: {},
             has_content: true,
-            is_external: true
+            is_external: true,
+            is_analyzed: Boolean(ytUserMapping)
           });
         }
       } catch (e) {
@@ -97,7 +110,16 @@ export async function GET(request) {
       return NextResponse.json({ error: contentErr.message }, { status: 500 });
     }
 
-    return NextResponse.json({
+
+    // Step 4: check if user already analyzed this
+    const { data: userMapping } = await supabase
+      .from("user_video_analysis")
+      .select("user_id")
+      .eq("user_id", userIdNum)
+      .eq("video_id", videoId)
+      .maybeSingle();
+
+    const responseData = {
       id: metricRow.id,
       creator_id: metricRow.creator_id,
       platform: metricRow.platform,
@@ -112,7 +134,10 @@ export async function GET(request) {
       thumbnail_url: contentRow?.thumbnail_url || null,
       analysis_data: contentRow?.analysis_data || {},
       has_content: Boolean(contentRow),
-    });
+      is_analyzed: Boolean(userMapping),
+    };
+
+    return NextResponse.json(responseData);
   } catch (err) {
     return NextResponse.json(
       { error: err.message || "Failed to fetch video detail" },

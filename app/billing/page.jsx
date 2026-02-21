@@ -14,13 +14,89 @@ export default function BillingPage() {
     const [tokenBalance, setTokenBalance] = useState(0)
     const [subscription, setSubscription] = useState(null)
     const [transactions, setTransactions] = useState([])
+    const [subscriptionEndDate, setSubscriptionEndDate] = useState(null)
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
         if (user) {
-            loadBillingData()
+            const params = new URLSearchParams(window.location.search);
+            const sessionId = params.get('session_id');
+            const success = params.get('success');
+
+            const init = async () => {
+                // If returning from checkout, sync the session first
+                if (success && sessionId) {
+                    await syncCheckoutSession(sessionId);
+
+                    // Clear the URL parameters so this doesn't run again on reload
+                    if (typeof window !== 'undefined') {
+                        const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+                        window.history.replaceState({ path: newUrl }, '', newUrl);
+                    }
+                }
+
+                // Always refresh subscription status from Stripe (catches cancellations, upgrades, etc.)
+                await refreshSubscriptionStatus();
+                // Then load all billing data
+                await loadBillingData();
+            };
+
+            init();
+
+            // Set up a visibility listener so if they go to Stripe Portal in another tab 
+            // and come back, it auto-refreshes the billing state without a full reload.
+            const handleVisibilityChange = async () => {
+                if (document.visibilityState === 'visible') {
+                    console.log('[Billing] Window visible, checking for subscription updates...');
+                    await refreshSubscriptionStatus();
+                    await loadBillingData();
+                }
+            };
+
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+            return () => {
+                document.removeEventListener('visibilitychange', handleVisibilityChange);
+            };
         }
     }, [user])
+
+    const syncCheckoutSession = async (sessionId) => {
+        try {
+            console.log('[Billing] Syncing checkout session:', sessionId);
+            const res = await fetch('/api/checkout/sync', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ sessionId })
+            });
+            const data = await res.json();
+            if (data.success) {
+                console.log('[Billing] Checkout synced:', data.alreadySynced ? 'already synced' : `${data.plan} +${data.credits} credits`);
+            } else if (data.error) {
+                console.warn('[Billing] Sync warning:', data.error);
+            }
+        } catch (err) {
+            console.error('[Billing] Sync error:', err);
+        }
+    }
+
+    const refreshSubscriptionStatus = async () => {
+        try {
+            const res = await fetch('/api/subscription/refresh', {
+                method: 'POST',
+                credentials: 'include',
+            });
+            const data = await res.json();
+            if (data.updated || data.status === 'canceling') {
+                console.log(`[Billing] Subscription refreshed: status=${data.status}, tier=${data.tier}`);
+                if (data.current_period_end && data.status === 'canceling') {
+                    setSubscriptionEndDate(new Date(data.current_period_end * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
+                }
+            }
+        } catch (err) {
+            console.error('[Billing] Refresh error:', err);
+        }
+    }
 
     const loadBillingData = async () => {
         setLoading(true)
@@ -37,6 +113,13 @@ export default function BillingPage() {
             const subJson = await subRes.json();
             if (subJson.subscription) {
                 setSubscription(subJson.subscription);
+
+                // If subscription is canceling, show the end date from DB
+                if (subJson.subscription.status === 'canceling' && subJson.subscription.current_period_end) {
+                    setSubscriptionEndDate(new Date(subJson.subscription.current_period_end).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
+                } else if (subJson.subscription.status === 'canceled') {
+                    setSubscriptionEndDate(null); // Clear it
+                }
             }
 
             // Credit balance
@@ -63,6 +146,7 @@ export default function BillingPage() {
             const response = await fetch('/api/checkout', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
                 body: JSON.stringify({
                     planName,
                     price,
@@ -77,6 +161,23 @@ export default function BillingPage() {
         } catch (err) {
             console.error('Checkout error:', err);
             toast.error('Failed to start checkout. Please try again.');
+        }
+    };
+
+    const handleManageSubscription = async () => {
+        try {
+            const response = await fetch('/api/billing-portal', {
+                method: 'POST',
+                credentials: 'include',
+            });
+
+            const { url, error } = await response.json();
+            if (error) throw new Error(error);
+            if (url) window.location.href = url;
+
+        } catch (err) {
+            console.error('Billing portal error:', err);
+            toast.error('Failed to open billing portal. Please try again.');
         }
     };
 
@@ -101,7 +202,7 @@ export default function BillingPage() {
         {
             name: 'Free',
             price: '$0',
-            credits: '20 credits/mo',
+            credits: '20 free credits',
             features: ['Basic Analysis', 'Standard Support', 'Public Transcripts'],
             current: subscription?.tier === 'free' || !subscription?.tier,
             color: '#6b7280'
@@ -182,7 +283,23 @@ export default function BillingPage() {
                             <p style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: '8px 0' }}>
                                 {subscription?.tier ? subscription.tier.charAt(0).toUpperCase() + subscription.tier.slice(1) : 'Free'}
                             </p>
-                            <p>Status: <span style={{ color: subscription?.status === 'cancelled' ? '#f59e0b' : subscription?.status === 'expired' ? '#ef4444' : '#10b981', fontWeight: 600 }}>{subscription?.status ? subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1) : 'Active'}</span></p>
+                            <p>
+                                Status: <span style={{
+                                    color: subscription?.status === 'canceled' ? '#ef4444' :
+                                        subscription?.status === 'canceling' ? '#f59e0b' :
+                                            subscription?.status === 'expired' ? '#ef4444' : '#10b981',
+                                    fontWeight: 600
+                                }}>
+                                    {subscription?.status === 'canceling' ? 'Canceling' :
+                                        subscription?.status ? subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1) : 'Active'}
+                                </span>
+                            </p>
+                            {subscription?.status === 'canceling' && subscriptionEndDate && (
+                                <div style={{ marginTop: '12px', padding: '8px 12px', background: '#fffbeb', color: '#b45309', borderRadius: '6px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px', border: '1px solid #fde68a' }}>
+                                    <i className="fa-solid fa-clock" />
+                                    <span>Plan active until <strong>{subscriptionEndDate}</strong></span>
+                                </div>
+                            )}
                         </div>
 
                         {/* <div className="action-card">
@@ -196,6 +313,30 @@ export default function BillingPage() {
                             <p>Automatically resets monthly</p>
                         </div> */}
                     </div>
+
+                    {/* Manage Subscription Button (paid users only) */}
+                    {subscription?.tier && subscription.tier !== 'free' && subscription.stripe_customer_id && (
+                        <div style={{ marginBottom: '32px', textAlign: 'center' }}>
+                            <button
+                                className="btn-discover"
+                                onClick={handleManageSubscription}
+                                style={{
+                                    padding: '12px 24px',
+                                    fontSize: '14px',
+                                    fontWeight: 600,
+                                    gap: '8px',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                <i className="fa-solid fa-gear" />
+                                Manage Subscription
+                            </button>
+                            <p style={{ fontSize: '13px', color: '#6b7280', marginTop: '8px' }}>
+                                Update payment method, change plan, or cancel your subscription
+                            </p>
+                        </div>
+                    )}
 
                     {/* Pricing Table */}
                     <section style={{ marginBottom: '64px' }}>
