@@ -1112,7 +1112,9 @@ function VideosContent() {
                 className={`filter-chip ${filters.sort === 'views' ? 'active' : ''}`}
                 onClick={(e) => handleDropdownToggle('views', e)}
               >
-                Views
+                {filters.sort === 'views'
+                  ? ` ${filters.sortDirection === 'asc' ? 'Ascending' : 'Descending'}`
+                  : 'Views'}
                 <i
                   className="fa-solid fa-chevron-down"
                   style={{ fontSize: '10px', marginLeft: '6px' }}
@@ -1177,7 +1179,9 @@ function VideosContent() {
                 className={`filter-chip ${filters.sort === 'engagement' ? 'active' : ''}`}
                 onClick={(e) => handleDropdownToggle('engagement', e)}
               >
-                Engagement rate
+                {filters.sort === 'engagement'
+                  ? `Engagement rate - ${filters.sortDirection === 'asc' ? 'Lowest' : 'Highest'}`
+                  : 'Engagement rate'}
                 <i
                   className="fa-solid fa-chevron-down"
                   style={{ fontSize: '10px', marginLeft: '6px' }}
