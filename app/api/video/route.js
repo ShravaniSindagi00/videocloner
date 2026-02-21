@@ -99,7 +99,6 @@ export async function GET(request) {
         .eq("watchlist_name", watchlist);
 
       if (watchlistErr) {
-        console.error("Watchlist error:", watchlistErr);
         return NextResponse.json({ error: watchlistErr.message }, { status: 500 });
       }
 

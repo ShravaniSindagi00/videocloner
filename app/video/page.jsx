@@ -97,7 +97,6 @@ function VideosContent() {
     try {
       const res = await fetch('/api/watchlists')
       if (!res.ok) {
-        console.error('Failed to fetch watchlists')
         return
       }
 
@@ -117,7 +116,7 @@ function VideosContent() {
         setCustomWatchlists({})
       }
     } catch (err) {
-      console.error('Error fetching watchlists:', err)
+      // Error fetching watchlists
     } finally {
       setLoadingWatchlists(false)
     }
@@ -235,7 +234,7 @@ function VideosContent() {
         hasMoreRef.current = hm
       } catch (err) {
         if (err.name === 'AbortError') return
-        console.error('fetchVideosPage error:', err)
+        // Error fetching videos page
       } finally {
         if (reset && abortControllerRef.current !== controller) return
 
@@ -300,7 +299,7 @@ function VideosContent() {
       )
     } catch (err) {
       requestedContentIdsRef.current.delete(videoId)
-      console.error('fetchVideoContent error:', err)
+      // Error fetching video content
     }
   }, [])
 
@@ -349,7 +348,7 @@ function VideosContent() {
         // Fetch watchlists
         await fetchWatchlists()
       } catch (error) {
-        console.error('Error loading data:', error)
+        // Error loading data
         setLoading(false)
       }
     }
