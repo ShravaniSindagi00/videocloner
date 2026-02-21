@@ -34,10 +34,10 @@ export default function VideoDetailPage({ params }) {
   const [transcriptLoading, setTranscriptLoading] = useState(false);
   const [transcriptFetched, setTranscriptFetched] = useState(false);
 
-const { user, loading: authLoading } = useAuth();
-const { video, loading: videoLoading, analysis, analysisLoading, userId, runAnalysis } = useVideoDetail(videoId, user?.id);
+  const { user, loading: authLoading } = useAuth();
+  const { video, loading: videoLoading, analysis, analysisLoading, userId, runAnalysis } = useVideoDetail(videoId, user?.id);
 
-const pageLoading = authLoading || videoLoading;
+  const pageLoading = authLoading || videoLoading;
 
   const [enrichedVideo, setEnrichedVideo] = useState(null);
   const [contentLoading, setContentLoading] = useState(false);
@@ -112,7 +112,7 @@ const pageLoading = authLoading || videoLoading;
 
   const fetchTranscript = useCallback(async () => {
     if (transcriptFetched || !(enrichedVideo || video)) return;
-    
+
     setTranscriptLoading(true);
     try {
       const vv = enrichedVideo || video;
@@ -161,7 +161,7 @@ const pageLoading = authLoading || videoLoading;
   };
 
   const displayVideo = enrichedVideo || video;
-
+  console.log("Displayvideo", displayVideo)
   if (pageLoading) {
     return (
       <Layout currentView="videos" onNavigate={handleNavigate}>
@@ -173,19 +173,19 @@ const pageLoading = authLoading || videoLoading;
   if (!displayVideo) {
     return (
       <Layout currentView="videos" onNavigate={handleNavigate}>
-        <div 
+        <div
           className="flex flex-col items-center justify-center p-20 text-center"
           style={{ minHeight: '60vh' }}
         >
-          <div 
-            style={{ 
-              backgroundColor: '#fee2e2', 
-              color: '#dc2626', 
-              width: '80px', 
-              height: '80px', 
-              borderRadius: '50%', 
-              display: 'flex', 
-              alignItems: 'center', 
+          <div
+            style={{
+              backgroundColor: '#fee2e2',
+              color: '#dc2626',
+              width: '80px',
+              height: '80px',
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
               justifyContent: 'center',
               fontSize: '40px',
               marginBottom: '24px'
@@ -199,8 +199,8 @@ const pageLoading = authLoading || videoLoading;
           <p style={{ color: '#4b5563', fontSize: '16px', maxWidth: '400px', marginBottom: '32px' }}>
             We couldn't find the video you're looking for. It might have been deleted, or the ID is incorrect.
           </p>
-          <Link 
-            href="/" 
+          <Link
+            href="/"
             style={{
               padding: '12px 24px',
               backgroundColor: '#111827',
@@ -255,22 +255,22 @@ const pageLoading = authLoading || videoLoading;
             useStandardImg={useStandardImg}
           />
 
-                    <div className="flex flex-col gap-8">
-                        <VideoNavigation activeSection={activeSection} setActiveSection={setActiveSection} />
-                        {/* Conditional rendering managed by parent */}
-                        {activeSection === 'actions' && (
-                            <>
-                                <Actions
-                                    video={video}
-                                    analysis={analysis}
-                                    analysisLoading={analysisLoading}
-                                    transcriptText={transcriptText}
-                                    transcriptLoading={transcriptLoading}
-                                    fetchTranscript={fetchTranscript}
-                                    onGenerateBrief={() => setShowBrief(true)}
-                                />
+          <div className="flex flex-col gap-8">
+            <VideoNavigation activeSection={activeSection} setActiveSection={setActiveSection} />
+            {/* Conditional rendering managed by parent */}
+            {activeSection === 'actions' && (
+              <>
+                <Actions
+                  video={video}
+                  analysis={analysis}
+                  analysisLoading={analysisLoading}
+                  transcriptText={transcriptText}
+                  transcriptLoading={transcriptLoading}
+                  fetchTranscript={fetchTranscript}
+                  onGenerateBrief={() => setShowBrief(true)}
+                />
 
-                                {/* Hiding Repurpose button for now per user request
+                {/* Hiding Repurpose button for now per user request
                                 <div style={{
                                     display: 'flex',
                                     gap: '12px',
@@ -302,8 +302,8 @@ const pageLoading = authLoading || videoLoading;
                                     </button>
                                 </div>
                                 */}
-                            </>
-                        )}
+              </>
+            )}
 
             {(activeSection === 'actions' || activeSection === 'metrics') && (
               <Metrics video={displayVideo} engPercent={engPercent} />
@@ -332,7 +332,7 @@ const pageLoading = authLoading || videoLoading;
               analysisLoading ? (
                 <AnalysisSkeleton />
               ) : (
-                <ViralityAnalysis result={analysis} onRunAnalysis={runAnalysis} />
+                <ViralityAnalysis result={analysis} onRunAnalysis={runAnalysis} videoId={displayVideo?.id} videoUrl={displayVideo?.url} platform={displayVideo?.platform} userId={userId} />
               )
             )}
           </div>
