@@ -936,7 +936,7 @@ export default function MySocialPage() {
                                                     {stats.displayName || stats.username || 'Unknown'}
                                                 </h4>
                                                 <div style={{ fontSize: '13px', color: '#6b7280' }}>
-                                                    @{stats.username} · {platform.charAt(0).toUpperCase() + platform.slice(1)}
+                                                    @{stats.username?.replace('@', '') || ''} · {platform.charAt(0).toUpperCase() + platform.slice(1)}
                                                 </div>
                                             </div>
                                             <div style={{ textAlign: 'right' }}>

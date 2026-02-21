@@ -194,6 +194,7 @@ export default function useAddChannel(onSuccess) {
                 id: c.id,
                 name: c.name,
                 platform: c.platform,
+                handle: c.handle,
                 subscriberCount: c.subscriber_count,
                 avatar: c.avatar_url,
                 description: c.description,
