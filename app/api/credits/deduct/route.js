@@ -7,10 +7,9 @@ import { TOKEN_COSTS } from '@/lib/tokens/costs';
 /**
  * POST /api/credits/deduct
  * Deducts tokens from user balance for a given action.
+ * Uses atomic RPC when available, falls back to read-then-write.
  * 
  * Body: { action: string }
- * - action must be a valid key from TOKEN_COSTS
- * 
  * Returns: { success, newBalance, cost } or error
  */
 export async function POST(req) {
@@ -45,53 +44,111 @@ export async function POST(req) {
             );
         }
 
-        // Fetch current balance from user_tokens
-        const { data: tokenData, error: fetchError } = await supabase
-            .from('user_tokens')
-            .select('balance')
-            .eq('user_id', userId)
-            .single();
+        console.log(`[Deduct] User ${userId} attempting ${action} (cost: ${cost})`);
 
-        if (fetchError && fetchError.code !== 'PGRST116') {
-            throw fetchError;
+        // Try atomic decrement via RPC first
+        let newBalance = null;
+        let usedRpc = false;
+
+        try {
+            // increment_balance with negative amount = decrement
+            // First check balance
+            const { data: tokenData, error: fetchError } = await supabase
+                .from('user_tokens')
+                .select('balance')
+                .eq('user_id', userId)
+                .single();
+
+            if (fetchError && fetchError.code !== 'PGRST116') {
+                throw fetchError;
+            }
+
+            const currentBalance = tokenData?.balance || 0;
+
+            if (currentBalance < cost) {
+                console.log(`[Deduct] Insufficient: has ${currentBalance}, needs ${cost}`);
+                return NextResponse.json(
+                    {
+                        error: 'Insufficient tokens',
+                        required: cost,
+                        available: currentBalance,
+                        action
+                    },
+                    { status: 402 }
+                );
+            }
+
+            // Atomic decrement
+            const { error: rpcError } = await supabase.rpc('increment_balance', {
+                uid: userId,
+                amount: -cost
+            });
+
+            if (!rpcError) {
+                usedRpc = true;
+                // Fetch updated balance
+                const { data: updated } = await supabase
+                    .from('user_tokens')
+                    .select('balance')
+                    .eq('user_id', userId)
+                    .single();
+
+                newBalance = updated?.balance ?? (currentBalance - cost);
+                console.log(`[Deduct] ✅ RPC deducted ${cost} for ${action}. New balance: ${newBalance}`);
+            } else {
+                console.warn(`[Deduct] RPC failed, using fallback:`, rpcError.message);
+            }
+        } catch (rpcErr) {
+            console.warn(`[Deduct] RPC error, using fallback:`, rpcErr.message);
         }
 
-        const currentBalance = tokenData?.balance || 0;
+        // Fallback: read-then-write (only if RPC failed)
+        if (!usedRpc) {
+            const { data: tokenData, error: fetchError } = await supabase
+                .from('user_tokens')
+                .select('balance')
+                .eq('user_id', userId)
+                .single();
 
-        // Check if user has enough tokens
-        if (currentBalance < cost) {
-            return NextResponse.json(
-                {
-                    error: 'Insufficient tokens',
-                    required: cost,
-                    available: currentBalance,
-                    action
-                },
-                { status: 402 }
-            );
+            if (fetchError && fetchError.code !== 'PGRST116') {
+                throw fetchError;
+            }
+
+            const currentBalance = tokenData?.balance || 0;
+
+            if (currentBalance < cost) {
+                return NextResponse.json(
+                    {
+                        error: 'Insufficient tokens',
+                        required: cost,
+                        available: currentBalance,
+                        action
+                    },
+                    { status: 402 }
+                );
+            }
+
+            newBalance = currentBalance - cost;
+
+            const { error: updateError } = await supabase
+                .from('user_tokens')
+                .upsert(
+                    {
+                        user_id: userId,
+                        balance: newBalance,
+                        updated_at: new Date().toISOString()
+                    },
+                    { onConflict: 'user_id' }
+                );
+
+            if (updateError) {
+                throw updateError;
+            }
+
+            console.log(`[Deduct] ✅ Fallback deducted ${cost} for ${action}. New balance: ${newBalance}`);
         }
 
-        const newBalance = currentBalance - cost;
-
-        // Deduct tokens
-        const { data: updatedData, error: updateError } = await supabase
-            .from('user_tokens')
-            .upsert(
-                {
-                    user_id: userId,
-                    balance: newBalance,
-                    updated_at: new Date().toISOString()
-                },
-                { onConflict: 'user_id' }
-            )
-            .select()
-            .single();
-
-        if (updateError) {
-            throw updateError;
-        }
-
-        // Log the transaction (fire and forget — don't fail the request if logging fails)
+        // Log the transaction (fire and forget)
         try {
             await supabase.from('token_transactions').insert({
                 user_id: userId,
@@ -102,17 +159,17 @@ export async function POST(req) {
                 created_at: new Date().toISOString()
             });
         } catch (logError) {
-            console.error('Failed to log token transaction:', logError);
+            console.error('[Deduct] Failed to log token transaction:', logError);
         }
 
         return NextResponse.json({
             success: true,
-            newBalance: updatedData.balance,
+            newBalance,
             cost,
             action
         });
     } catch (error) {
-        console.error('Error in token deduction:', error);
+        console.error('[Deduct] Error in token deduction:', error);
         return NextResponse.json(
             { error: error.message || 'Internal Server Error' },
             { status: 500 }
