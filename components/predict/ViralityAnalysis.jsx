@@ -3,6 +3,12 @@
 import { useState } from 'react';
 
 export default function ViralityAnalysis({ result, onRunAnalysis }) {
+    const [expandedSections, setExpandedSections] = useState({
+        hook: true,
+        structure: true,
+        style: true
+    });
+
     if (!result) {
         return (
             <div style={{
@@ -38,7 +44,7 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
                         Run our advanced AI engine to break down the hook, structure, and style of this video.
                     </p>
                 </div>
-                
+
                 <div style={{ width: '100%', maxWidth: '320px' }}>
                     <button
                         onClick={onRunAnalysis}
@@ -61,16 +67,16 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
                     >
                         <i className="fa-solid fa-bolt"></i> Start Deep Analysis
                     </button>
-                    <p style={{ 
-                        marginTop: '12px', 
-                        fontSize: '12px', 
+                    <p style={{
+                        marginTop: '12px',
+                        fontSize: '12px',
                         color: '#9ca3af',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: '6px'
                     }}>
-                        <i className="fa-solid fa-clock"></i> 
+                        <i className="fa-solid fa-clock"></i>
                         Takes 2-5 minutes to complete
                     </p>
                 </div>
@@ -80,12 +86,6 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
 
     // Use analysis object if it's nested (from API) or direct
     const data = result.analysis || result;
-
-    const [expandedSections, setExpandedSections] = useState({
-        hook: true,
-        structure: true,
-        style: true
-    });
 
     const toggleSection = (section) => {
         setExpandedSections(prev => ({
@@ -114,13 +114,13 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
                     gap: '16px'
                 }}>
                     <div style={{ display: 'flex', gap: '12px' }}>
-                        <div style={{ 
-                            minWidth: '32px', 
-                            height: '32px', 
-                            borderRadius: '8px', 
-                            background: '#fef3c7', 
-                            display: 'flex', 
-                            alignItems: 'center', 
+                        <div style={{
+                            minWidth: '32px',
+                            height: '32px',
+                            borderRadius: '8px',
+                            background: '#fef3c7',
+                            display: 'flex',
+                            alignItems: 'center',
                             justifyContent: 'center',
                             color: '#d97706'
                         }}>

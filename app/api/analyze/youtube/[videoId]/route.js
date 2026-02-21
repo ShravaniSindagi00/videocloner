@@ -5,7 +5,7 @@ import { AnalysisSchema } from '@/lib/schemas';
 export async function POST(request, { params }) {
   const { videoId } = await params;
   const body = await request.json();
-  const { description, platform } = body;
+  const { description, platform, userId } = body;
 
   if (!videoId) {
     return Response.json({ error: 'Video ID required' }, { status: 400 });
@@ -21,18 +21,27 @@ export async function POST(request, { params }) {
       .single();
 
     if (existing?.hook_analysis) {
-        console.log('[AnalyzeAPI:YT] Cache HIT:', videoId);
-        return Response.json({
-            fullText: existing.transcript || '',
-            transcript: [], // Client expects array but if we have fullText it usually suffices or client handles
-            analysis: {
-                hook: existing.hook_analysis,
-                structure: existing.structure_analysis,
-                style: existing.style_analysis,
-                topInsight: existing.comprehensive_analysis,
-                cached: true
-            }
-        });
+      console.log('[AnalyzeAPI:YT] Cache HIT:', videoId);
+
+      // Log the unlock
+      if (userId) {
+        await supabase.from('user_video_analysis').upsert({
+          video_id: videoId,
+          user_id: userId
+        }, { onConflict: 'user_id,video_id' });
+      }
+
+      return Response.json({
+        fullText: existing.transcript || '',
+        transcript: [], // Client expects array but if we have fullText it usually suffices or client handles
+        analysis: {
+          hook: existing.hook_analysis,
+          structure: existing.structure_analysis,
+          style: existing.style_analysis,
+          topInsight: existing.comprehensive_analysis,
+          cached: true
+        }
+      });
     }
   } catch (e) {
     console.warn('[AnalyzeAPI:YT] Cache check failed:', e.message);
@@ -186,6 +195,14 @@ IMPORTANT:
       console.warn('[AnalyzeAPI:YT] Supabase INSERT error:', insertError.message);
     } else {
       console.log('[AnalyzeAPI:YT] Analysis saved to DB:', videoId);
+
+      // Log the unlock
+      if (userId) {
+        await supabase.from('user_video_analysis').upsert({
+          video_id: videoId,
+          user_id: userId
+        }, { onConflict: 'user_id,video_id' });
+      }
     }
 
     return Response.json({

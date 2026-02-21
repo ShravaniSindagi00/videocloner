@@ -21,15 +21,17 @@ export function useVideoDetail(videoId, userId) {
   }
 
   const fetchAnalysis = useCallback(async (videoData) => {
-    // ✅ Deduct tokens before running analysis
-    const deduction = await deductTokens('ANALYSE_VIDEO');
-    if (!deduction.success) {
-      if (deduction.required && deduction.available !== undefined) {
-        toast.warning(`Insufficient tokens. You need ${deduction.required} tokens but only have ${deduction.available}. Please purchase more credits.`);
-      } else {
-        toast.error(deduction.error || 'Failed to deduct tokens. Please try again.');
+    // ✅ Check if we even need to deduct tokens
+    if (!videoData.has_unlocked_analysis) {
+      const deduction = await deductTokens('ANALYSE_VIDEO');
+      if (!deduction.success) {
+        if (deduction.required && deduction.available !== undefined) {
+          toast.warning(`Insufficient tokens. You need ${deduction.required} tokens but only have ${deduction.available}. Please purchase more credits.`);
+        } else {
+          toast.error(deduction.error || 'Failed to deduct tokens. Please try again.');
+        }
+        return;
       }
-      return;
     }
 
     setAnalysisLoading(true);
@@ -56,6 +58,7 @@ export function useVideoDetail(videoId, userId) {
         body: JSON.stringify({
           description: videoData.description || "",
           platform,
+          userId // Pass userId so the backend can unlock it
         }),
       });
 
@@ -66,13 +69,18 @@ export function useVideoDetail(videoId, userId) {
 
       const data = await res.json();
       setAnalysis(data?.error ? null : data);
+
+      // If successful, locally mark it unlocked to prevent double-charges on repeat clicks before reload
+      if (data && !data.error) {
+        setVideo((prev) => prev ? { ...prev, has_unlocked_analysis: true } : prev);
+      }
     } catch (e) {
       console.error("Analysis error:", e);
       setAnalysis(null);
     } finally {
       setAnalysisLoading(false);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     async function fetchData() {
@@ -133,6 +141,7 @@ export function useVideoDetail(videoId, userId) {
           },
           outlier: v.analysis_data?.outlier || {},
           has_content: Boolean(v.has_content),
+          has_unlocked_analysis: Boolean(v.has_unlocked_analysis),
         };
 
         const creator = formattedCreators.find((c) => c.id === mappedVideo.creatorId);

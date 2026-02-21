@@ -8,19 +8,19 @@ import axios from 'axios';
 export async function POST(request, { params }) {
   const { videoUrl } = await params;
   const body = await request.json();
-  const { description } = body;
+  const { description, userId } = body;
 
   // ✅ CHECK CACHE FIRST
   const { supabase } = await import('@/lib/supabase');
   try {
     const decodedUrl = decodeURIComponent(videoUrl);
-    
+
     // Extract video ID from URL if possible (consistent with save logic)
     let videoId = decodedUrl;
     if (decodedUrl.includes('/video/')) {
-        videoId = decodedUrl.split('/video/')[1].split(/[?#\s]/)[0];
+      videoId = decodedUrl.split('/video/')[1].split(/[?#\s]/)[0];
     } else if (decodedUrl.includes('/v/')) {
-        videoId = decodedUrl.split('/v/')[1].split(/[?#\s]/)[0];
+      videoId = decodedUrl.split('/v/')[1].split(/[?#\s]/)[0];
     }
 
     const { data: existing } = await supabase
@@ -30,18 +30,27 @@ export async function POST(request, { params }) {
       .single();
 
     if (existing?.hook_analysis) {
-        console.log('[AnalyzeAPI:TT] Cache HIT:', videoId);
-        return Response.json({
-            fullText: existing.transcript || '',
-            transcript: [],
-            analysis: {
-                hook: existing.hook_analysis,
-                structure: existing.structure_analysis,
-                style: existing.style_analysis,
-                topInsight: existing.comprehensive_analysis,
-                cached: true
-            }
-        });
+      console.log('[AnalyzeAPI:TT] Cache HIT:', videoId);
+
+      // Log the unlock
+      if (userId) {
+        await supabase.from('user_video_analysis').upsert({
+          video_id: videoId,
+          user_id: userId
+        }, { onConflict: 'user_id,video_id' });
+      }
+
+      return Response.json({
+        fullText: existing.transcript || '',
+        transcript: [],
+        analysis: {
+          hook: existing.hook_analysis,
+          structure: existing.structure_analysis,
+          style: existing.style_analysis,
+          topInsight: existing.comprehensive_analysis,
+          cached: true
+        }
+      });
     }
   } catch (e) {
     console.warn('[AnalyzeAPI:TT] Cache check failed:', e.message);
@@ -181,13 +190,13 @@ IMPORTANT:
     // ✅ SAVE TO DATABASE
     const { supabase } = await import('@/lib/supabase');
     const decodedUrl = decodeURIComponent(videoUrl);
-    
+
     // Extract video ID from URL if possible (fallback to URL)
     let videoId = decodedUrl;
     if (decodedUrl.includes('/video/')) {
-        videoId = decodedUrl.split('/video/')[1].split(/[?#\s]/)[0];
+      videoId = decodedUrl.split('/video/')[1].split(/[?#\s]/)[0];
     } else if (decodedUrl.includes('/v/')) {
-        videoId = decodedUrl.split('/v/')[1].split(/[?#\s]/)[0];
+      videoId = decodedUrl.split('/v/')[1].split(/[?#\s]/)[0];
     }
 
     const { error: insertError } = await supabase.from('video_analysis').upsert({
@@ -205,6 +214,14 @@ IMPORTANT:
       console.warn('[AnalyzeAPI:TT] Supabase INSERT error:', insertError.message);
     } else {
       console.log('[AnalyzeAPI:TT] Analysis saved to DB:', videoId);
+
+      // Log the unlock
+      if (userId) {
+        await supabase.from('user_video_analysis').upsert({
+          video_id: videoId,
+          user_id: userId
+        }, { onConflict: 'user_id,video_id' });
+      }
     }
 
     return Response.json({

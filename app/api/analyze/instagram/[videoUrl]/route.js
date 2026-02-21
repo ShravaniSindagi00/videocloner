@@ -6,13 +6,13 @@ import axios from 'axios';
 export async function POST(request, { params }) {
     const { videoUrl } = await params;
     const body = await request.json();
-    const { description } = body;
+    const { description, userId } = body;
 
     // ✅ CHECK CACHE FIRST
     const { supabase } = await import('@/lib/supabase');
     try {
         const decodedUrl = decodeURIComponent(videoUrl);
-        
+
         // Extract video ID from URL if possible (consistent with save logic)
         let videoId = decodedUrl;
         if (decodedUrl.includes('/reel/')) {
@@ -29,6 +29,15 @@ export async function POST(request, { params }) {
 
         if (existing?.hook_analysis) {
             console.log('[AnalyzeAPI:IG] Cache HIT:', videoId);
+
+            // Log the unlock
+            if (userId) {
+                await supabase.from('user_video_analysis').upsert({
+                    video_id: videoId,
+                    user_id: userId
+                }, { onConflict: 'user_id,video_id' });
+            }
+
             return Response.json({
                 fullText: existing.transcript || '',
                 transcript: [],
@@ -180,7 +189,7 @@ IMPORTANT:
         // ✅ SAVE TO DATABASE
         const { supabase } = await import('@/lib/supabase');
         const decodedUrl = decodeURIComponent(videoUrl);
-        
+
         // Extract video ID from URL if possible (fallback to URL)
         let videoId = decodedUrl;
         if (decodedUrl.includes('/reel/')) {
@@ -190,20 +199,28 @@ IMPORTANT:
         }
 
         const { error: insertError } = await supabase.from('video_analysis').upsert({
-          video_id: videoId,
-          platform: 'instagram',
-          video_url: decodedUrl,
-          transcript: fullText,
-          comprehensive_analysis: aiAnalysis.topInsight || '',
-          hook_analysis: aiAnalysis.hook || {},
-          structure_analysis: aiAnalysis.structure || {},
-          style_analysis: aiAnalysis.style || {},
+            video_id: videoId,
+            platform: 'instagram',
+            video_url: decodedUrl,
+            transcript: fullText,
+            comprehensive_analysis: aiAnalysis.topInsight || '',
+            hook_analysis: aiAnalysis.hook || {},
+            structure_analysis: aiAnalysis.structure || {},
+            style_analysis: aiAnalysis.style || {},
         }, { onConflict: 'video_id' });
 
         if (insertError) {
-          console.warn('[AnalyzeAPI:IG] Supabase INSERT error:', insertError.message);
+            console.warn('[AnalyzeAPI:IG] Supabase INSERT error:', insertError.message);
         } else {
             console.log('[AnalyzeAPI:IG] Analysis saved to DB:', videoId);
+
+            // Log the unlock
+            if (userId) {
+                await supabase.from('user_video_analysis').upsert({
+                    video_id: videoId,
+                    user_id: userId
+                }, { onConflict: 'user_id,video_id' });
+            }
         }
 
         return Response.json({

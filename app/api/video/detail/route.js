@@ -97,6 +97,14 @@ export async function GET(request) {
       return NextResponse.json({ error: contentErr.message }, { status: 500 });
     }
 
+    // Step 4: Check if the user has previously unlocked the analysis
+    const { data: unlockRow } = await supabase
+      .from("user_video_analysis")
+      .select("video_id")
+      .eq("video_id", videoId)
+      .eq("user_id", userIdNum)
+      .maybeSingle();
+
     return NextResponse.json({
       id: metricRow.id,
       creator_id: metricRow.creator_id,
@@ -112,6 +120,7 @@ export async function GET(request) {
       thumbnail_url: contentRow?.thumbnail_url || null,
       analysis_data: contentRow?.analysis_data || {},
       has_content: Boolean(contentRow),
+      has_unlocked_analysis: Boolean(unlockRow)
     });
   } catch (err) {
     return NextResponse.json(
