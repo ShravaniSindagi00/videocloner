@@ -54,7 +54,7 @@ function VideosContent() {
     channel: searchParams.get('channel') || null,
     dateRange: searchParams.get('dateRange') || null,
     sortDirection: searchParams.get('sortDirection') || 'desc',
-    savedFilter: searchParams.get('savedFilter') || null,
+    // savedFilter: searchParams.get('savedFilter') || null, // Commented out for now
     watchlist: searchParams.get('watchlist') || null,
   })
 
@@ -77,11 +77,12 @@ function VideosContent() {
     { label: '🟡 Potentially Boosted', value: 'boosted' },
     { label: '🟠 Engagement Bait', value: 'engagement_bait' },
   ]
-  const SAVED_FILTERS = [
-    { id: 'viral', label: 'Viral Candidates' },
-    { id: 'underrated', label: 'Underrated Gems' },
-    { id: 'recent-hits', label: 'Recent Hits (7d)' },
-  ]
+  // SAVED_FILTERS - Commented out for now
+  // const SAVED_FILTERS = [
+  //   { id: 'viral', label: 'Viral Candidates' },
+  //   { id: 'underrated', label: 'Underrated Gems' },
+  //   { id: 'recent-hits', label: 'Recent Hits (7d)' },
+  // ]
   const WATCHLISTS = [
     { id: 'favorites', label: 'Favorites' },
     { id: 'competitors', label: 'Direct Competitors' },
@@ -284,7 +285,7 @@ function VideosContent() {
       channel: searchParams.get('channel') || null,
       dateRange: searchParams.get('dateRange') || 'All',
       sortDirection: searchParams.get('sortDirection') || 'desc',
-      savedFilter: searchParams.get('savedFilter') || null,
+      // savedFilter: searchParams.get('savedFilter') || null, // Commented out for now
       watchlist: searchParams.get('watchlist') || null,
     }
     setFilters(newFilters)
@@ -633,7 +634,8 @@ function VideosContent() {
           </div>
 
           <div className="filters-scroll-row">
-            <div className="relative">
+            {/* Saved Filters - Commented out for now */}
+            {/* <div className="relative">
               <button
                 className={`filter-chip ${filters.savedFilter ? 'active' : ''}`}
                 onClick={(e) => handleDropdownToggle('saved', e)}
@@ -687,7 +689,7 @@ function VideosContent() {
                   ))}
                 </div>
               )}
-            </div>
+            </div> */}
 
             <div className="relative">
               <button
