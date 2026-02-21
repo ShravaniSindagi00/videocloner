@@ -354,6 +354,11 @@ function VideosContent() {
   const updateFilterRoutes = (newFilters) => {
     const params = new URLSearchParams()
     Object.entries(newFilters).forEach(([key, value]) => {
+      // Skip default values to keep URL clean
+      if (key === 'sort' && value === 'date') return;
+      if (key === 'sortDirection' && value === 'desc') return;
+      if (key === 'dateRange' && value === 'All') return;
+      
       if (value !== null && value !== '' && value !== false) {
         params.set(key, value)
       }
