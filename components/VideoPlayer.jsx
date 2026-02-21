@@ -1,4 +1,4 @@
-'use client';   
+'use client';
 import { useState } from 'react';
 
 export default function VideoPlayer({ video, useStandardImg, analysis, analysisLoading }) {
@@ -141,7 +141,7 @@ export default function VideoPlayer({ video, useStandardImg, analysis, analysisL
                         onMouseLeave={() => setIsHovered(false)}
                         onClick={() => {
                             let url = '';
-                             if (video.platform === 'instagram') {
+                            if (video.platform === 'instagram') {
                                 // Instagram format: https://www.instagram.com/reel/<code>/
                                 url = `https://www.instagram.com/reel/${video.id}/`;
                             }
@@ -149,12 +149,12 @@ export default function VideoPlayer({ video, useStandardImg, analysis, analysisL
                         }}
                     >
                         <img
-                            src={useStandardImg ? `/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}` : video.thumbnail}
+                            src={useStandardImg ? (video.thumbnail?.includes('cloudinary.com') || video.thumbnail?.includes('r2.dev') || video.thumbnail?.includes('cdn.emulaince.com') ? video.thumbnail : `/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}`) : video.thumbnail}
                             style={imageStyle}
                             referrerPolicy="no-referrer"
                             alt="Video thumbnail"
                         />
-                         <div style={centerIconContainerStyle}>
+                        <div style={centerIconContainerStyle}>
                             <div style={playButtonStyle}>
                                 <i className="fa-solid fa-play" style={{ color: 'white', fontSize: '24px', marginLeft: '4px' }}></i>
                             </div>

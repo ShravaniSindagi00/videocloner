@@ -58,7 +58,9 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
                     <div style={styles.userInfo}>
                         <div style={styles.avatarContainer}>
                             <img
-                                src={c.platform === 'instagram' || c.platform === 'tiktok' ? `/api/image-proxy?url=${encodeURIComponent(c.avatar)}` : c.avatar}
+                                src={c.avatar
+                                    ? (c.avatar.includes('cloudinary.com') || c.avatar.includes('r2.dev') || c.avatar.includes('cdn.emulaince.com') ? c.avatar : `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`)
+                                    : `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`}
                                 alt={c.name}
                                 style={styles.avatar}
                                 onError={(e) => e.target.src = 'https://via.placeholder.com/64'}
@@ -164,12 +166,12 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
                         Explore videos
                     </button>
 
-                    <button 
+                    <button
                         style={{
                             ...styles.addBtn,
                             opacity: (!selectedWatchlist || (selectedWatchlist === 'NEW_WATCHLIST' && !newWatchlistName.trim())) ? 0.6 : 1,
                             cursor: (!selectedWatchlist || (selectedWatchlist === 'NEW_WATCHLIST' && !newWatchlistName.trim())) ? 'not-allowed' : 'pointer'
-                        }} 
+                        }}
                         disabled={!selectedWatchlist || (selectedWatchlist === 'NEW_WATCHLIST' && !newWatchlistName.trim())}
                         onClick={() => {
                             const finalWatchlist = selectedWatchlist === 'NEW_WATCHLIST' ? newWatchlistName.trim() : selectedWatchlist;

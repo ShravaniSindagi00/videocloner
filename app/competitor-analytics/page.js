@@ -436,7 +436,7 @@ function CompetitorAnalyticsContent() {
             platform === 'tiktok';
 
         if (needsProxy) {
-            return `/api/image-proxy?url=${encodeURIComponent(url)}`;
+            return url?.includes('cloudinary.com') || url?.includes('r2.dev') || url?.includes('cdn.emulaince.com') ? url : `/api/image-proxy?url=${encodeURIComponent(url)}`;
         }
         return url;
     };

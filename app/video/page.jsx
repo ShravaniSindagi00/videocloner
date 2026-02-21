@@ -818,7 +818,7 @@ function VideosContent() {
                             (c.platform === 'tiktok' ||
                               c.platform === 'instagram') &&
                               c.avatar
-                              ? `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`
+                              ? (c.avatar.includes('cloudinary.com') || c.avatar.includes('r2.dev') || c.avatar.includes('cdn.emulaince.com') ? c.avatar : `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`)
                               : c.avatar ||
                               `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`
                           }
