@@ -112,7 +112,36 @@ export async function GET(request) {
       thumbnail_url: contentRow?.thumbnail_url || null,
       analysis_data: contentRow?.analysis_data || {},
       has_content: Boolean(contentRow),
+      is_analyzed: false, // Default
     });
+
+    // Step 4: check if user already analyzed this
+    const { data: userMapping } = await supabase
+      .from("user_video_analysis")
+      .select("user_id")
+      .eq("user_id", userIdNum)
+      .eq("video_id", videoId)
+      .maybeSingle();
+
+    const responseData = {
+      id: metricRow.id,
+      creator_id: metricRow.creator_id,
+      platform: metricRow.platform,
+      published_at: metricRow.published_at,
+
+      views: metricRow.views || 0,
+      likes: metricRow.likes || 0,
+      comments: metricRow.comments || 0,
+
+      title: contentRow?.title || null,
+      description: contentRow?.description || null,
+      thumbnail_url: contentRow?.thumbnail_url || null,
+      analysis_data: contentRow?.analysis_data || {},
+      has_content: Boolean(contentRow),
+      is_analyzed: Boolean(userMapping),
+    };
+
+    return NextResponse.json(responseData);
   } catch (err) {
     return NextResponse.json(
       { error: err.message || "Failed to fetch video detail" },

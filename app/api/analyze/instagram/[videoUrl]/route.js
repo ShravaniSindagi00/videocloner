@@ -6,7 +6,7 @@ import axios from 'axios';
 export async function POST(request, { params }) {
     const { videoUrl } = await params;
     const body = await request.json();
-    const { description } = body;
+    const { description, userId } = body;
 
     // ✅ CHECK CACHE FIRST
     const { supabase } = await import('@/lib/supabase');
@@ -29,6 +29,21 @@ export async function POST(request, { params }) {
 
         if (existing?.hook_analysis) {
             console.log('[AnalyzeAPI:IG] Cache HIT:', videoId);
+
+            // ✅ RECORD USER-VIDEO MAPPING EVEN ON CACHE HIT
+            if (userId && !isNaN(Number(userId))) {
+              console.log('[AnalyzeAPI:IG] Recording Cache Mapping:', { userId: Number(userId), videoId });
+              const { error: mapErr } = await supabase.from('user_video_analysis').upsert({
+                user_id: Number(userId),
+                video_id: videoId,
+                created_at: new Date().toISOString()
+              }, { onConflict: 'user_id, video_id' });
+              if (mapErr) console.error('[AnalyzeAPI:IG] Mapping Error (Cache):', mapErr.message || mapErr);
+              else console.log('[AnalyzeAPI:IG] Mapping Saved (Cache)');
+            } else {
+              console.warn('[AnalyzeAPI:IG] Skip Mapping (Cache): invalid userId', userId);
+            }
+
             return Response.json({
                 fullText: existing.transcript || '',
                 transcript: [],
@@ -204,6 +219,20 @@ IMPORTANT:
           console.warn('[AnalyzeAPI:IG] Supabase INSERT error:', insertError.message);
         } else {
             console.log('[AnalyzeAPI:IG] Analysis saved to DB:', videoId);
+        }
+
+        // ✅ RECORD USER-VIDEO MAPPING FOR NEW ANALYSIS
+        if (userId && !isNaN(Number(userId))) {
+          console.log('[AnalyzeAPI:IG] Recording New Mapping:', { userId: Number(userId), videoId });
+          const { error: mapErr } = await supabase.from('user_video_analysis').upsert({
+            user_id: Number(userId),
+            video_id: videoId,
+            created_at: new Date().toISOString()
+          }, { onConflict: 'user_id, video_id' });
+          if (mapErr) console.error('[AnalyzeAPI:IG] Mapping Error (New):', mapErr.message || mapErr);
+          else console.log('[AnalyzeAPI:IG] Mapping Saved (New)');
+        } else {
+          console.warn('[AnalyzeAPI:IG] Skip Mapping (New): invalid userId', userId);
         }
 
         return Response.json({
