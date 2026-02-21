@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { enqueueCreatorSync } from "@/lib/queueProducer";
+import { cleanHandle } from "@/lib/utils";
 
 export async function GET(request) {
   console.log(`[GET] /api/creators - Starting request`);
@@ -9,6 +10,7 @@ export async function GET(request) {
 
     const id = searchParams.get("id");
     const userId = searchParams.get("userId");
+    const ids = searchParams.get("ids"); // Comma-separated list of creator IDs
 
     // 1) single creator
     if (id) {
@@ -23,7 +25,22 @@ export async function GET(request) {
       return NextResponse.json(data);
     }
 
-    // 2) creators subscribed by user
+    // 2) fetch specific creators by IDs (for watchlist page - avoids N+1 client filter)
+    if (ids) {
+      const idList = ids.split(",").map((s) => s.trim()).filter(Boolean);
+      if (idList.length === 0) return NextResponse.json([]);
+
+      const { data, error } = await supabase
+        .from("creators")
+        .select("*")
+        .in("id", idList);
+
+      if (error)
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json(data || []);
+    }
+
+    // 3) creators subscribed by user
     if (userId) {
       const { data, error } = await supabase
         .from("user_creators")
@@ -39,7 +56,7 @@ export async function GET(request) {
       return NextResponse.json(creators);
     }
 
-    // 3) fallback list (optional)
+    // 4) fallback list (optional)
     const { data, error } = await supabase
       .from("creators")
       .select("*")
@@ -56,6 +73,7 @@ export async function GET(request) {
     );
   }
 }
+
 
 export async function POST(request) {
   console.log(`[POST] /api/creators - Starting request`);
@@ -122,15 +140,16 @@ export async function POST(request) {
     if (name) {
       creatorPayload.name = name;
       if (platform === "instagram") {
-        creatorPayload.handle = name; // handle stored in name column for IG (legacy behavior)
+        creatorPayload.handle = cleanHandle(name); // Clean @ prefix for Instagram
       }
     } else if (!existing?.name) {
       creatorPayload.name = creatorId; // only if brand new without name
     }
 
-    // Explicitly handle 'handle' field if provided in body (e.g. from TikTok frontend)
+    // Explicitly handle 'handle' field if provided in body (e.g. from TikTok/YouTube frontend)
+    // Always clean @ prefix before storing to prevent @@ display issues
     if (body.handle) {
-      creatorPayload.handle = body.handle;
+      creatorPayload.handle = cleanHandle(body.handle);
     }
 
     if (avatar_url) creatorPayload.avatar_url = avatar_url;
@@ -216,7 +235,7 @@ export async function POST(request) {
         // Try to get error details from response
         const contentType = response.headers.get('content-type');
         let errorMessage = `FastAPI returned ${response.status} ${response.statusText}`;
-        
+
         try {
           if (contentType && contentType.includes('application/json')) {
             const errorData = await response.json();
@@ -232,7 +251,7 @@ export async function POST(request) {
         } catch (parseError) {
           console.error('[FASTAPI] Failed to parse error response:', parseError);
         }
-        
+
         throw new Error(errorMessage);
       }
 

@@ -9,7 +9,7 @@ import { YouTube } from '@/lib/youtube';
 import { Instagram } from '@/lib/instagram';
 import { TikTok } from '@/lib/tiktok';
 import { Analytics } from '@/lib/analytics';
-    import { fetchAllFeeds, getFeedItems, getFeeds } from '@/lib/rss-feed';
+import { fetchAllFeeds, getFeedItems, getFeeds } from '@/lib/rss-feed';
 
 function CompetitorAnalyticsContent() {
     const searchParams = useSearchParams();
@@ -68,14 +68,19 @@ function CompetitorAnalyticsContent() {
                 );
 
                 const analyzedNew = Analytics.analyze(newVideos, 3.0, 2000, [compData]);
-                const updatedAllVideos = [...otherVideos, ...analyzedNew];
+
+                // FIX: Cap to 20 most-recent videos per creator to prevent localStorage quota overflow.
+                // Sort newest first, then slice — so only the freshest 20 are kept.
+                const analyzedCapped = analyzedNew
+                    .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt))
+                    .slice(0, 20);
+
+                const updatedAllVideos = [...otherVideos, ...analyzedCapped];
 
                 Storage.set('sa_videos', updatedAllVideos);
 
-                // Update local state
-                const vids = analyzedNew;
-                vids.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
-                setCompetitorVideos(vids);
+                // Update local state (already sorted)
+                setCompetitorVideos(analyzedCapped);
             }
 
             // Also check for matching RSS feeds
@@ -145,7 +150,7 @@ function CompetitorAnalyticsContent() {
                     if (watchlistRes.ok) {
                         const watchlistData = await watchlistRes.json();
                         watchlistIds = new Set(watchlistData.map(item => String(item.creator_id)));
-                        
+
                         // Group watchlists
                         const groups = {};
                         watchlistData.forEach(item => {
@@ -159,7 +164,7 @@ function CompetitorAnalyticsContent() {
                             }
                         });
                         setWatchlists(groups);
-                        
+
                         // Set active watchlist if none set
                         if (watchlistData.length > 0) {
                             const platformName = platform.charAt(0).toUpperCase() + platform.slice(1);
@@ -173,7 +178,7 @@ function CompetitorAnalyticsContent() {
 
                     // 3. Filter creators list for the state
                     creators = creators.filter(c => watchlistIds.has(String(c.id)));
-                    
+
                     // Update local cache
                     Storage.set('sa_creators', creators);
 
@@ -218,9 +223,9 @@ function CompetitorAnalyticsContent() {
                     // Sort by date desc
                     uniqueVids.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
                     setCompetitorVideos(uniqueVids);
-                    
+
                     if (uniqueVids.length > 0) {
-                        setVideosLoading(false); 
+                        setVideosLoading(false);
                     } else {
                         setVideosLoading(true);
                     }
@@ -249,9 +254,9 @@ function CompetitorAnalyticsContent() {
         fetchData();
     }, [id, platform, user, authLoading]);
 
-// ... skip to remove console logs in click handler ...
-// No, I need to use a separate replace_file_content for that since it's non-contiguous with the start.
-// I'll handle the useEffect insertion first.
+    // ... skip to remove console logs in click handler ...
+    // No, I need to use a separate replace_file_content for that since it's non-contiguous with the start.
+    // I'll handle the useEffect insertion first.
 
     const fetchCompetitorStats = async (compData, selectedPlatform) => {
         setLoading(true);
@@ -366,19 +371,20 @@ function CompetitorAnalyticsContent() {
             return { engagement: '0.00', frequency: '0', topVideos: [] };
         }
 
-        // 1. Avg Engagement: (Likes + Comments) / Views (Standard approximation)
-        let totalEngParams = 0;
-        let validEngCount = 0;
+        // 1. True Engagement Rate: SUM(likes + comments) / SUM(views)
+        // FIX: Using pooled sums is statistically correct. The old "average of percentages" approach
+        // gave equal weight to a 10-view video and a 1M-view video, skewing the result.
+        let totalLikesComments = 0;
+        let totalViews = 0;
 
         competitorVideos.forEach(v => {
             if (v.views > 0) {
-                const eng = ((v.likes || 0) + (v.comments || 0)) / v.views;
-                totalEngParams += eng;
-                validEngCount++;
+                totalLikesComments += (v.likes || 0) + (v.comments || 0);
+                totalViews += v.views;
             }
         });
 
-        const avgEngagement = validEngCount > 0 ? ((totalEngParams / validEngCount) * 100).toFixed(2) : '0.00';
+        const avgEngagement = totalViews > 0 ? ((totalLikesComments / totalViews) * 100).toFixed(2) : '0.00';
 
         // 2. Frequency: Videos per week
         let frequency = '0';
@@ -420,14 +426,14 @@ function CompetitorAnalyticsContent() {
     const getProxyUrl = (url) => {
         if (!url) return '';
         if (typeof url !== 'string') return '';
-        
+
         // Check if it's an Instagram or TikTok URL that needs proxying
         // (fbcdn.net, cdninstagram.com, tiktokcdn.com)
-        const needsProxy = url.includes('fbcdn.net') || 
-                          url.includes('cdninstagram.com') || 
-                          url.includes('tiktokcdn.com') ||
-                          platform === 'instagram' || 
-                          platform === 'tiktok';
+        const needsProxy = url.includes('fbcdn.net') ||
+            url.includes('cdninstagram.com') ||
+            url.includes('tiktokcdn.com') ||
+            platform === 'instagram' ||
+            platform === 'tiktok';
 
         if (needsProxy) {
             return `/api/image-proxy?url=${encodeURIComponent(url)}`;
@@ -528,52 +534,51 @@ function CompetitorAnalyticsContent() {
                                     );
                                 })
                                 .map(p => (
-                                <button
-                                    key={p}
-                                    disabled={!competitor}
-                                    onClick={() => {
-                                        if (!competitor) return;
+                                    <button
+                                        key={p}
+                                        disabled={!competitor}
+                                        onClick={() => {
+                                            if (!competitor) return;
 
-                                        const linkedCreator = allCreators.find(c =>
-                                            c.platform === p &&
-                                            (
-                                                (c.handle && competitor.handle && c.handle.toLowerCase().replace('@', '') === competitor.handle.toLowerCase().replace('@', '')) ||
-                                                (c.name && competitor.name && c.name.toLowerCase() === competitor.name.toLowerCase())
-                                            )
-                                        );
+                                            const linkedCreator = allCreators.find(c =>
+                                                c.platform === p &&
+                                                (
+                                                    (c.handle && competitor.handle && c.handle.toLowerCase().replace('@', '') === competitor.handle.toLowerCase().replace('@', '')) ||
+                                                    (c.name && competitor.name && c.name.toLowerCase() === competitor.name.toLowerCase())
+                                                )
+                                            );
 
-                                        if (linkedCreator) {
-                                            router.push(`/competitor-analytics?id=${linkedCreator.id}&platform=${p}`);
-                                        } else {
-                                            // Fallback (shouldn't happen with filter, but good for safety)
-                                            setPlatform(p);
-                                            if (competitor) fetchCompetitorStats(competitor, p);
-                                        }
-                                    }}
-                                    style={{
-                                        padding: '8px 16px',
-                                        fontSize: '13px',
-                                        fontWeight: '600',
-                                        color: platform === p ? 'white' : (!competitor ? '#d1d5db' : '#6b7280'),
-                                        background: platform === p ?
-                                            (p === 'youtube' ? 'linear-gradient(135deg, #ef4444, #dc2626)' :
-                                                p === 'instagram' ? 'linear-gradient(135deg, #ec4899, #db2777)' :
-                                                    '#000000')
-                                            : 'transparent',
-                                        border: 'none',
-                                        borderRadius: '6px',
-                                        cursor: !competitor ? 'not-allowed' : 'pointer',
-                                        textTransform: 'capitalize',
-                                        transition: 'all 0.2s ease',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '6px'
-                                    }}
-                                >
-                                    <i className={`fa-brands fa-${p}`}></i>
-                                    {p}
-                                </button>
-                            ))}
+                                            if (linkedCreator) {
+                                                router.push(`/competitor-analytics?id=${linkedCreator.id}&platform=${p}`);
+                                            }
+                                            // FIX: Removed fallback branch that called fetchCompetitorStats(competitor, p)
+                                            // with the wrong platform's ID (e.g. YouTube UCxxx sent to Instagram API).
+                                            // The .filter() above already ensures this only renders if a linked creator exists.
+                                        }}
+                                        style={{
+                                            padding: '8px 16px',
+                                            fontSize: '13px',
+                                            fontWeight: '600',
+                                            color: platform === p ? 'white' : (!competitor ? '#d1d5db' : '#6b7280'),
+                                            background: platform === p ?
+                                                (p === 'youtube' ? 'linear-gradient(135deg, #ef4444, #dc2626)' :
+                                                    p === 'instagram' ? 'linear-gradient(135deg, #ec4899, #db2777)' :
+                                                        '#000000')
+                                                : 'transparent',
+                                            border: 'none',
+                                            borderRadius: '6px',
+                                            cursor: !competitor ? 'not-allowed' : 'pointer',
+                                            textTransform: 'capitalize',
+                                            transition: 'all 0.2s ease',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '6px'
+                                        }}
+                                    >
+                                        <i className={`fa-brands fa-${p}`}></i>
+                                        {p}
+                                    </button>
+                                ))}
                         </div>
                     </div>
                 </div>
@@ -659,7 +664,7 @@ function CompetitorAnalyticsContent() {
                                         {stats.displayName}
                                         {stats.verified && <i className="fa-solid fa-circle-check" style={{ color: '#2563eb', fontSize: '18px' }}></i>}
                                     </h2>
-                                    <p style={{ color: '#6b7280', fontSize: '15px', marginBottom: '12px' }}>@{stats.username}</p>
+                                    <p style={{ color: '#6b7280', fontSize: '15px', marginBottom: '12px' }}>@{stats.username?.replace('@', '') || ''}</p>
                                     <p style={{ fontSize: '15px', color: '#374151', maxWidth: '600px', lineHeight: '1.5' }}>{stats.bio}</p>
                                 </div>
                             </div>
@@ -716,7 +721,7 @@ function CompetitorAnalyticsContent() {
                                     {
                                         label: 'Post Frequency',
                                         value: videosLoading ? (
-                                             <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '24px' }}></i>
+                                            <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '24px' }}></i>
                                         ) : metrics.frequency + '/week',
                                         desc: 'Last 30 days',
                                         bg: 'linear-gradient(135deg, #6366f1, #4f46e5)',
@@ -779,7 +784,7 @@ function CompetitorAnalyticsContent() {
                                                     src={(typeof video.thumbnail === 'string' && video.thumbnail) ? getProxyUrl(video.thumbnail) : "https://placehold.co/600x400?text=No+Thumbnail"}
                                                     onError={(e) => {
                                                         console.error('Image load failed:', video.thumbnail);
-                                                        e.target.onerror = null; 
+                                                        e.target.onerror = null;
                                                         e.target.src = "https://placehold.co/600x400?text=Error";
                                                     }}
                                                     alt={video.title}
@@ -804,7 +809,7 @@ function CompetitorAnalyticsContent() {
                                                     fontSize: '12px',
                                                     fontWeight: '600'
                                                 }}>
-                                                    {video.metrics.multiplier}x Viral
+                                                    {video.metrics?.multiplier ?? '0'}x Viral
                                                 </div>
                                             </div>
                                             <div style={{ padding: '16px' }}>
@@ -893,13 +898,13 @@ function CompetitorAnalyticsContent() {
                                 padding: '24px',
                                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
                                 position: 'sticky',
-                                 top: '24px'
+                                top: '24px'
                             }}>
                                 <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '16px' }}>
                                     Your Watchlists
                                 </h3>
                                 <div style={{ marginBottom: '20px' }}>
-                                    <select 
+                                    <select
                                         value={activeWatchlist}
                                         onChange={(e) => setActiveWatchlist(e.target.value)}
                                         style={{
@@ -921,7 +926,7 @@ function CompetitorAnalyticsContent() {
                                 {activeWatchlist && watchlists[activeWatchlist] && (
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '24px', maxHeight: '300px', overflowY: 'auto', paddingRight: '4px' }}>
                                         {watchlists[activeWatchlist].map(c => (
-                                            <div 
+                                            <div
                                                 key={c.id}
                                                 onClick={() => router.push(`/competitor-analytics?id=${c.id}&platform=${c.platform}`)}
                                                 style={{
@@ -936,14 +941,14 @@ function CompetitorAnalyticsContent() {
                                                     transition: 'all 0.2s'
                                                 }}
                                             >
-                                                <img 
-                                                    src={c.avatar} 
-                                                    alt={c.name} 
+                                                <img
+                                                    src={c.avatar}
+                                                    alt={c.name}
                                                     style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }}
                                                 />
                                                 <div style={{ flex: 1, minWidth: 0 }}>
                                                     <div style={{ fontSize: '13px', fontWeight: '600', color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
-                                                    <div style={{ fontSize: '11px', color: '#6b7280' }}>@{c.handle}</div>
+                                                    <div style={{ fontSize: '11px', color: '#6b7280' }}>@{c.handle?.replace('@', '') || ''}</div>
                                                 </div>
                                                 <i className={`fa-brands fa-${c.platform}`} style={{ fontSize: '12px', color: '#9ca3af' }}></i>
                                             </div>

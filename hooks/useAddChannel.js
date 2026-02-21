@@ -90,22 +90,6 @@ export default function useAddChannel(onSuccess) {
                 throw new Error('No channel found / Creator ID missing');
             }
 
-            // Deduct tokens ONLY after successful resolution
-            const deduction = await deductTokens('ADD_CREATOR');
-            if (!deduction.success) {
-                const err = deduction.error || `Insufficient tokens. You need ${deduction.required} tokens.`;
-                setError(err);
-                toast.warning(err);
-                if (setPendingCreators) {
-                    setPendingCreators(prev => prev.filter(p => p.handle !== handle));
-                }
-                return;
-            }
-
-            if (deduction.newBalance !== undefined) {
-                setBalance(deduction.newBalance);
-            }
-
             // 2. Update/Replace Placeholder
             if (setPendingCreators) {
                 setPendingCreators(prev => {
@@ -126,7 +110,7 @@ export default function useAddChannel(onSuccess) {
                 });
             }
 
-            // Persistence
+            // Persistence — save creator FIRST, before deducting credits
             const payload = {
                 creator_id: resolvedCreatorId,
                 platform: creator.platform || platform,
@@ -146,6 +130,8 @@ export default function useAddChannel(onSuccess) {
             if (!saveRes.ok) {
                 const saveData = await saveRes.json().catch(() => ({}));
                 if (saveRes.status === 409) {
+                    // Creator already exists — NO credits deducted
+                    console.log('[useAddChannel] Creator already exists, no credits deducted');
                     toast.info(saveData?.error || 'Creator already exists in your list');
                     if (setPendingCreators) {
                         setPendingCreators(prev => prev.filter(p => p.handle !== handle && (!resolvedCreatorId || p.id !== resolvedCreatorId)));
@@ -153,6 +139,25 @@ export default function useAddChannel(onSuccess) {
                     return;
                 }
                 throw new Error(saveData?.error || 'Failed to add creator');
+            }
+
+            // Deduct tokens ONLY after creator is successfully saved (not a duplicate)
+            const deduction = await deductTokens('ADD_CREATOR');
+            if (!deduction.success) {
+                // Credit deduction failed — rollback by removing the creator
+                console.warn('[useAddChannel] Credit deduction failed, rolling back creator save');
+                await fetch(`/api/creators?id=${resolvedCreatorId}&userId=${user?.id}`, { method: 'DELETE' }).catch(() => { });
+                const err = deduction.error || `Insufficient tokens. You need ${deduction.required} tokens.`;
+                setError(err);
+                toast.warning(err);
+                if (setPendingCreators) {
+                    setPendingCreators(prev => prev.filter(p => p.handle !== handle));
+                }
+                return;
+            }
+
+            if (deduction.newBalance !== undefined) {
+                setBalance(deduction.newBalance);
             }
 
             // 3. Automatic Watchlist Assignment (Optional)
@@ -194,6 +199,7 @@ export default function useAddChannel(onSuccess) {
                 id: c.id,
                 name: c.name,
                 platform: c.platform,
+                handle: c.handle,
                 subscriberCount: c.subscriber_count,
                 avatar: c.avatar_url,
                 description: c.description,

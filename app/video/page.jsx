@@ -542,6 +542,20 @@ function VideosContent() {
   const filteredVideos = getFilteredVideos()
 
   useEffect(() => {
+    if (!filteredVideos.length) return
+
+    const candidates = filteredVideos.filter(
+      (v) => (!v.has_content || !v.thumbnail || !v.title) && v.id && v.platform,
+    )
+
+    if (!candidates.length) return
+
+    candidates.slice(0, 12).forEach((v) => {
+      fetchVideoContent(v.id, v.platform)
+    })
+  }, [filteredVideos, fetchVideoContent])
+
+  useEffect(() => {
     const onScroll = () => {
       if (isFetchingRef.current) return
       if (!hasMoreRef.current) return

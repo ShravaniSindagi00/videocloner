@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { formatDate } from "@/lib/utils";
 
-export default function Header({ video, daysAgo }) {
+export default function Header({ video }) {
     const containerStyle = {
         marginBottom: '32px',
     };
@@ -50,7 +51,7 @@ export default function Header({ video, daysAgo }) {
                 {video.platform === 'tiktok' ? <i className="fa-brands fa-tiktok"></i> :
                     video.platform === 'instagram' ? <i className="fa-brands fa-instagram"></i> :
                         <i className="fa-brands fa-youtube" style={{ color: 'red' }}></i>}
-          <span>{daysAgo}d ago</span>
+          <span>{formatDate(video.publishedAt)}</span>
           <Link href="/" style={linkStyle}>
             <i className="fa-solid fa-arrow-left"></i> Back
           </Link>
