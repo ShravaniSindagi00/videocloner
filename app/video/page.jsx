@@ -165,6 +165,9 @@ function VideosContent() {
           if (cursor.cursorViews) {
             params.set('cursorViews', String(cursor.cursorViews))
           }
+          if (cursor.cursorEngagement) {
+            params.set('cursorEngagement', String(cursor.cursorEngagement))
+          }
         }
 
         const res = await fetch(`/api/video?${params.toString()}`, {
@@ -1164,23 +1167,70 @@ function VideosContent() {
               )}
             </div>
 
-            <button
-              className={`filter-chip ${filters.sort === 'engagement' ? 'active' : ''}`}
-              onClick={() => handleSort('engagement')}
-            >
-              Engagement rate
-              {filters.sort === 'engagement' ? (
-                <i
-                  className={`fa-solid fa-chevron-${filters.sortDirection === 'asc' ? 'up' : 'down'}`}
-                  style={{ fontSize: '10px', marginLeft: '6px' }}
-                ></i>
-              ) : (
+            <div className="relative">
+              <button
+                className={`filter-chip ${filters.sort === 'engagement' ? 'active' : ''}`}
+                onClick={(e) => handleDropdownToggle('engagement', e)}
+              >
+                Engagement rate
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: '10px', marginLeft: '6px', color: '#9ca3af' }}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
                 ></i>
+              </button>
+
+              {activeDropdown === 'engagement' && (
+                <div
+                  className="dropdown-menu"
+                  style={{
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 0,
+                    zIndex: isMobile ? 10000 : 50,
+                    background: 'white',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    minWidth: '130px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    width: isMobile ? 'auto' : 'auto',
+                    padding: '4px 0',
+                    marginTop: isMobile ? 0 : '4px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
+                  }}
+                >
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'date', sortDirection: 'desc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    None
+                  </div>
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'engagement', sortDirection: 'asc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    Lowest
+                  </div>
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'engagement', sortDirection: 'desc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    Highest
+                  </div>
+                </div>
               )}
-            </button>
+            </div>
           </div>
         </div>
 
