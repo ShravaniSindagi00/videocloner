@@ -1148,7 +1148,7 @@ function VideosContent() {
                       setActiveDropdown(null)
                     }}
                   >
-                    None
+                    All
                   </div>
                   <div
                     className="dropdown-item"
@@ -1213,7 +1213,7 @@ function VideosContent() {
                       setActiveDropdown(null)
                     }}
                   >
-                    None
+                    All
                   </div>
                   <div
                     className="dropdown-item"
