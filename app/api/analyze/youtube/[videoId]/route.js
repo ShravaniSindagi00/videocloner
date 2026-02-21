@@ -1,9 +1,11 @@
 import { analyzeTone, analyzePacing, analyzeStructure, generateSummary } from '@/lib/analysis';
 import { AIAgent } from '@/lib/ai-agent';
 import { AnalysisSchema } from '@/lib/schemas';
+import { extractVideoId } from '@/lib/extractVideoId';
 
 export async function POST(request, { params }) {
-  const { videoId } = await params;
+  const rawVideoId = (await params).videoId;
+  const videoId = extractVideoId(decodeURIComponent(rawVideoId), 'youtube');
   const body = await request.json();
   const { description, platform, userId } = body;
 
@@ -21,33 +23,33 @@ export async function POST(request, { params }) {
       .single();
 
     if (existing?.hook_analysis) {
-        console.log('[AnalyzeAPI:YT] Cache HIT:', videoId);
+      console.log('[AnalyzeAPI:YT] Cache HIT:', videoId);
 
-        // ✅ RECORD USER-VIDEO MAPPING EVEN ON CACHE HIT
-        if (userId && !isNaN(Number(userId))) {
-          console.log('[AnalyzeAPI:YT] Recording Cache Mapping:', { userId: Number(userId), videoId });
-          const { error: mapErr } = await supabase.from('user_video_analysis').upsert({
-            user_id: Number(userId),
-            video_id: videoId,
-            created_at: new Date().toISOString()
-          }, { onConflict: 'user_id, video_id' });
-          if (mapErr) console.error('[AnalyzeAPI:YT] Mapping Error (Cache):', mapErr.message || mapErr);
-          else console.log('[AnalyzeAPI:YT] Mapping Saved (Cache)');
-        } else {
-          console.warn('[AnalyzeAPI:YT] Skip Mapping (Cache): invalid userId', userId);
+      // ✅ RECORD USER-VIDEO MAPPING EVEN ON CACHE HIT
+      if (userId && !isNaN(Number(userId))) {
+        console.log('[AnalyzeAPI:YT] Recording Cache Mapping:', { userId: Number(userId), videoId });
+        const { error: mapErr } = await supabase.from('user_video_analysis').upsert({
+          user_id: Number(userId),
+          video_id: videoId,
+          created_at: new Date().toISOString()
+        }, { onConflict: 'user_id, video_id' });
+        if (mapErr) console.error('[AnalyzeAPI:YT] Mapping Error (Cache):', mapErr.message || mapErr);
+        else console.log('[AnalyzeAPI:YT] Mapping Saved (Cache)');
+      } else {
+        console.warn('[AnalyzeAPI:YT] Skip Mapping (Cache): invalid userId', userId);
+      }
+
+      return Response.json({
+        fullText: existing.transcript || '',
+        transcript: [], // Client expects array but if we have fullText it usually suffices or client handles
+        analysis: {
+          hook: existing.hook_analysis,
+          structure: existing.structure_analysis,
+          style: existing.style_analysis,
+          topInsight: existing.comprehensive_analysis,
+          cached: true
         }
-
-        return Response.json({
-            fullText: existing.transcript || '',
-            transcript: [], // Client expects array but if we have fullText it usually suffices or client handles
-            analysis: {
-                hook: existing.hook_analysis,
-                structure: existing.structure_analysis,
-                style: existing.style_analysis,
-                topInsight: existing.comprehensive_analysis,
-                cached: true
-            }
-        });
+      });
     }
   } catch (e) {
     console.warn('[AnalyzeAPI:YT] Cache check failed:', e.message);
