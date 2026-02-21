@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
+import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import Layout from '@/components/Layout'
 import VideoCard from '@/components/VideoCard'
@@ -63,6 +63,10 @@ function VideosContent() {
     viralMinViews: 2000,
   })
 
+  // Watchlists state
+  const [customWatchlists, setCustomWatchlists] = useState({})
+  const [loadingWatchlists, setLoadingWatchlists] = useState(false)
+
   const GENRES = ['All', 'Tech', 'Food', 'Lifestyle', 'Gaming']
   const DATE_RANGES = [
     { label: 'All time', value: 'All' },
@@ -82,13 +86,42 @@ function VideosContent() {
     { id: 'underrated', label: 'Underrated Gems' },
     { id: 'recent-hits', label: 'Recent Hits (7d)' },
   ]
-  const WATCHLISTS = [
-    { id: 'favorites', label: 'Favorites' },
-    { id: 'competitors', label: 'Direct Competitors' },
-    { id: 'inspiration', label: 'Inspiration' },
-  ]
 
   const { user, loading: authLoading } = useAuth()
+
+  // Fetch watchlists from database
+  const fetchWatchlists = useCallback(async () => {
+    if (!user?.id) return
+
+    setLoadingWatchlists(true)
+    try {
+      const res = await fetch('/api/watchlists')
+      if (!res.ok) {
+        console.error('Failed to fetch watchlists')
+        return
+      }
+
+      const data = await res.json()
+      if (data && data.length > 0) {
+        const dbWatchlists = {}
+        data.forEach((item) => {
+          if (!dbWatchlists[item.watchlist_name]) {
+            dbWatchlists[item.watchlist_name] = []
+          }
+          if (!dbWatchlists[item.watchlist_name].includes(item.creator_id)) {
+            dbWatchlists[item.watchlist_name].push(item.creator_id)
+          }
+        })
+        setCustomWatchlists(dbWatchlists)
+      } else {
+        setCustomWatchlists({})
+      }
+    } catch (err) {
+      console.error('Error fetching watchlists:', err)
+    } finally {
+      setLoadingWatchlists(false)
+    }
+  }, [user?.id])
 
   const loadCreators = useCallback(async (userId) => {
     const res = await fetch(`/api/creators?userId=${userId}`)
@@ -155,6 +188,7 @@ function VideosContent() {
           params.set('sortDirection', filters.sortDirection)
         if (filters.outliersOnly)
           params.set('outliersOnly', String(filters.outliersOnly))
+        if (filters.watchlist) params.set('watchlist', filters.watchlist)
 
         const cursor = nextCursorRef.current
         if (!reset && cursor?.cursorPublishedAt && cursor?.cursorVideoId) {
@@ -311,6 +345,9 @@ function VideosContent() {
 
         const creatorList = await loadCreators(user.id)
         setCreators(creatorList)
+        
+        // Fetch watchlists
+        await fetchWatchlists()
       } catch (error) {
         console.error('Error loading data:', error)
         setLoading(false)
@@ -318,7 +355,21 @@ function VideosContent() {
     }
 
     init()
-  }, [user, authLoading, loadCreators])
+  }, [user, authLoading, loadCreators, fetchWatchlists])
+
+  // Generate dynamic watchlist options (only custom watchlists)
+  const watchlistOptions = useMemo(() => {
+    const options = []
+    
+    // Custom watchlists from database
+    Object.entries(customWatchlists).forEach(([name, creatorIds]) => {
+      if (name && name !== 'null' && name !== 'undefined' && creatorIds.length > 0) {
+        options.push({ id: name, label: name, type: 'custom' })
+      }
+    })
+    
+    return options
+  }, [customWatchlists])
 
   // Handle re-fetch when filters change (including initial fetch)
   useEffect(() => {
@@ -333,6 +384,7 @@ function VideosContent() {
     filters.sortDirection,
     filters.outliersOnly,
     filters.search, // Search is now included here, debouncing is handled by user typing -> URL update
+    filters.watchlist, // Re-fetch when watchlist changes
   ])
 
   // Handle re-fetch when mapping data is loaded
@@ -492,6 +544,16 @@ function VideosContent() {
 
   const updateFilter = (key, value) => {
     const newFilters = { ...filters, [key]: value }
+    
+    // When selecting a watchlist, clear channel filter to fetch all videos
+    if (key === 'watchlist' && value !== null) {
+      newFilters.channel = null
+    }
+    // When selecting a channel, clear watchlist filter
+    if (key === 'channel' && value !== null) {
+      newFilters.watchlist = null
+    }
+    
     setFilters(newFilters)
     updateFilterRoutes(newFilters)
     setActiveDropdown(null)
@@ -534,6 +596,12 @@ function VideosContent() {
         const genre = determineGenre(creator.name, creator.description)
         return genre === filters.genre
       })
+    }
+
+    // Watchlist filtering (custom watchlists only)
+    if (filters.watchlist && customWatchlists[filters.watchlist]) {
+      const watchlistCreatorIds = customWatchlists[filters.watchlist].map(id => String(id))
+      vids = vids.filter((v) => watchlistCreatorIds.includes(String(v.creatorId)))
     }
 
     return vids
@@ -671,7 +739,7 @@ function VideosContent() {
                 onClick={(e) => handleDropdownToggle('watchlist', e)}
               >
                 {filters.watchlist
-                  ? WATCHLISTS.find((w) => w.id === filters.watchlist)?.label
+                  ? watchlistOptions.find((w) => w.id === filters.watchlist)?.label || filters.watchlist
                   : 'Watchlist'}
                 <i
                   className="fa-solid fa-chevron-down"
@@ -692,7 +760,7 @@ function VideosContent() {
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                     minWidth: '110px',
-                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '170px',
                     width: isMobile ? 'auto' : 'auto',
                     padding: '4px 0',
                     marginTop: isMobile ? 0 : '4px',
@@ -707,7 +775,7 @@ function VideosContent() {
                   >
                     All
                   </div>
-                  {WATCHLISTS.map((w) => (
+                  {watchlistOptions.map((w) => (
                     <div
                       key={w.id}
                       className="dropdown-item"

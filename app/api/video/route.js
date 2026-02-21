@@ -67,6 +67,7 @@ export async function GET(request) {
     const search = searchParams.get("search");
     const channel = searchParams.get("channel");
     const outliersOnly = searchParams.get("outliersOnly");
+    const watchlist = searchParams.get("watchlist");
     const sort = searchParams.get("sort") || "date";
     const sortDirection = searchParams.get("sortDirection") || "desc";
     const isAsc = sortDirection === "asc";
@@ -88,6 +89,27 @@ export async function GET(request) {
     }
 
     let creatorIds = (mapping || []).map((m) => String(m.creator_id)).filter(Boolean);
+
+    // Watchlist filter - filter creators by watchlist
+    if (watchlist) {
+      const { data: watchlistData, error: watchlistErr } = await supabase
+        .from("watchlists_data")
+        .select("creator_id")
+        .eq("user_id", userId)
+        .eq("watchlist_name", watchlist);
+
+      if (watchlistErr) {
+        console.error("Watchlist error:", watchlistErr);
+        return NextResponse.json({ error: watchlistErr.message }, { status: 500 });
+      }
+
+      const watchlistCreatorIds = (watchlistData || [])
+        .map((w) => String(w.creator_id))
+        .filter(Boolean);
+
+      // Filter user's creators to only include those in the watchlist
+      creatorIds = creatorIds.filter((id) => watchlistCreatorIds.includes(id));
+    }
 
     // Channel filter
     if (channel) {
