@@ -11,6 +11,8 @@ export async function middleware(request) {
     '/api/auth/signup',
     '/api/auth/logout',
     '/api/auth/me',
+    '/api/auth/send-otp',
+    '/api/auth/verify-otp',
     '/api/health',
     '/api/webhooks/stripe'
   ];
