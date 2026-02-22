@@ -95,9 +95,11 @@ export async function POST(req) {
         }
 
         // Generate referral code for new user
-        generateReferralCode(data.id).catch(err => {
+        try {
+            await generateReferralCode(data.id);
+        } catch (err) {
             console.error('Failed to generate referral code for new user:', err);
-        });
+        }
 
         // Apply referral if provided
         let referralResult = null;
