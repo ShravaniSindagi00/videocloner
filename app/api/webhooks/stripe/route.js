@@ -306,19 +306,34 @@ async function handleSubscriptionUpdated(subscription) {
     const customerId = subscription.customer;
     const status = subscription.status;
 
+    console.log("[Webhook] subscription.updated details →", {
+        id: subscriptionId,
+        status: subscription.status,
+        cancel_at_period_end: subscription.cancel_at_period_end,
+        cancel_at: subscription.cancel_at,
+        canceled_at: subscription.canceled_at,
+        current_period_end: subscription.current_period_end,
+    });
+
     console.log(`[Webhook] Subscription updated: id=${subscriptionId}, status=${status}`);
 
     // Find the user by stripe_subscription_id or stripe_customer_id
-    const { data: subData } = await supabase
+    const { data: subData, error: subLookupError } = await supabase
         .from("subscriptions")
         .select("user_id, tier, status")
         .or(`stripe_subscription_id.eq.${subscriptionId},stripe_customer_id.eq.${customerId}`)
         .single();
 
+    if (subLookupError) {
+        console.error(`[Webhook] subData lookup error:`, subLookupError);
+    }
+
     if (!subData) {
         console.error(`[Webhook] Could not find subscription for id=${subscriptionId} or customer=${customerId}`);
         return;
     }
+
+    console.log(`[Webhook] Found DB record: user_id=${subData.user_id}, tier=${subData.tier}, status=${subData.status}`);
 
     // Determine the new plan from the subscription items
     const priceAmount = subscription.items?.data?.[0]?.price?.unit_amount;
@@ -330,8 +345,14 @@ async function handleSubscriptionUpdated(subscription) {
 
     let newStatus = status;
     if (status === 'active' || status === 'trialing') {
-        if (subscription.cancel_at_period_end) {
+        if (subscription.cancel_at_period_end || subscription.cancel_at) {
+            // cancel_at_period_end = portal "cancel at end of period"
+            // cancel_at = portal "cancel at a scheduled date" (specific timestamp)
             newStatus = 'canceling';
+        } else if (subData.status === 'canceling') {
+            // Guard: don't downgrade 'canceling' → 'active' on duplicate events
+            console.log('[Webhook] Ignoring duplicate updated event — keeping canceling status');
+            return;
         } else {
             newStatus = 'active';
         }
@@ -349,19 +370,26 @@ async function handleSubscriptionUpdated(subscription) {
         updated_at: new Date().toISOString()
     };
 
-    // Save cancellation dates
+    // Use cancel_at OR current_period_end as the subscription end date
+    const endTimestamp = subscription.cancel_at || subscription.current_period_end;
+    if (endTimestamp) {
+        updatePayload.current_period_end = new Date(endTimestamp * 1000).toISOString();
+    }
+
     if (subscription.canceled_at) {
         updatePayload.canceled_at = new Date(subscription.canceled_at * 1000).toISOString();
     }
-    if (subscription.current_period_end) {
-        updatePayload.current_period_end = new Date(subscription.current_period_end * 1000).toISOString();
-    }
 
     // Update subscription in DB
-    const { error } = await supabase
+    // Note: using stripe_subscription_id (text) instead of user_id (bigint) to avoid JS↔Postgres type mismatch
+    const { data: updatedRow, error, count } = await supabase
         .from("subscriptions")
         .update(updatePayload)
-        .eq("user_id", subData.user_id);
+        .eq("stripe_subscription_id", subscriptionId)
+        .select()
+
+    console.log(`[Webhook] Update result → rows affected: ${count}, error: ${JSON.stringify(error)}`);
+    console.log(`[Webhook] Updated row from DB:`, JSON.stringify(updatedRow));
 
     if (error) {
         console.error("[Webhook] Error updating subscription:", error);
@@ -369,16 +397,18 @@ async function handleSubscriptionUpdated(subscription) {
         console.log(`[Webhook] Updated user ${subData.user_id} subscription: ${subData.tier} → ${newTier}, status: ${subData.status} → ${newStatus}`);
 
         // If it just changed to canceling, send an email
-        if (subData.status === 'active' && newStatus === 'canceling') {
+        if (newStatus === 'canceling') {
             const { sendSubscriptionCanceledEmail } = await import('@/lib/email');
             const { data: userRecord } = await supabase.from('users').select('first_name, fullname, username').eq('id', subData.user_id).single();
             if (userRecord?.username) {
-                const currentPeriodEnd = subscription.current_period_end;
+                const endDate = endTimestamp
+                    ? new Date(endTimestamp * 1000).toLocaleDateString()
+                    : 'your billing period end';
                 sendSubscriptionCanceledEmail({
                     userName: userRecord.first_name || userRecord.fullname || 'there',
                     userEmail: userRecord.username,
                     planName: newTier,
-                    endDate: new Date(currentPeriodEnd * 1000).toLocaleDateString()
+                    endDate
                 }).catch(console.error);
             }
         }
