@@ -27,12 +27,20 @@ export async function POST(req) {
         // Look up the user's Stripe Customer ID
         const { data: subData, error: subError } = await supabase
             .from('subscriptions')
-            .select('stripe_customer_id')
+            .select('stripe_customer_id, tier')
             .eq('user_id', userId)
             .single();
 
         if (subError || !subData?.stripe_customer_id) {
             console.log(`[Billing Portal] No Stripe customer found for user ${userId}`);
+
+            if (subData?.tier && subData.tier !== 'free') {
+                return NextResponse.json(
+                    { error: 'Your subscription is managed manually. Please contact support to make changes.' },
+                    { status: 400 }
+                );
+            }
+
             return NextResponse.json(
                 { error: 'No active subscription found. Please subscribe to a plan first.' },
                 { status: 404 }

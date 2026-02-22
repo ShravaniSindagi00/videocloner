@@ -12,7 +12,7 @@ export async function GET(req) {
 
         const { data, error } = await supabase
             .from('subscriptions')
-            .select('user_id, tier, status, canceled_at, current_period_end, created_at, updated_at')
+            .select('user_id, tier, status, canceled_at, current_period_end, created_at, updated_at, stripe_customer_id')
             .eq('user_id', userId)
             .single();
 

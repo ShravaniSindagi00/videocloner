@@ -14,7 +14,31 @@ export async function POST(req) {
             return NextResponse.json({ error: 'Username and password are required' }, { status: 400 });
         }
 
-        const encryptedUsername = encrypt(username);
+        // Email format validation
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(username)) {
+            return NextResponse.json({ error: 'Please enter a valid email address' }, { status: 400 });
+        }
+
+        // Password strength validation
+        if (password.length < 8) {
+            return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
+        }
+        if (!/[A-Z]/.test(password)) {
+            return NextResponse.json({ error: 'Password must contain at least one uppercase letter' }, { status: 400 });
+        }
+        if (!/[a-z]/.test(password)) {
+            return NextResponse.json({ error: 'Password must contain at least one lowercase letter' }, { status: 400 });
+        }
+        if (!/[0-9]/.test(password)) {
+            return NextResponse.json({ error: 'Password must contain at least one number' }, { status: 400 });
+        }
+        if (!/[^A-Za-z0-9]/.test(password)) {
+            return NextResponse.json({ error: 'Password must contain at least one special character' }, { status: 400 });
+        }
+
+        const normalizedUsername = username.toLowerCase();
+        const encryptedUsername = encrypt(normalizedUsername);
 
         // Check if user already exists (backward compatible check)
         const { data: existingUser, error: fetchError } = await supabase

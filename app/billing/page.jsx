@@ -315,7 +315,7 @@ export default function BillingPage() {
                     </div>
 
                     {/* Manage Subscription Button (paid users only) */}
-                    {subscription?.tier && subscription.tier !== 'free' && (
+                    {subscription?.tier && subscription.tier !== 'free' && subscription.stripe_customer_id && (
                         <div style={{ marginBottom: '32px', textAlign: 'center' }}>
                             <button
                                 className="btn-discover"

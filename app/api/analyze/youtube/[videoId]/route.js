@@ -1,9 +1,11 @@
 import { analyzeTone, analyzePacing, analyzeStructure, generateSummary } from '@/lib/analysis';
 import { AIAgent } from '@/lib/ai-agent';
 import { AnalysisSchema } from '@/lib/schemas';
+import { extractVideoId } from '@/lib/extractVideoId';
 
 export async function POST(request, { params }) {
-  const { videoId } = await params;
+  const rawVideoId = (await params).videoId;
+  const videoId = extractVideoId(decodeURIComponent(rawVideoId), 'youtube');
   const body = await request.json();
   const { description, platform, userId } = body;
 
@@ -23,12 +25,18 @@ export async function POST(request, { params }) {
     if (existing?.hook_analysis) {
       console.log('[AnalyzeAPI:YT] Cache HIT:', videoId);
 
-      // Log the unlock
+      // ✅ RECORD USER-VIDEO MAPPING EVEN ON CACHE HIT
       if (userId) {
-        await supabase.from('user_video_analysis').upsert({
+        console.log('[AnalyzeAPI:YT] Recording Cache Mapping:', { userId, videoId });
+        const { error: mapErr } = await supabase.from('user_video_analysis').upsert({
+          user_id: userId,
           video_id: videoId,
-          user_id: userId
-        }, { onConflict: 'user_id,video_id' });
+          created_at: new Date().toISOString()
+        }, { onConflict: 'user_id, video_id' });
+        if (mapErr) console.error('[AnalyzeAPI:YT] Mapping Error (Cache):', mapErr.message || mapErr);
+        else console.log('[AnalyzeAPI:YT] Mapping Saved (Cache)');
+      } else {
+        console.warn('[AnalyzeAPI:YT] Skip Mapping (Cache): invalid userId', userId);
       }
 
       return Response.json({
@@ -203,6 +211,20 @@ IMPORTANT:
           user_id: userId
         }, { onConflict: 'user_id,video_id' });
       }
+    }
+
+    // ✅ RECORD USER-VIDEO MAPPING FOR NEW ANALYSIS
+    if (userId) {
+      console.log('[AnalyzeAPI:YT] Recording New Mapping:', { userId, videoId });
+      const { error: mapErr } = await supabase.from('user_video_analysis').upsert({
+        user_id: userId,
+        video_id: videoId,
+        created_at: new Date().toISOString()
+      }, { onConflict: 'user_id, video_id' });
+      if (mapErr) console.error('[AnalyzeAPI:YT] Mapping Error (New):', mapErr.message || mapErr);
+      else console.log('[AnalyzeAPI:YT] Mapping Saved (New)');
+    } else {
+      console.warn('[AnalyzeAPI:YT] Skip Mapping (New): invalid userId', userId);
     }
 
     return Response.json({

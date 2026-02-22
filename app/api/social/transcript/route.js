@@ -44,18 +44,76 @@ async function fetchYouTubeTranscript(videoId, duration) {
     if (transcript.length === 0) {
         try {
             const items = await YoutubeTranscript.fetchTranscript(videoId);
-            transcript = items.map(i => ({
-                text: i.text,
-                offset: i.offset / 1000,
-                duration: i.duration / 1000
-            }));
-            source = 'youtube-transcript-npm';
+            if (items && items.length > 0) {
+                transcript = items.map(i => ({
+                    text: i.text,
+                    offset: i.offset / 1000,
+                    duration: i.duration / 1000
+                }));
+                source = 'youtube-transcript-npm';
+            }
         } catch (e) {
-            console.warn('[BlueprintEngine] YT NPM error:', e.message);
+            console.warn('[SocialTranscript] YT NPM error:', e.message);
+        }
+    }
+
+    // Final fallback to Supadata for YouTube
+    if (transcript.length === 0 && SUPADATA_API_KEY) {
+        try {
+            console.log(`[SocialTranscript] Falling back to Supadata for YouTube video: ${videoId}`);
+            const { data } = await axios.get(
+                `https://api.supadata.ai/v1/transcript`,
+                {
+                    params: {
+                        url: `https://www.youtube.com/watch?v=${videoId}`,
+                        text: true,
+                        mode: 'auto',
+                    },
+                    headers: { 'x-api-key': SUPADATA_API_KEY }
+                }
+            );
+
+            if (data.content) {
+                transcript = [{ text: extractTextFromSupadata(data.content), offset: 0, duration: 0 }];
+                source = 'supadata-fallback';
+            } else if (data.jobId) {
+                console.log(`[SocialTranscript] Supadata Job ID received for YouTube: ${data.jobId}. Polling...`);
+                const content = await pollSupadataJob(data.jobId);
+                if (content) {
+                    transcript = [{ text: extractTextFromSupadata(content), offset: 0, duration: 0 }];
+                    source = 'supadata-fallback-async';
+                }
+            }
+        } catch (e) {
+            console.warn('[SocialTranscript] Supadata fallback failed:', e.message);
         }
     }
 
     return { transcript, source };
+}
+
+async function pollSupadataJob(jobId) {
+    const POLL_INTERVAL = 2000;
+    const MAX_RETRIES = 30;
+
+    for (let i = 0; i < MAX_RETRIES; i++) {
+        await new Promise(r => setTimeout(r, POLL_INTERVAL));
+
+        const { data } = await axios.get(
+            `https://api.supadata.ai/v1/transcript/${jobId}`,
+            { headers: { 'x-api-key': SUPADATA_API_KEY || '' } }
+        );
+
+        if (data.status === 'completed') {
+            return extractTextFromSupadata(data.content || '');
+        }
+
+        if (data.status === 'failed') {
+            throw new Error(data.error || 'Supadata job failed');
+        }
+    }
+
+    throw new Error('Transcript generation timed out');
 }
 
 export async function POST(req) {
@@ -79,28 +137,30 @@ export async function POST(req) {
                 console.log(items, id, "Youtube Transcript Data");
                 fullText = items.transcript.map(item => item.text).join(' ');
                 console.log(fullText, "Full Text");
-                source = 'youtube-transcript-npm';
+                source = items.source;
             } catch (e) {
-                console.warn('[SocialTranscript] YouTube fallback to mock');
+                console.warn('[SocialTranscript] YouTube error:', e.message);
                 fullText = "Could not fetch YouTube transcript. Please enable captions.";
-                source = 'mock-error';
+                source = 'error';
             }
         }
 
         else if (platform === 'instagram' || platform === 'tiktok') {
             if (!url) throw new Error(`${platform} URL is required`);
             try {
-                console.log(`[SocialTranscript] Fetching ${platform} transcript via Universal API for:`, url);
+                console.log(`[SocialTranscript] Fetching ${platform} transcript for:`, url);
+
+                const finalUrl = formatSocialUrl(url, platform);
+                console.log(`[SocialTranscript] Formatted URL:`, finalUrl);
 
                 // 1. Initiate Transcript Request
                 const { data: initialData } = await axios.get(
                     `https://api.supadata.ai/v1/transcript`,
                     {
                         params: {
-                            url: platform === "instagram" ? "https://www.instagram.com/reel/" + url : url,
+                            url: finalUrl,
                             text: true, // Request plain text directly
                             mode: 'auto', // Try native first, fallback to AI
-                            lang: "en",
                         },
                         headers: { 'x-api-key': SUPADATA_API_KEY || '' }
                     }
@@ -132,7 +192,7 @@ export async function POST(req) {
                             console.log(`[SocialTranscript] Poll #${attempts} status: ${jobData.status}`);
 
                             if (jobData.status === 'completed') {
-                                fullText = jobData.content || '';
+                                fullText = extractTextFromSupadata(jobData.content || '');
                                 source = `supadata-auto-async`;
                                 jobComplete = true;
                             } else if (jobData.status === 'failed') {
@@ -151,16 +211,17 @@ export async function POST(req) {
 
                 } else {
                     // Immediate result
-                    fullText = initialData.content || '';
+                    fullText = extractTextFromSupadata(initialData.content || '');
                     source = `supadata-auto-immediate`;
                 }
 
             } catch (e) {
-                console.warn(`[SocialTranscript] ${platform} error:`, e.message);
+                const errorMsg = e.response?.data?.error || e.message;
+                console.warn(`[SocialTranscript] ${platform} error:`, errorMsg);
                 if (e.response) {
                     console.log('[SocialTranscript] Error response data:', e.response.data);
                 }
-                fullText = `${platform} transcript not available or failed to generate.`;
+                fullText = `${platform} transcript not available: ${errorMsg}`;
                 source = 'error';
             }
         }
@@ -184,4 +245,37 @@ function extractYoutubeId(url) {
         .replace('https://www.youtube.com/watch?v=', '')
         .replace('https://www.youtube.com/shorts/', '');
     return id.split(/[?&]/)[0];
+}
+
+function formatSocialUrl(url, platform) {
+    if (!url) return '';
+    
+    // If it's already a full URL, return it
+    if (url.startsWith('http')) return url;
+
+    // Otherwise, construct based on platform
+    if (platform === 'instagram') {
+        // Check if it's a shortcode or ID
+        return `https://www.instagram.com/reel/${url}/`;
+    }
+    if (platform === 'tiktok') {
+        return `https://www.tiktok.com/video/${url}`;
+    }
+    
+    return url;
+}
+
+function extractTextFromSupadata(content) {
+    if (!content) return "";
+    if (typeof content === 'string') return content;
+    if (Array.isArray(content)) {
+        return content.map(item => {
+            if (typeof item === 'string') return item;
+            return item.text || item.content || JSON.stringify(item);
+        }).join(' ');
+    }
+    if (typeof content === 'object') {
+        return content.text || content.content || JSON.stringify(content);
+    }
+    return String(content);
 }

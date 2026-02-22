@@ -16,16 +16,13 @@ export async function GET(request) {
       return NextResponse.json({ error: "userId is required" }, { status: 400 });
     }
 
-    const userIdNum = Number(userId);
-    if (!Number.isFinite(userIdNum)) {
-      return NextResponse.json({ error: "invalid userId" }, { status: 400 });
-    }
+    // We no longer cast userId to Number because auth migrated to UUIDs.
 
     // Step 1: verify this video belongs to a creator user follows
     const { data: mapping, error: mapErr } = await supabase
       .from("user_creators")
       .select("creator_id")
-      .eq("user_id", userIdNum);
+      .eq("user_id", userId);
 
     if (mapErr) {
       return NextResponse.json({ error: mapErr.message }, { status: 500 });
@@ -33,17 +30,20 @@ export async function GET(request) {
 
     const creatorIds = (mapping || []).map((m) => m.creator_id).filter(Boolean);
 
-    if (!creatorIds.length) {
-      return NextResponse.json({ error: "No creators mapped for this user" }, { status: 404 });
-    }
+    let metricRow = null;
+    let metricErr = null;
 
-    // Step 2: get metric row for this video
-    const { data: metricRow, error: metricErr } = await supabase
-      .from("video_metrics")
-      .select("id, creator_id, platform, published_at, views, likes, comments")
-      .eq("id", videoId)
-      .in("creator_id", creatorIds)
-      .maybeSingle();
+    if (creatorIds.length > 0) {
+      // Step 2: get metric row for this video
+      const res = await supabase
+        .from("video_metrics")
+        .select("id, creator_id, platform, published_at, views, likes, comments")
+        .eq("id", videoId)
+        .in("creator_id", creatorIds)
+        .maybeSingle();
+      metricRow = res.data;
+      metricErr = res.error;
+    }
 
     if (metricErr) {
       return NextResponse.json({ error: metricErr.message }, { status: 500 });
@@ -62,6 +62,15 @@ export async function GET(request) {
 
         if (ytData.items && ytData.items.length > 0) {
           const item = ytData.items[0];
+
+          // Check if user already analyzed this external video
+          const { data: ytUserMapping } = await supabase
+            .from("user_video_analysis")
+            .select("user_id")
+            .eq("user_id", userId)
+            .eq("video_id", videoId)
+            .maybeSingle();
+
           return NextResponse.json({
             id: videoId,
             creator_id: null,
@@ -76,7 +85,8 @@ export async function GET(request) {
             channelTitle: item.snippet.channelTitle,
             analysis_data: {},
             has_content: true,
-            is_external: true
+            is_external: true,
+            is_analyzed: Boolean(ytUserMapping)
           });
         }
       } catch (e) {
@@ -98,11 +108,11 @@ export async function GET(request) {
     }
 
     // Step 4: Check if the user has previously unlocked the analysis
-    const { data: unlockRow } = await supabase
+    const { data: userMapping } = await supabase
       .from("user_video_analysis")
-      .select("video_id")
+      .select("user_id")
+      .eq("user_id", userId)
       .eq("video_id", videoId)
-      .eq("user_id", userIdNum)
       .maybeSingle();
 
     return NextResponse.json({
@@ -120,7 +130,8 @@ export async function GET(request) {
       thumbnail_url: contentRow?.thumbnail_url || null,
       analysis_data: contentRow?.analysis_data || {},
       has_content: Boolean(contentRow),
-      has_unlocked_analysis: Boolean(unlockRow)
+      is_analyzed: Boolean(userMapping),
+      has_unlocked_analysis: Boolean(userMapping)
     });
   } catch (err) {
     return NextResponse.json(

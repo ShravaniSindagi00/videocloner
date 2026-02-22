@@ -418,5 +418,38 @@ async function handleSubscriptionDeleted(subscription) {
         console.error("[Webhook] Error updating canceled subscription:", result.error);
     } else {
         console.log(`[Webhook] Marked subscription as canceled for subscription=${subscriptionId}`);
+
+        // Send cancellation email
+        const { data: subData } = await supabase
+            .from("subscriptions")
+            .select("user_id, tier")
+            .or(`stripe_subscription_id.eq.${subscriptionId},stripe_customer_id.eq.${customerId}`)
+            .single();
+
+        if (subData) {
+            try {
+                const { sendSubscriptionCanceledEmail } = await import('@/lib/email');
+                const { data: userRecord } = await supabase
+                    .from('users')
+                    .select('first_name, fullname, username')
+                    .eq('id', subData.user_id)
+                    .single();
+
+                if (userRecord && userRecord.username) {
+                    const endDate = subscription.canceled_at
+                        ? new Date(subscription.canceled_at * 1000).toLocaleDateString()
+                        : new Date().toLocaleDateString();
+
+                    sendSubscriptionCanceledEmail({
+                        userName: userRecord.first_name || userRecord.fullname || 'there',
+                        userEmail: userRecord.username,
+                        planName: subData.tier,
+                        endDate: endDate
+                    }).catch(err => console.error('[Webhook] Cancellation email failed:', err));
+                }
+            } catch (emailErr) {
+                console.error('[Webhook] Failed to notify user of cancellation:', emailErr);
+            }
+        }
     }
 }

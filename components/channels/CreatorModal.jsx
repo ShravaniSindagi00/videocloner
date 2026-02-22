@@ -37,16 +37,70 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
     const platformColor = c.platform === 'tiktok' ? '#000000' :
         c.platform === 'youtube' ? '#ff0000' : '#E1306C'; // Instagram gradient approximation usually pinkish
 
-    const getProfileUrl = () => {
-        if (c.profileUrl && c.profileUrl !== '#') return c.profileUrl;
+    const sanitizeUsername = (username) => {
+        if (!username) return '';
+        return username.replace('@', '').replace(/\s+/g, '');
+    };
 
-        const handle = c.name ? c.name.replace('@', '').replace(/\s+/g, '') : '';
+    const buildChannelUrl = (channel) => {
+        if (!channel || !channel.platform) {
+            console.log('[CreatorModal] buildChannelUrl: No channel or platform', channel);
+            return "#";
+        }
 
-        if (c.platform === 'instagram') return `https://www.instagram.com/${handle}/`;
-        if (c.platform === 'youtube') return `https://www.youtube.com/@${handle}`;
-        if (c.platform === 'tiktok') return `https://www.tiktok.com/@${handle}`;
+        // Debug logging
+        console.log('[CreatorModal] buildChannelUrl called with:', {
+            id: channel.id,
+            name: channel.name,
+            platform: channel.platform,
+            handle: channel.handle,
+            profileUrl: channel.profileUrl
+        });
 
-        return '#';
+        // Check if explicit profileUrl is provided
+        if (channel.profileUrl && channel.profileUrl !== '#') return channel.profileUrl;
+
+        const platform = channel.platform.toLowerCase();
+
+        switch (platform) {
+            case "instagram":
+                if (channel.handle) {
+                    return `https://www.instagram.com/${sanitizeUsername(channel.handle)}/`;
+                }
+                if (channel.name) {
+                    return `https://www.instagram.com/${sanitizeUsername(channel.name)}/`;
+                }
+                break;
+
+            case "tiktok":
+                if (channel.handle) {
+                    return `https://www.tiktok.com/@${sanitizeUsername(channel.handle)}`;
+                }
+                if (channel.name) {
+                    return `https://www.tiktok.com/@${sanitizeUsername(channel.name)}`;
+                }
+                break;
+
+            case "youtube":
+                // Priority 1: Direct channel ID (stored as 'id' in database)
+                if (channel.id) {
+                    return `https://www.youtube.com/channel/${channel.id}`;
+                }
+                
+                // Priority 2: Handle
+                if (channel.handle) {
+                    return `https://www.youtube.com/@${sanitizeUsername(channel.handle)}`;
+                }
+
+                // Priority 3: Search fallback
+                if (channel.name) {
+                    return `https://www.youtube.com/results?search_query=${encodeURIComponent(channel.name)}`;
+                }
+                break;
+        }
+
+        console.log('[CreatorModal] buildChannelUrl: No valid URL found, returning #');
+        return "#";
     };
 
     return (
@@ -98,7 +152,7 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
 
                         <div style={styles.nameContainer}>
                             <span style={styles.name}>{c.name}</span>
-                            <a href={getProfileUrl()} target="_blank" rel="noopener noreferrer" style={styles.externalLink}>
+                            <a href={buildChannelUrl(c)} target="_blank" rel="noopener noreferrer" style={styles.externalLink}>
                                 <i className="fa-solid fa-arrow-up-right-from-square" style={{ fontSize: '12px' }}></i>
                             </a>
                         </div>

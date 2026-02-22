@@ -1,6 +1,7 @@
 import { analyzeTone, analyzePacing, analyzeStructure, generateSummary } from '@/lib/analysis';
 import { AIAgent } from '@/lib/ai-agent';
 import { AnalysisSchema } from '@/lib/schemas';
+import { extractVideoId } from '@/lib/extractVideoId';
 import axios from 'axios';
 
 export async function POST(request, { params }) {
@@ -12,14 +13,7 @@ export async function POST(request, { params }) {
     const { supabase } = await import('@/lib/supabase');
     try {
         const decodedUrl = decodeURIComponent(videoUrl);
-
-        // Extract video ID from URL if possible (consistent with save logic)
-        let videoId = decodedUrl;
-        if (decodedUrl.includes('/reel/')) {
-            videoId = decodedUrl.split('/reel/')[1].split(/[?#\s]/)[0];
-        } else if (decodedUrl.includes('/p/')) {
-            videoId = decodedUrl.split('/p/')[1].split(/[?#\s]/)[0];
-        }
+        const videoId = extractVideoId(decodedUrl, 'instagram');
 
         const { data: existing } = await supabase
             .from('video_analysis')
@@ -30,12 +24,18 @@ export async function POST(request, { params }) {
         if (existing?.hook_analysis) {
             console.log('[AnalyzeAPI:IG] Cache HIT:', videoId);
 
-            // Log the unlock
+            // ✅ RECORD USER-VIDEO MAPPING EVEN ON CACHE HIT
             if (userId) {
-                await supabase.from('user_video_analysis').upsert({
+                console.log('[AnalyzeAPI:IG] Recording Cache Mapping:', { userId, videoId });
+                const { error: mapErr } = await supabase.from('user_video_analysis').upsert({
+                    user_id: userId,
                     video_id: videoId,
-                    user_id: userId
-                }, { onConflict: 'user_id,video_id' });
+                    created_at: new Date().toISOString()
+                }, { onConflict: 'user_id, video_id' });
+                if (mapErr) console.error('[AnalyzeAPI:IG] Mapping Error (Cache):', mapErr.message || mapErr);
+                else console.log('[AnalyzeAPI:IG] Mapping Saved (Cache)');
+            } else {
+                console.warn('[AnalyzeAPI:IG] Skip Mapping (Cache): invalid userId', userId);
             }
 
             return Response.json({
@@ -189,14 +189,7 @@ IMPORTANT:
         // ✅ SAVE TO DATABASE
         const { supabase } = await import('@/lib/supabase');
         const decodedUrl = decodeURIComponent(videoUrl);
-
-        // Extract video ID from URL if possible (fallback to URL)
-        let videoId = decodedUrl;
-        if (decodedUrl.includes('/reel/')) {
-            videoId = decodedUrl.split('/reel/')[1].split(/[?#\s]/)[0];
-        } else if (decodedUrl.includes('/p/')) {
-            videoId = decodedUrl.split('/p/')[1].split(/[?#\s]/)[0];
-        }
+        const videoId = extractVideoId(decodedUrl, 'instagram');
 
         const { error: insertError } = await supabase.from('video_analysis').upsert({
             video_id: videoId,
@@ -221,6 +214,20 @@ IMPORTANT:
                     user_id: userId
                 }, { onConflict: 'user_id,video_id' });
             }
+        }
+
+        // ✅ RECORD USER-VIDEO MAPPING FOR NEW ANALYSIS
+        if (userId) {
+            console.log('[AnalyzeAPI:IG] Recording New Mapping:', { userId, videoId });
+            const { error: mapErr } = await supabase.from('user_video_analysis').upsert({
+                user_id: userId,
+                video_id: videoId,
+                created_at: new Date().toISOString()
+            }, { onConflict: 'user_id, video_id' });
+            if (mapErr) console.error('[AnalyzeAPI:IG] Mapping Error (New):', mapErr.message || mapErr);
+            else console.log('[AnalyzeAPI:IG] Mapping Saved (New)');
+        } else {
+            console.warn('[AnalyzeAPI:IG] Skip Mapping (New): invalid userId', userId);
         }
 
         return Response.json({
