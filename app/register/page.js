@@ -73,9 +73,9 @@ function RegisterForm() {
   };
 
   // ── Step 2: Verify OTP ───────────────────────────────────────────────────
-  const handleVerifyOtp = async (e) => {
+  const handleVerifyOtp = async (e, directCode = null) => {
     e?.preventDefault();
-    const code = otp.join('');
+    const code = directCode || otp.join('');
     if (code.length < 6) {
       setError('Please enter the full 6-digit code');
       return;
@@ -131,7 +131,7 @@ function RegisterForm() {
     if (value && index < 5) otpRefs.current[index + 1]?.focus();
     // Auto-submit when all 6 digits filled
     if (value && index === 5 && next.every(d => d !== '')) {
-      handleVerifyOtp();
+      handleVerifyOtp(null, next.join(''));
     }
   };
 
