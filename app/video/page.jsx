@@ -1113,7 +1113,7 @@ function VideosContent() {
                 onClick={(e) => handleDropdownToggle('views', e)}
               >
                 {filters.sort === 'views'
-                  ? ` ${filters.sortDirection === 'asc' ? 'Ascending' : 'Descending'}`
+                  ? filters.sortDirection === 'asc' ? 'Ascending' : 'Descending'
                   : 'Views'}
                 <i
                   className="fa-solid fa-chevron-down"
@@ -1180,7 +1180,7 @@ function VideosContent() {
                 onClick={(e) => handleDropdownToggle('engagement', e)}
               >
                 {filters.sort === 'engagement'
-                  ? `Engagement rate - ${filters.sortDirection === 'asc' ? 'Lowest' : 'Highest'}`
+                  ? filters.sortDirection === 'asc' ? 'Lowest' : 'Highest'
                   : 'Engagement rate'}
                 <i
                   className="fa-solid fa-chevron-down"
