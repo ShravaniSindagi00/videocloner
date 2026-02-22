@@ -17,7 +17,14 @@ export async function POST(req) {
             return NextResponse.json({ error: 'Username and password are required' }, { status: 400 });
         }
 
-        const encryptedUsername = encrypt(username);
+        // Email format validation
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(username)) {
+            return NextResponse.json({ error: 'Please enter a valid email address' }, { status: 400 });
+        }
+
+        const normalizedUsername = username.toLowerCase();
+        const encryptedUsername = encrypt(normalizedUsername);
 
         const { data: user, error } = await supabase
             .from('users')
