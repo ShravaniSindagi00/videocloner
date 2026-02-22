@@ -92,13 +92,13 @@ export default function Channels({
     if (activeDropdown) {
       // Listen to window scroll
       window.addEventListener('scroll', handleScroll, { passive: true })
-      
+
       // Also listen to scroll on the channels header container
       const channelsHeader = document.querySelector('.channels-header-actions')
       if (channelsHeader) {
         channelsHeader.addEventListener('scroll', handleScroll, { passive: true })
       }
-      
+
       return () => {
         window.removeEventListener('scroll', handleScroll)
         if (channelsHeader) {
@@ -116,7 +116,7 @@ export default function Channels({
       // Check if click is on the dropdown button or inside the dropdown menu
       const isDropdownButton = event.target.closest('.channels-filter-select')
       const isDropdownMenu = event.target.closest('.dropdown-menu')
-      
+
       // If click is outside both button and menu, close dropdown
       if (!isDropdownButton && !isDropdownMenu) {
         setActiveDropdown(null)
@@ -128,7 +128,7 @@ export default function Channels({
       setTimeout(() => {
         document.addEventListener('click', handleClickOutside, true)
       }, 0)
-      
+
       return () => {
         document.removeEventListener('click', handleClickOutside, true)
       }
@@ -137,9 +137,9 @@ export default function Channels({
 
   const calculateDropdownPosition = (buttonElement) => {
     if (!buttonElement || !isMobile) return { top: 0, left: 0, width: 0 }
-    
+
     const rect = buttonElement.getBoundingClientRect()
-    
+
     // On mobile, match the button's exact position and width
     return {
       top: rect.bottom + 4,
@@ -217,8 +217,8 @@ export default function Channels({
         <img
           key={c.id}
           src={
-            c.platform === 'instagram' || c.platform === 'tiktok'
-              ? `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`
+            (c.platform === 'instagram' || c.platform === 'tiktok')
+              ? (c.avatar?.includes('cloudinary.com') ? c.avatar : `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`)
               : c.avatar
           }
           alt=""
@@ -305,8 +305,8 @@ export default function Channels({
               className="channels-filter-select"
             >
               {selectedGenre}
-              <i 
-                className="fa-solid fa-chevron-down" 
+              <i
+                className="fa-solid fa-chevron-down"
                 style={{ fontSize: '10px' }}
               />
             </button>
@@ -420,11 +420,9 @@ export default function Channels({
                       style={{ flexShrink: 0 }}
                     >
                       <img
-                        src={
-                          c.platform === 'instagram' || c.platform === 'tiktok'
-                            ? `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`
-                            : c.avatar
-                        }
+                        src={c.avatar
+                          ? (c.avatar.includes('cloudinary.com') || c.avatar.includes('r2.dev') || c.avatar.includes('cdn.emulaince.com') ? c.avatar : `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`)
+                          : `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`}
                         className="channel-avatar"
                         alt={c.name}
                         referrerPolicy="no-referrer"

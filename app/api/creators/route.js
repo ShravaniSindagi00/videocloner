@@ -152,7 +152,11 @@ export async function POST(request) {
       creatorPayload.handle = cleanHandle(body.handle);
     }
 
-    if (avatar_url) creatorPayload.avatar_url = avatar_url;
+    let final_avatar_url = avatar_url;
+    if (existing?.avatar_url?.includes("cdn.emulaince.com")) {
+      final_avatar_url = existing.avatar_url;
+    }
+    if (final_avatar_url) creatorPayload.avatar_url = final_avatar_url;
 
     const { error: creatorErr } = await supabase
       .from("creators")

@@ -25,10 +25,10 @@ export async function POST(request, { params }) {
             console.log('[AnalyzeAPI:IG] Cache HIT:', videoId);
 
             // ✅ RECORD USER-VIDEO MAPPING EVEN ON CACHE HIT
-            if (userId && !isNaN(Number(userId))) {
-                console.log('[AnalyzeAPI:IG] Recording Cache Mapping:', { userId: Number(userId), videoId });
+            if (userId) {
+                console.log('[AnalyzeAPI:IG] Recording Cache Mapping:', { userId, videoId });
                 const { error: mapErr } = await supabase.from('user_video_analysis').upsert({
-                    user_id: Number(userId),
+                    user_id: userId,
                     video_id: videoId,
                     created_at: new Date().toISOString()
                 }, { onConflict: 'user_id, video_id' });
@@ -206,13 +206,21 @@ IMPORTANT:
             console.warn('[AnalyzeAPI:IG] Supabase INSERT error:', insertError.message);
         } else {
             console.log('[AnalyzeAPI:IG] Analysis saved to DB:', videoId);
+
+            // Log the unlock
+            if (userId) {
+                await supabase.from('user_video_analysis').upsert({
+                    video_id: videoId,
+                    user_id: userId
+                }, { onConflict: 'user_id,video_id' });
+            }
         }
 
         // ✅ RECORD USER-VIDEO MAPPING FOR NEW ANALYSIS
-        if (userId && !isNaN(Number(userId))) {
-            console.log('[AnalyzeAPI:IG] Recording New Mapping:', { userId: Number(userId), videoId });
+        if (userId) {
+            console.log('[AnalyzeAPI:IG] Recording New Mapping:', { userId, videoId });
             const { error: mapErr } = await supabase.from('user_video_analysis').upsert({
-                user_id: Number(userId),
+                user_id: userId,
                 video_id: videoId,
                 created_at: new Date().toISOString()
             }, { onConflict: 'user_id, video_id' });
