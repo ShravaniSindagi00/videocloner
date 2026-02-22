@@ -115,12 +115,12 @@ export async function POST() {
         // Priority: active (not canceling) > active (canceling) > past_due > trialing > canceled
         let primarySub = null;
 
-        // 1. Active, non-canceling
-        primarySub = allSubscriptions.find(s => s.status === 'active' && !s.cancel_at_period_end);
+        // 1. Active, non-canceling (neither cancel_at_period_end nor cancel_at scheduled)
+        primarySub = allSubscriptions.find(s => s.status === 'active' && !s.cancel_at_period_end && !s.cancel_at);
 
-        // 2. Active but canceling (cancel_at_period_end = true)
+        // 2. Active but canceling (cancel_at_period_end OR cancel_at scheduled)
         if (!primarySub) {
-            primarySub = allSubscriptions.find(s => s.status === 'active' && s.cancel_at_period_end);
+            primarySub = allSubscriptions.find(s => s.status === 'active' && (s.cancel_at_period_end || s.cancel_at));
         }
 
         // 3. Past due or trialing
@@ -150,7 +150,8 @@ export async function POST() {
         let newStatus;
 
         if (primarySub.status === 'active' || primarySub.status === 'trialing') {
-            newStatus = primarySub.cancel_at_period_end ? 'canceling' : 'active';
+            // Check both cancel_at_period_end AND cancel_at (Stripe Portal uses cancel_at)
+            newStatus = (primarySub.cancel_at_period_end || primarySub.cancel_at) ? 'canceling' : 'active';
         } else if (primarySub.status === 'canceled' || primarySub.status === 'unpaid' || primarySub.status === 'incomplete_expired') {
             newStatus = 'canceled';
         } else if (primarySub.status === 'past_due') {
@@ -205,8 +206,10 @@ export async function POST() {
             if (primarySub.canceled_at) {
                 updatePayload.canceled_at = new Date(primarySub.canceled_at * 1000).toISOString();
             }
-            if (currentPeriodEnd) {
-                updatePayload.current_period_end = new Date(currentPeriodEnd * 1000).toISOString();
+            // Use cancel_at OR current_period_end as the subscription end date
+            const endTimestamp = primarySub.cancel_at || currentPeriodEnd;
+            if (endTimestamp) {
+                updatePayload.current_period_end = new Date(endTimestamp * 1000).toISOString();
             }
 
             await supabase
