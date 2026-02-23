@@ -200,74 +200,96 @@ export default function WatchlistPage() {
   return (
     <Layout currentView="watchlist" onNavigate={handleNavigation}>
       <style jsx>{`
-        @media (max-width: 1022px) and (min-width: 768px) {
-          .watchlist-table {
-            table-layout: fixed !important;
-          }
-          
-          .watchlist-table-scroll {
-            overflow-x: auto !important;
-            -webkit-overflow-scrolling: touch;
-          }
-          
-          .channel-cell {
-            min-width: 250px !important;
-            width: 250px !important;
-            max-width: 250px !important;
-            overflow: hidden !important;
-          }
-          
-          .platform-cell {
-            min-width: 140px !important;
-            width: 140px !important;
-          }
-          
-          .followers-cell {
-            min-width: 120px !important;
-            width: 120px !important;
-          }
-          
-          .velocity-cell,
-          .engagement-cell {
-            min-width: 140px !important;
-            width: 140px !important;
-          }
-          
-          .alerts-cell {
-            min-width: 100px !important;
-            width: 100px !important;
-          }
-          
-          .actions-cell {
-            min-width: 120px !important;
-            width: 120px !important;
+        /* ── Outer wrapper ── */
+        .watchlist-outer {
+          max-width: 1600px;
+          margin: 0 auto;
+          padding: 40px 32px;
+        }
+
+        /* ── Header row ── */
+        .watchlist-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          margin-bottom: 32px;
+          gap: 16px;
+          flex-wrap: wrap;
+        }
+
+        /* ── Button group — stacked vertically, full width ── */
+        .watchlist-actions {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          flex-shrink: 0;
+          width: 100%;
+        }
+
+        .wl-btn {
+          padding: 10px 16px;
+          font-size: 14px;
+          font-weight: 600;
+          border-radius: 8px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          white-space: nowrap;
+          width: 100%;
+        }
+
+        .wl-btn-label { display: inline; }
+
+        /* ── Table ── */
+        .watchlist-table-scroll {
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+          width: 100%;
+        }
+
+        .watchlist-table {
+          width: 100%;
+          border-collapse: collapse;
+          min-width: 780px;
+        }
+
+        .channel-cell  { min-width: 200px; }
+        .platform-cell { min-width: 120px; }
+        .followers-cell{ min-width: 110px; }
+        .velocity-cell,
+        .engagement-cell { min-width: 120px; }
+        .alerts-cell   { min-width: 80px; }
+        .actions-cell  { min-width: 100px; }
+
+        /* ── Tablet (≤ 1023 px) ── */
+        @media (max-width: 1023px) {
+          .watchlist-outer {
+            padding: 24px 20px;
           }
         }
-        
-        @media (max-width: 767px) {
-          .watchlist-table-scroll {
-            overflow-x: auto !important;
-            -webkit-overflow-scrolling: touch;
+
+        /* ── Mobile (≤ 639 px) ── */
+        @media (max-width: 639px) {
+          .watchlist-outer {
+            padding: 16px 12px;
           }
-          
-          .channel-cell {
-            max-width: 250px !important;
-            overflow: hidden !important;
+          .wl-btn {
+            padding: 9px 12px;
+            font-size: 13px;
           }
+        }
+
+        /* ── Very small (≤ 380 px): icon-only buttons ── */
+        @media (max-width: 380px) {
+          .wl-btn-label { display: none; }
+          .wl-btn { padding: 9px 11px; gap: 0; }
         }
       `}</style>
-      <div
-        style={{ maxWidth: '1600px', margin: '0 auto', padding: '40px 32px' }}
-      >
+      <div className="watchlist-outer">
         {/* Header */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            marginBottom: '32px',
-          }}
-        >
+        <div className="watchlist-header">
           <div>
             <h1
               style={{
@@ -283,65 +305,44 @@ export default function WatchlistPage() {
               Track and compare performance against key competitors.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '12px' }}>
+          <div className="watchlist-actions">
             <button
               onClick={() => setShowActivity(!showActivity)}
+              className="wl-btn"
               style={{
-                padding: '12px 20px',
-                fontSize: '14px',
-                fontWeight: '600',
                 color: showActivity ? '#2563eb' : '#374151',
                 background: showActivity ? '#eff6ff' : 'white',
                 border: '1px solid #e5e7eb',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
               }}
             >
               <i className="fa-solid fa-clock-rotate-left"></i>
-              {showActivity ? 'Hide' : 'Show'} Activity
+              <span className="wl-btn-label">{showActivity ? 'Hide' : 'Show'} Activity</span>
             </button>
             <button
               onClick={handleCheckNow}
               disabled={checking}
+              className="wl-btn"
               style={{
-                padding: '12px 20px',
-                fontSize: '14px',
-                fontWeight: '600',
                 color: 'white',
                 background: checking ? '#9ca3af' : '#2563eb',
                 border: 'none',
-                borderRadius: '8px',
                 cursor: checking ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
               }}
             >
-              <i
-                className={`fa-solid ${checking ? 'fa-circle-notch fa-spin' : 'fa-rotate'}`}
-              ></i>
-              {checking ? 'Checking...' : 'Check Now'}
+              <i className={`fa-solid ${checking ? 'fa-circle-notch fa-spin' : 'fa-rotate'}`}></i>
+              <span className="wl-btn-label">{checking ? 'Checking...' : 'Check Now'}</span>
             </button>
             <button
               onClick={() => setShowAddModal(true)}
+              className="wl-btn"
               style={{
-                padding: '12px 24px',
-                fontSize: '14px',
-                fontWeight: '600',
                 color: 'white',
                 background: '#2563eb',
                 border: 'none',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
               }}
             >
-              <i className="fa-solid fa-plus"></i> Add Competitor
+              <i className="fa-solid fa-plus"></i>
+              <span className="wl-btn-label">Add Competitor</span>
             </button>
           </div>
         </div>
@@ -578,7 +579,6 @@ export default function WatchlistPage() {
             >
               <table
                 className="watchlist-table"
-                style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1010px' }}
               >
                 <thead>
                   <tr
