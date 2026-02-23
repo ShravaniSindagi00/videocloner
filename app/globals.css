@@ -1997,6 +1997,13 @@ body {
   border: 1px solid #d1d5db;
   border-radius: 6px;
   font-size: 14px;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+.form-group input:focus {
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
 }
 
 .form-group small {
@@ -2015,17 +2022,21 @@ body {
 }
 
 .btn-primary {
-  background: #2563eb;
+  background: #5b21b6;
   color: white;
   border: none;
   padding: 10px 20px;
   border-radius: 6px;
   font-weight: 500;
   cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.25);
 }
 
 .btn-primary:hover {
-  background: #1d4ed8;
+  background: #6d28d9;
+  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.35);
+  transform: translateY(-2px);
 }
 
 /* Outliers Analytics */
