@@ -127,14 +127,14 @@ export default function SearchForm({ query, setQuery, handleSearch, loading }) {
                         fontWeight: '600',
                         color: 'white',
                         borderRadius: '0.375rem',
-                        backgroundColor: loading ? '#3b82f6' : (discoverButtonHovered ? '#2563eb' : '#3b82f6'),
-                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-                        transition: 'all 0.2s',
+                        backgroundColor: loading ? '#5b21b6' : (discoverButtonHovered ? '#6d28d9' : '#5b21b6'),
+                        boxShadow: discoverButtonHovered ? '0 8px 20px rgba(124, 58, 237, 0.35)' : '0 8px 20px rgba(124, 58, 237, 0.25)',
+                        transition: 'all 0.25s ease',
                         border: 'none',
                         outline: 'none',
                         opacity: loading ? 0.5 : 1,
                         cursor: loading ? 'wait' : (loading ? 'not-allowed' : 'pointer'),
-                        transform: discoverButtonActive ? 'scale(0.97)' : 'scale(1)'
+                        transform: discoverButtonActive ? 'scale(0.98)' : (discoverButtonHovered ? 'translateY(-2px)' : 'scale(1)')
                     }}
                 >
                     {loading && <i className="fa-solid fa-spinner fa-spin" style={{ fontSize: '0.875rem' }}></i>}
