@@ -615,6 +615,8 @@ function VideosContent() {
     if (filters.watchlist && customWatchlists[filters.watchlist]) {
       const watchlistCreatorIds = customWatchlists[filters.watchlist].map(id => String(id))
       vids = vids.filter((v) => watchlistCreatorIds.includes(String(v.creatorId)))
+    }
+
     if (filters.sort) {
       vids.sort((a, b) => {
         let valA = 0
