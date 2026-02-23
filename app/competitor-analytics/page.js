@@ -34,6 +34,7 @@ function CompetitorAnalyticsContent() {
     const [blogPosts, setBlogPosts] = useState([]);
     const [watchlists, setWatchlists] = useState({});
     const [activeWatchlist, setActiveWatchlist] = useState('');
+    const [watchlistDropdownOpen, setWatchlistDropdownOpen] = useState(false);
 
     const fetchVideos = async (compData, platformName) => {
         setVideosLoading(true);
@@ -253,6 +254,20 @@ function CompetitorAnalyticsContent() {
 
         fetchData();
     }, [id, platform, user, authLoading]);
+
+    // Close watchlist dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (watchlistDropdownOpen && !e.target.closest('.watchlist-dropdown-container')) {
+                setWatchlistDropdownOpen(false);
+            }
+        };
+        
+        if (watchlistDropdownOpen) {
+            document.addEventListener('mousedown', handleClickOutside);
+            return () => document.removeEventListener('mousedown', handleClickOutside);
+        }
+    }, [watchlistDropdownOpen]);
 
     // ... skip to remove console logs in click handler ...
     // No, I need to use a separate replace_file_content for that since it's non-contiguous with the start.
@@ -1193,24 +1208,78 @@ function CompetitorAnalyticsContent() {
                                 <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '16px' }}>
                                     Your Watchlists
                                 </h3>
-                                <div style={{ marginBottom: '20px' }}>
-                                    <select
-                                        value={activeWatchlist}
-                                        onChange={(e) => setActiveWatchlist(e.target.value)}
+                                <div className="watchlist-dropdown-container" style={{ marginBottom: '20px', position: 'relative' }}>
+                                    <button
+                                        onClick={() => setWatchlistDropdownOpen(!watchlistDropdownOpen)}
                                         style={{
                                             width: '100%',
-                                            padding: '8px 12px',
+                                            padding: '10px 12px',
                                             borderRadius: '8px',
-                                            border: '1px solid #e5e7eb',
+                                            border: watchlistDropdownOpen ? '2px solid #7c3aed' : '1px solid #e5e7eb',
                                             fontSize: '14px',
                                             color: '#374151',
-                                            outline: 'none'
+                                            background: 'white',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            transition: 'all 0.2s ease',
+                                            fontWeight: '500'
                                         }}
                                     >
-                                        {Object.keys(watchlists).map(name => (
-                                            <option key={name} value={name}>{name}</option>
-                                        ))}
-                                    </select>
+                                        <span>{activeWatchlist || 'Select watchlist'}</span>
+                                        <i className="fa-solid fa-chevron-down" style={{ fontSize: '12px', transition: 'transform 0.2s', transform: watchlistDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}></i>
+                                    </button>
+                                    
+                                    {watchlistDropdownOpen && (
+                                        <div style={{
+                                            position: 'absolute',
+                                            top: '100%',
+                                            left: 0,
+                                            right: 0,
+                                            marginTop: '4px',
+                                            background: 'white',
+                                            border: '1px solid #e5e7eb',
+                                            borderRadius: '8px',
+                                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                                            zIndex: 100,
+                                            maxHeight: '200px',
+                                            overflowY: 'auto'
+                                        }}>
+                                            {Object.keys(watchlists).map(name => (
+                                                <div
+                                                    key={name}
+                                                    onClick={() => {
+                                                        setActiveWatchlist(name);
+                                                        setWatchlistDropdownOpen(false);
+                                                    }}
+                                                    style={{
+                                                        padding: '10px 12px',
+                                                        fontSize: '14px',
+                                                        color: activeWatchlist === name ? '#6d28d9' : '#374151',
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.2s ease',
+                                                        background: activeWatchlist === name ? 'rgba(109, 40, 217, 0.15)' : 'transparent',
+                                                        fontWeight: activeWatchlist === name ? '600' : '400'
+                                                    }}
+                                                    onMouseEnter={(e) => {
+                                                        if (activeWatchlist !== name) {
+                                                            e.currentTarget.style.background = 'rgba(109, 40, 217, 0.08)';
+                                                            e.currentTarget.style.color = '#6d28d9';
+                                                        }
+                                                    }}
+                                                    onMouseLeave={(e) => {
+                                                        if (activeWatchlist !== name) {
+                                                            e.currentTarget.style.background = 'transparent';
+                                                            e.currentTarget.style.color = '#374151';
+                                                        }
+                                                    }}
+                                                >
+                                                    {name}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
 
                                 {activeWatchlist && watchlists[activeWatchlist] && (
