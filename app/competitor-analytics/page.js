@@ -885,7 +885,7 @@ function CompetitorAnalyticsContent() {
 
                 {loading ? (
                     <div style={{ textAlign: 'center', padding: '120px 0', color: '#6b7280' }}>
-                        <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '40px', marginBottom: '20px', color: '#3b82f6' }}></i>
+                        <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '40px', marginBottom: '20px', color: '#7c3aed' }}></i>
                         <p style={{ fontSize: '16px', fontWeight: '500' }}>Analyzing competitor data...</p>
                     </div>
                 ) : error ? (
@@ -952,7 +952,7 @@ function CompetitorAnalyticsContent() {
                                 <div>
                                     <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                         {stats.displayName}
-                                        {stats.verified && <i className="fa-solid fa-circle-check" style={{ color: '#2563eb', fontSize: '18px' }}></i>}
+                                        {stats.verified && <i className="fa-solid fa-circle-check" style={{ color: '#7c3aed', fontSize: '18px' }}></i>}
                                     </h2>
                                     <p style={{ color: '#6b7280', fontSize: '15px', marginBottom: '12px' }}>@{stats.username?.replace('@', '') || ''}</p>
                                     <p style={{ fontSize: '15px', color: '#374151', maxWidth: '600px', lineHeight: '1.5' }}>{stats.bio}</p>
@@ -976,7 +976,7 @@ function CompetitorAnalyticsContent() {
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
                                             <div style={{
                                                 width: '32px', height: '32px', borderRadius: '8px',
-                                                background: '#eff6ff', color: '#3b82f6',
+                                                background: 'rgba(109, 40, 217, 0.08)', color: '#7c3aed',
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center'
                                             }}>
                                                 <i className={`fa-solid ${metric.icon}`}></i>
@@ -1144,7 +1144,7 @@ function CompetitorAnalyticsContent() {
                                                 height: '100%'
                                             }}>
                                                 <div style={{ marginBottom: '12px' }}>
-                                                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#2563eb', background: '#eff6ff', padding: '4px 8px', borderRadius: '4px' }}>
+                                                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#7c3aed', background: 'rgba(109, 40, 217, 0.08)', padding: '4px 8px', borderRadius: '4px' }}>
                                                         BLOG
                                                     </span>
                                                 </div>
@@ -1161,7 +1161,7 @@ function CompetitorAnalyticsContent() {
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     style={{
-                                                        color: '#2563eb',
+                                                        color: '#6d28d9',
                                                         fontSize: '13px',
                                                         fontWeight: '600',
                                                         textDecoration: 'none',
@@ -1226,8 +1226,8 @@ function CompetitorAnalyticsContent() {
                                                     padding: '8px',
                                                     borderRadius: '8px',
                                                     cursor: 'pointer',
-                                                    background: String(c.id) === String(id) ? '#eff6ff' : 'transparent',
-                                                    border: String(c.id) === String(id) ? '1px solid #bfdbfe' : '1px solid transparent',
+                                                    background: String(c.id) === String(id) ? 'rgba(109, 40, 217, 0.08)' : 'transparent',
+                                                    border: String(c.id) === String(id) ? '1px solid #e9d5ff' : '1px solid transparent',
                                                     transition: 'all 0.2s'
                                                 }}
                                             >
