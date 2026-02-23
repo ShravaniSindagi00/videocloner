@@ -10,7 +10,8 @@ export default function AddChannelView({
   statusMessage,
   minimal = false,
 }) {
-  const [activeTab, setActiveTab] = useState('direct') // 'direct' | 'discover'
+  // Discover Niche tab disabled - only Direct Link tab is active
+  const [activeTab, setActiveTab] = useState('direct') // 'direct' | 'discover' (discover disabled)
   const [platform, setPlatform] = useState('youtube')
   const [handle, setHandle] = useState('')
   const [loadingLocal, setLoadingLocal] = useState(false) // local loading state
@@ -179,7 +180,8 @@ export default function AddChannelView({
           >
             Direct Link
           </button>
-          <button
+          {/* DISCOVER NICHE TAB - COMMENTED OUT */}
+          {/* <button
             className="add-channel-tab"
             onMouseEnter={() => setDiscoverTabHover(true)}
             onMouseLeave={() => setDiscoverTabHover(false)}
@@ -208,7 +210,7 @@ export default function AddChannelView({
               style={{ marginRight: '8px' }}
             ></i>{' '}
             Discover Niche
-          </button>
+          </button> */}
         </div>
 
         {activeTab === 'direct' ? (
@@ -427,7 +429,6 @@ export default function AddChannelView({
           </form>
         ) : (
           <div style={{ animation: 'fadeIn 0.3s' }}>
-            {/* Smart Discovery UI */}
             {!hasSearched ? (
               <div style={{ textAlign: 'center', padding: '2rem 0' }}>
                 <div

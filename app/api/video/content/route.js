@@ -63,9 +63,14 @@ export async function GET(request) {
     // 3) Fetch from platform ONLY when needed
     const fetched = await fetchVideoContent(platform, videoId);
 
-    const title = fetched?.title || existing?.title || null;
-    const description = fetched?.description || existing?.description || null;
-    const thumbnailUrl = fetched?.thumbnailUrl || existing?.thumbnail_url || null;
+    const title = existing?.title || fetched?.title || null;
+    const description = existing?.description || fetched?.description || null;
+
+    // CRITICAL FIX: NEVER let the live scraper overwrite a permanent Cloudflare link!
+    let thumbnailUrl = fetched?.thumbnailUrl || existing?.thumbnail_url || null;
+    if (existing?.thumbnail_url?.includes("cdn.emulaince.com")) {
+      thumbnailUrl = existing.thumbnail_url;
+    }
 
     const hasUseful = Boolean(title || description || thumbnailUrl);
 

@@ -3,6 +3,12 @@
 import { useState, useEffect } from 'react';
 
 export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platform, userId }) {
+    const [expandedSections, setExpandedSections] = useState({
+        hook: true,
+        structure: true,
+        style: true
+    });
+
     const [cachedResult, setCachedResult] = useState(null);
     const [checkingCache, setCheckingCache] = useState(false);
     const [cacheChecked, setCacheChecked] = useState(false);
@@ -44,6 +50,7 @@ export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platf
     }, [videoId, userId, result, cacheChecked]);
 
     const activeResult = result || cachedResult;
+
     // While we're checking the DB cache, show a subtle loading state
     if (checkingCache) {
         return (
@@ -140,12 +147,6 @@ export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platf
 
     // Use analysis object if it's nested (from API) or direct
     const data = activeResult.analysis || activeResult;
-
-    const [expandedSections, setExpandedSections] = useState({
-        hook: true,
-        structure: true,
-        style: true
-    });
 
     const toggleSection = (section) => {
         setExpandedSections(prev => ({

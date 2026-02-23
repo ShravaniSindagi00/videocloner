@@ -11,6 +11,8 @@ export async function middleware(request) {
     '/api/auth/signup',
     '/api/auth/logout',
     '/api/auth/me',
+    '/api/auth/send-otp',
+    '/api/auth/verify-otp',
     '/api/health',
     '/api/webhooks/stripe'
   ];
@@ -33,8 +35,7 @@ export async function middleware(request) {
   if (isPublicApi || pathname.startsWith('/api/internal/logs/')) return NextResponse.next();
 
   const token = request.cookies.get('session')?.value;
-  // const payload = token ? await verifyToken(token) : null;
-  const payload = token ? { user: true } : null;
+  const payload = token ? await verifyToken(token) : null;
   const isAuthenticated = !!payload;
 
   if (isPublicPage && isAuthenticated) {

@@ -16,16 +16,13 @@ export async function GET(request) {
       return NextResponse.json({ error: "userId is required" }, { status: 400 });
     }
 
-    const userIdNum = Number(userId);
-    if (!Number.isFinite(userIdNum)) {
-      return NextResponse.json({ error: "invalid userId" }, { status: 400 });
-    }
+    // We no longer cast userId to Number because auth migrated to UUIDs.
 
     // Step 1: verify this video belongs to a creator user follows
     const { data: mapping, error: mapErr } = await supabase
       .from("user_creators")
       .select("creator_id")
-      .eq("user_id", userIdNum);
+      .eq("user_id", userId);
 
     if (mapErr) {
       return NextResponse.json({ error: mapErr.message }, { status: 500 });
@@ -70,7 +67,7 @@ export async function GET(request) {
           const { data: ytUserMapping } = await supabase
             .from("user_video_analysis")
             .select("user_id")
-            .eq("user_id", userIdNum)
+            .eq("user_id", userId)
             .eq("video_id", videoId)
             .maybeSingle();
 
@@ -110,16 +107,15 @@ export async function GET(request) {
       return NextResponse.json({ error: contentErr.message }, { status: 500 });
     }
 
-
-    // Step 4: check if user already analyzed this
+    // Step 4: Check if the user has previously unlocked the analysis
     const { data: userMapping } = await supabase
       .from("user_video_analysis")
       .select("user_id")
-      .eq("user_id", userIdNum)
+      .eq("user_id", userId)
       .eq("video_id", videoId)
       .maybeSingle();
 
-    const responseData = {
+    return NextResponse.json({
       id: metricRow.id,
       creator_id: metricRow.creator_id,
       platform: metricRow.platform,
@@ -135,9 +131,8 @@ export async function GET(request) {
       analysis_data: contentRow?.analysis_data || {},
       has_content: Boolean(contentRow),
       is_analyzed: Boolean(userMapping),
-    };
-
-    return NextResponse.json(responseData);
+      has_unlocked_analysis: Boolean(userMapping)
+    });
   } catch (err) {
     return NextResponse.json(
       { error: err.message || "Failed to fetch video detail" },

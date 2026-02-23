@@ -82,7 +82,7 @@ export default function VideoPlayer({ video, useStandardImg = false }) {
 
   const thumbnailSrc = video.thumbnail
     ? useStandardImg
-      ? `/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}`
+      ? (video.thumbnail.includes('cloudinary.com') || video.thumbnail.includes('r2.dev') || video.thumbnail.includes('cdn.emulaince.com') ? video.thumbnail : `/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}`)
       : video.thumbnail
     : '';
 
