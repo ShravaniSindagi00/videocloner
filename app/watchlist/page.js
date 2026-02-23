@@ -199,6 +199,63 @@ export default function WatchlistPage() {
 
   return (
     <Layout currentView="watchlist" onNavigate={handleNavigation}>
+      <style jsx>{`
+        @media (max-width: 1022px) and (min-width: 768px) {
+          .watchlist-table {
+            table-layout: fixed !important;
+          }
+          
+          .watchlist-table-scroll {
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch;
+          }
+          
+          .channel-cell {
+            min-width: 250px !important;
+            width: 250px !important;
+            max-width: 250px !important;
+            overflow: hidden !important;
+          }
+          
+          .platform-cell {
+            min-width: 140px !important;
+            width: 140px !important;
+          }
+          
+          .followers-cell {
+            min-width: 120px !important;
+            width: 120px !important;
+          }
+          
+          .velocity-cell,
+          .engagement-cell {
+            min-width: 140px !important;
+            width: 140px !important;
+          }
+          
+          .alerts-cell {
+            min-width: 100px !important;
+            width: 100px !important;
+          }
+          
+          .actions-cell {
+            min-width: 120px !important;
+            width: 120px !important;
+          }
+        }
+        
+        @media (max-width: 767px) {
+          .watchlist-table-scroll {
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch;
+          }
+          
+          .channel-cell {
+            max-width: 250px !important;
+            overflow: hidden !important;
+          }
+        }
+      `}</style>
       <div
         style={{ maxWidth: '1600px', margin: '0 auto', padding: '40px 32px' }}
       >
@@ -511,7 +568,7 @@ export default function WatchlistPage() {
             >
               <table
                 className="watchlist-table"
-                style={{ width: '100%', borderCollapse: 'collapse', minWidth: '900px' }}
+                style={{ width: '100%', borderCollapse: 'collapse', minWidth: '1010px' }}
               >
                 <thead>
                   <tr
@@ -521,6 +578,7 @@ export default function WatchlistPage() {
                     }}
                   >
                     <th
+                      className="channel-cell"
                       style={{
                         padding: '16px 24px',
                         textAlign: 'left',
@@ -534,6 +592,7 @@ export default function WatchlistPage() {
                       Channel
                     </th>
                     <th
+                      className="platform-cell"
                       style={{
                         padding: '16px 24px',
                         textAlign: 'left',
@@ -547,6 +606,7 @@ export default function WatchlistPage() {
                       Platform
                     </th>
                     <th
+                      className="followers-cell"
                       style={{
                         padding: '16px 24px',
                         textAlign: 'left',
@@ -560,6 +620,7 @@ export default function WatchlistPage() {
                       Followers
                     </th>
                     <th
+                      className="velocity-cell"
                       style={{
                         padding: '16px 24px',
                         textAlign: 'left',
@@ -573,6 +634,7 @@ export default function WatchlistPage() {
                       Velocity (48h)
                     </th>
                     <th
+                      className="engagement-cell"
                       style={{
                         padding: '16px 24px',
                         textAlign: 'left',
@@ -586,6 +648,7 @@ export default function WatchlistPage() {
                       Engagement
                     </th>
                     <th
+                      className="alerts-cell"
                       style={{
                         padding: '16px 24px',
                         textAlign: 'center',
@@ -599,6 +662,7 @@ export default function WatchlistPage() {
                       Alerts
                     </th>
                     <th
+                      className="actions-cell"
                       style={{
                         padding: '16px 24px',
                         textAlign: 'right',
@@ -643,12 +707,13 @@ export default function WatchlistPage() {
                           (e.currentTarget.style.backgroundColor = 'transparent')
                         }
                       >
-                        <td style={{ padding: '20px 24px' }}>
+                        <td className="channel-cell" style={{ padding: '20px 24px' }}>
                           <div
                             style={{
                               display: 'flex',
                               alignItems: 'center',
                               gap: '12px',
+                              minWidth: 0,
                             }}
                           >
                             <img
@@ -664,15 +729,22 @@ export default function WatchlistPage() {
                                 borderRadius: '50%',
                                 objectFit: 'cover',
                                 border: '2px solid #f3f4f6',
+                                flexShrink: 0,
                               }}
                             />
-                            <div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
                               <div
                                 style={{
                                   fontSize: '14px',
                                   fontWeight: '600',
                                   color: '#111827',
                                   marginBottom: '2px',
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical',
+                                  overflow: 'hidden',
+                                  wordBreak: 'break-word',
+                                  lineHeight: '1.3',
                                 }}
                               >
                                 {creator.name}
@@ -681,7 +753,6 @@ export default function WatchlistPage() {
                                 style={{
                                   fontSize: '13px',
                                   color: '#6b7280',
-                                  maxWidth: '200px',
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis',
                                   whiteSpace: 'nowrap',
@@ -692,7 +763,7 @@ export default function WatchlistPage() {
                             </div>
                           </div>
                         </td>
-                        <td style={{ padding: '20px 24px' }}>
+                        <td className="platform-cell" style={{ padding: '20px 24px' }}>
                           <span
                             style={{
                               display: 'inline-flex',
@@ -712,6 +783,7 @@ export default function WatchlistPage() {
                           </span>
                         </td>
                         <td
+                          className="followers-cell"
                           style={{
                             padding: '20px 24px',
                             fontSize: '14px',
@@ -721,7 +793,7 @@ export default function WatchlistPage() {
                         >
                           {formatNumber(creator.subscriberCount)}
                         </td>
-                        <td style={{ padding: '20px 24px' }}>
+                        <td className="velocity-cell" style={{ padding: '20px 24px' }}>
                           <span
                             title="Coming Soon — requires historical data collection"
                             style={{
@@ -738,7 +810,7 @@ export default function WatchlistPage() {
                             Coming Soon
                           </span>
                         </td>
-                        <td style={{ padding: '20px 24px' }}>
+                        <td className="engagement-cell" style={{ padding: '20px 24px' }}>
                           <span
                             title="Coming Soon — requires video data sync"
                             style={{
@@ -755,7 +827,7 @@ export default function WatchlistPage() {
                             Coming Soon
                           </span>
                         </td>
-                        <td style={{ padding: '20px 24px', textAlign: 'center' }}>
+                        <td className="alerts-cell" style={{ padding: '20px 24px', textAlign: 'center' }}>
                           <button
                             disabled
                             style={{
@@ -778,7 +850,7 @@ export default function WatchlistPage() {
                             <i className="fa-solid fa-bell-slash"></i>
                           </button>
                         </td>
-                        <td style={{ padding: '20px 24px', textAlign: 'right' }}>
+                        <td className="actions-cell" style={{ padding: '20px 24px', textAlign: 'right' }}>
                           <div
                             style={{
                               display: 'flex',
