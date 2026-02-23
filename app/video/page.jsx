@@ -54,7 +54,7 @@ function VideosContent() {
     channel: searchParams.get('channel') || null,
     dateRange: searchParams.get('dateRange') || null,
     sortDirection: searchParams.get('sortDirection') || 'desc',
-    savedFilter: searchParams.get('savedFilter') || null,
+    // savedFilter: searchParams.get('savedFilter') || null, // Commented out for now
     watchlist: searchParams.get('watchlist') || null,
   })
 
@@ -77,11 +77,12 @@ function VideosContent() {
     { label: '🟡 Potentially Boosted', value: 'boosted' },
     { label: '🟠 Engagement Bait', value: 'engagement_bait' },
   ]
-  const SAVED_FILTERS = [
-    { id: 'viral', label: 'Viral Candidates' },
-    { id: 'underrated', label: 'Underrated Gems' },
-    { id: 'recent-hits', label: 'Recent Hits (7d)' },
-  ]
+  // SAVED_FILTERS - Commented out for now
+  // const SAVED_FILTERS = [
+  //   { id: 'viral', label: 'Viral Candidates' },
+  //   { id: 'underrated', label: 'Underrated Gems' },
+  //   { id: 'recent-hits', label: 'Recent Hits (7d)' },
+  // ]
   const WATCHLISTS = [
     { id: 'favorites', label: 'Favorites' },
     { id: 'competitors', label: 'Direct Competitors' },
@@ -163,6 +164,9 @@ function VideosContent() {
 
           if (cursor.cursorViews) {
             params.set('cursorViews', String(cursor.cursorViews))
+          }
+          if (cursor.cursorEngagement) {
+            params.set('cursorEngagement', String(cursor.cursorEngagement))
           }
         }
 
@@ -284,7 +288,7 @@ function VideosContent() {
       channel: searchParams.get('channel') || null,
       dateRange: searchParams.get('dateRange') || 'All',
       sortDirection: searchParams.get('sortDirection') || 'desc',
-      savedFilter: searchParams.get('savedFilter') || null,
+      // savedFilter: searchParams.get('savedFilter') || null, // Commented out for now
       watchlist: searchParams.get('watchlist') || null,
     }
     setFilters(newFilters)
@@ -350,6 +354,11 @@ function VideosContent() {
   const updateFilterRoutes = (newFilters) => {
     const params = new URLSearchParams()
     Object.entries(newFilters).forEach(([key, value]) => {
+      // Skip default values to keep URL clean
+      if (key === 'sort' && value === 'date') return;
+      if (key === 'sortDirection' && value === 'desc') return;
+      if (key === 'dateRange' && value === 'All') return;
+      
       if (value !== null && value !== '' && value !== false) {
         params.set(key, value)
       }
@@ -633,7 +642,8 @@ function VideosContent() {
           </div>
 
           <div className="filters-scroll-row">
-            <div className="relative">
+            {/* Saved Filters - Commented out for now */}
+            {/* <div className="relative">
               <button
                 className={`filter-chip ${filters.savedFilter ? 'active' : ''}`}
                 onClick={(e) => handleDropdownToggle('saved', e)}
@@ -687,7 +697,7 @@ function VideosContent() {
                   ))}
                 </div>
               )}
-            </div>
+            </div> */}
 
             <div className="relative">
               <button
@@ -1097,41 +1107,139 @@ function VideosContent() {
               )}
             </div>
 
-            <button
-              className={`filter-chip ${filters.sort === 'views' ? 'active' : ''}`}
-              onClick={() => handleSort('views')}
-            >
-              Views
-              {filters.sort === 'views' ? (
-                <i
-                  className={`fa-solid fa-chevron-${filters.sortDirection === 'asc' ? 'up' : 'down'}`}
-                  style={{ fontSize: '10px', marginLeft: '6px' }}
-                ></i>
-              ) : (
+            <div className="relative">
+              <button
+                className={`filter-chip ${filters.sort === 'views' ? 'active' : ''}`}
+                onClick={(e) => handleDropdownToggle('views', e)}
+              >
+                {filters.sort === 'views'
+                  ? filters.sortDirection === 'asc' ? 'Ascending' : 'Descending'
+                  : 'Views'}
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: '10px', marginLeft: '6px', color: '#9ca3af' }}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
                 ></i>
-              )}
-            </button>
+              </button>
 
-            <button
-              className={`filter-chip ${filters.sort === 'engagement' ? 'active' : ''}`}
-              onClick={() => handleSort('engagement')}
-            >
-              Engagement rate
-              {filters.sort === 'engagement' ? (
-                <i
-                  className={`fa-solid fa-chevron-${filters.sortDirection === 'asc' ? 'up' : 'down'}`}
-                  style={{ fontSize: '10px', marginLeft: '6px' }}
-                ></i>
-              ) : (
+              {activeDropdown === 'views' && (
+                <div
+                  className="dropdown-menu"
+                  style={{
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 0,
+                    zIndex: isMobile ? 10000 : 50,
+                    background: 'white',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    minWidth: '130px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    width: isMobile ? 'auto' : 'auto',
+                    padding: '4px 0',
+                    marginTop: isMobile ? 0 : '4px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
+                  }}
+                >
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'date', sortDirection: 'desc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    All
+                  </div>
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'views', sortDirection: 'asc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    Ascending
+                  </div>
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'views', sortDirection: 'desc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    Descending
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="relative">
+              <button
+                className={`filter-chip ${filters.sort === 'engagement' ? 'active' : ''}`}
+                onClick={(e) => handleDropdownToggle('engagement', e)}
+              >
+                {filters.sort === 'engagement'
+                  ? filters.sortDirection === 'asc' ? 'Lowest' : 'Highest'
+                  : 'Engagement rate'}
                 <i
                   className="fa-solid fa-chevron-down"
-                  style={{ fontSize: '10px', marginLeft: '6px', color: '#9ca3af' }}
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
                 ></i>
+              </button>
+
+              {activeDropdown === 'engagement' && (
+                <div
+                  className="dropdown-menu"
+                  style={{
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 0,
+                    zIndex: isMobile ? 10000 : 50,
+                    background: 'white',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    minWidth: '130px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    width: isMobile ? 'auto' : 'auto',
+                    padding: '4px 0',
+                    marginTop: isMobile ? 0 : '4px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
+                  }}
+                >
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'date', sortDirection: 'desc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    All
+                  </div>
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'engagement', sortDirection: 'asc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    Lowest
+                  </div>
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'engagement', sortDirection: 'desc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    Highest
+                  </div>
+                </div>
               )}
-            </button>
+            </div>
           </div>
         </div>
 
