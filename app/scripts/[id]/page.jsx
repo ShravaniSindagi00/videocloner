@@ -342,7 +342,7 @@ export default function ScriptEditorPage({ params }) {
                                 fontSize: '14px',
                                 fontWeight: '600',
                                 color: 'white',
-                                background: saving ? '#9ca3af' : '#2563eb',
+                                background: saving ? '#9ca3af' : '#5b21b6',
                                 border: 'none',
                                 borderRadius: '6px',
                                 cursor: saving ? 'not-allowed' : 'pointer'
@@ -428,10 +428,10 @@ export default function ScriptEditorPage({ params }) {
                                     style={{
                                         fontSize: '13px',
                                         fontWeight: '600',
-                                        color: viewMode === 'edit' ? '#2563eb' : '#6b7280',
+                                        color: viewMode === 'edit' ? '#7c3aed' : '#6b7280',
                                         background: 'transparent',
                                         border: 'none',
-                                        borderBottom: viewMode === 'edit' ? '2px solid #2563eb' : '2px solid transparent',
+                                        borderBottom: viewMode === 'edit' ? '2px solid #7c3aed' : '2px solid transparent',
                                         cursor: 'pointer',
                                         padding: '0 4px',
                                         transition: 'all 0.2s'
@@ -444,10 +444,10 @@ export default function ScriptEditorPage({ params }) {
                                     style={{
                                         fontSize: '13px',
                                         fontWeight: '600',
-                                        color: viewMode === 'preview' ? '#2563eb' : '#6b7280',
+                                        color: viewMode === 'preview' ? '#7c3aed' : '#6b7280',
                                         background: 'transparent',
                                         border: 'none',
-                                        borderBottom: viewMode === 'preview' ? '2px solid #2563eb' : '2px solid transparent',
+                                        borderBottom: viewMode === 'preview' ? '2px solid #7c3aed' : '2px solid transparent',
                                         cursor: 'pointer',
                                         padding: '0 4px',
                                         transition: 'all 0.2s'

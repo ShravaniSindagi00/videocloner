@@ -127,7 +127,7 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
                 <button
                     type="submit"
                     disabled={loading}
-                    style={{ background: '#2563eb', color: 'white', border: 'none', padding: '12px 32px', borderRadius: '16px', fontWeight: '700', fontSize: '16px', cursor: loading ? 'wait' : 'pointer', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(37, 99, 235, 0.2)' }}
+                    style={{ background: '#5b21b6', color: 'white', border: 'none', padding: '12px 32px', borderRadius: '16px', fontWeight: '700', fontSize: '16px', cursor: loading ? 'wait' : 'pointer', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(124, 58, 237, 0.2)' }}
                     onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
                     onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
                 >
@@ -152,7 +152,7 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
                         <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '12px' }}>Content Type</label>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                             {contentTypes.map(t => (
-                                <button key={t} onClick={() => setSelectedType(t)} style={{ padding: '6px 12px', borderRadius: '10px', fontSize: '13px', fontWeight: '600', border: '1px solid', borderColor: selectedType === t ? '#2563eb' : '#e5e7eb', background: selectedType === t ? '#eff6ff' : 'white', color: selectedType === t ? '#2563eb' : '#6b7280', cursor: 'pointer' }}>{t}</button>
+                                <button key={t} onClick={() => setSelectedType(t)} style={{ padding: '6px 12px', borderRadius: '10px', fontSize: '13px', fontWeight: '600', border: '1px solid', borderColor: selectedType === t ? '#7c3aed' : '#e5e7eb', background: selectedType === t ? 'rgba(109, 40, 217, 0.08)' : 'white', color: selectedType === t ? '#7c3aed' : '#6b7280', cursor: 'pointer' }}>{t}</button>
                             ))}
                         </div>
                     </div>
@@ -160,7 +160,7 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
                         <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '12px' }}>Length</label>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                             {lengths.map(l => (
-                                <button key={l} onClick={() => setSelectedLength(l)} style={{ padding: '6px 12px', borderRadius: '10px', fontSize: '13px', fontWeight: '600', border: '1px solid', borderColor: selectedLength === l ? '#2563eb' : '#e5e7eb', background: selectedLength === l ? '#eff6ff' : 'white', color: selectedLength === l ? '#2563eb' : '#6b7280', cursor: 'pointer' }}>{l}</button>
+                                <button key={l} onClick={() => setSelectedLength(l)} style={{ padding: '6px 12px', borderRadius: '10px', fontSize: '13px', fontWeight: '600', border: '1px solid', borderColor: selectedLength === l ? '#7c3aed' : '#e5e7eb', background: selectedLength === l ? 'rgba(109, 40, 217, 0.08)' : 'white', color: selectedLength === l ? '#7c3aed' : '#6b7280', cursor: 'pointer' }}>{l}</button>
                             ))}
                         </div>
                     </div>
@@ -168,7 +168,7 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
                         <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '12px' }}>Tone</label>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                             {tones.map(t => (
-                                <button key={t} onClick={() => setSelectedTone(t)} style={{ padding: '6px 12px', borderRadius: '10px', fontSize: '13px', fontWeight: '600', border: '1px solid', borderColor: selectedTone === t ? '#2563eb' : '#e5e7eb', background: selectedTone === t ? '#eff6ff' : 'white', color: selectedTone === t ? '#2563eb' : '#6b7280', cursor: 'pointer' }}>{t}</button>
+                                <button key={t} onClick={() => setSelectedTone(t)} style={{ padding: '6px 12px', borderRadius: '10px', fontSize: '13px', fontWeight: '600', border: '1px solid', borderColor: selectedTone === t ? '#7c3aed' : '#e5e7eb', background: selectedTone === t ? 'rgba(109, 40, 217, 0.08)' : 'white', color: selectedTone === t ? '#7c3aed' : '#6b7280', cursor: 'pointer' }}>{t}</button>
                             ))}
                         </div>
                     </div>
