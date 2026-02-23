@@ -7,12 +7,45 @@ export default function SearchForm({ query, setQuery, handleSearch, loading }) {
     const [discoverButtonActive, setDiscoverButtonActive] = useState(false);
 
     return (
-        <div style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1.5rem',
-            width: '100%'
-        }}>
+        <div className="search-form-container">
+            <style jsx>{`
+                .search-form-container {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 1.5rem;
+                    width: 100%;
+                }
+
+                .bottom-section {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: flex-start;
+                    justify-content: space-between;
+                    color: #374151;
+                    gap: 1rem;
+                    min-height: 3rem;
+                }
+
+                /* Very Small Mobile: 300px - 500px */
+                @media (max-width: 500px) {
+                    .search-form-container {
+                        gap: 1.25rem;
+                    }
+
+                    .bottom-section {
+                        gap: 1.5rem;
+                        margin-bottom: 1.5rem;
+                    }
+                }
+
+                /* Extra Small: ≤ 360px */
+                @media (max-width: 360px) {
+                    .bottom-section {
+                        gap: 1.75rem;
+                        margin-bottom: 2rem;
+                    }
+                }
+            `}</style>
             <div style={{
                 backgroundColor: 'white',
                 border: `1px solid ${textareaFocused ? '#3b82f6' : '#e5e7eb'}`,
@@ -46,15 +79,7 @@ export default function SearchForm({ query, setQuery, handleSearch, loading }) {
                     }}
                 />
             </div>
-            <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                color: '#374151',
-                gap: '1rem',
-                height: '3rem'
-            }}>
+            <div className="bottom-section">
                 <div style={{
                     display: 'flex',
                     alignItems: 'center',

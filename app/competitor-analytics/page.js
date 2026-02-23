@@ -442,14 +442,322 @@ function CompetitorAnalyticsContent() {
     };
 
     return (
-        <div style={{ padding: '0px' }}>
-            <div style={{
-                maxWidth: '1200px',
-                margin: '0 auto',
-                padding: '32px 24px',
-                minHeight: '100vh',
-                background: '#f9fafb'
-            }}>
+        <>
+            <style jsx>{`
+                * {
+                    box-sizing: border-box;
+                }
+                
+                .app-container {
+                    padding: 0;
+                    overflow-x: hidden;
+                    width: 100%;
+                }
+                
+                .main-wrapper {
+                    max-width: 1200px;
+                    margin: 0 auto;
+                    padding: 32px 24px;
+                    min-height: 100vh;
+                    background: #f9fafb;
+                    overflow-x: hidden;
+                }
+                
+                .analytics-grid {
+                    display: grid;
+                    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+                    gap: 32px;
+                    width: 100%;
+                    align-items: start;
+                }
+                
+                .analytics-grid > div {
+                    min-width: 0;
+                    overflow-x: hidden;
+                }
+                
+                .kpi-grid {
+                    display: grid;
+                    grid-template-columns: repeat(3, 1fr);
+                    gap: 20px;
+                    margin-bottom: 24px;
+                    width: 100%;
+                }
+                
+                .engagement-grid {
+                    display: grid;
+                    grid-template-columns: 1fr 1fr;
+                    gap: 20px;
+                    margin-bottom: 24px;
+                    width: 100%;
+                }
+                
+                .content-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+                    gap: 20px;
+                    margin-bottom: 40px;
+                    width: 100%;
+                }
+                
+                .header-flex {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    width: 100%;
+                }
+                
+                .platform-toggle {
+                    background: white;
+                    padding: 4px;
+                    border-radius: 10px;
+                    border: 1px solid #e5e7eb;
+                    display: flex;
+                    gap: 4px;
+                    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+                    flex-wrap: wrap;
+                }
+                
+                .profile-card {
+                    background: white;
+                    border: 1px solid #e5e7eb;
+                    border-radius: 16px;
+                    padding: 32px;
+                    margin-bottom: 24px;
+                    display: flex;
+                    align-items: center;
+                    gap: 24px;
+                    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+                    width: 100%;
+                    overflow-wrap: break-word;
+                    word-wrap: break-word;
+                    min-width: 0;
+                }
+                
+                .profile-card img {
+                    flex-shrink: 0;
+                }
+                
+                .profile-card > div {
+                    min-width: 0;
+                    overflow-wrap: break-word;
+                    width: 100%;
+                    text-align: left;
+                }
+                
+                /* Card containers */
+                .kpi-grid > div,
+                .engagement-grid > div,
+                .content-grid > div {
+                    min-width: 0;
+                    max-width: 100%;
+                }
+                
+                /* Desktop (≥1200px) - Keep as is */
+                @media (min-width: 1200px) {
+                    .analytics-grid {
+                        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+                    }
+                }
+                
+                /* Medium-Large Screens (930px - 999px) */
+                @media (max-width: 999px) and (min-width: 930px) {
+                    .analytics-grid {
+                        grid-template-columns: 1.5fr 1fr;
+                        gap: 24px;
+                    }
+                    
+                    .kpi-grid {
+                        grid-template-columns: repeat(2, 1fr);
+                    }
+                    
+                    .content-grid {
+                        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+                    }
+                }
+                
+                /* Tablet & Medium Screens (769px - 929px) - FIX RANGE */
+                @media (max-width: 929px) and (min-width: 769px) {
+                    .analytics-grid {
+                        grid-template-columns: 1.8fr 1fr;
+                        gap: 20px;
+                    }
+                    
+                    .kpi-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .engagement-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .content-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .profile-card {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        padding: 20px;
+                        gap: 16px;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
+                    }
+                    
+                    .header-flex {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        gap: 16px;
+                    }
+                    
+                    .platform-toggle {
+                        width: auto;
+                        flex-wrap: wrap;
+                    }
+                }
+                
+                /* Small Tablets & Large Mobile (481px - 768px) */
+                @media (max-width: 768px) {
+                    .main-wrapper {
+                        padding: 24px 16px;
+                    }
+                    
+                    .header-flex {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        gap: 16px;
+                    }
+                    
+                    .platform-toggle {
+                        width: 100%;
+                        justify-content: center;
+                    }
+                    
+                    .profile-card {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        padding: 24px;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
+                    }
+                    
+                    .analytics-grid {
+                        grid-template-columns: 1fr;
+                        gap: 24px;
+                    }
+                    
+                    .kpi-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .engagement-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .content-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                }
+                
+                /* Very Small Screens (≤480px) */
+                @media (max-width: 480px) {
+                    .main-wrapper {
+                        padding: 16px 12px;
+                    }
+                    
+                    .header-flex {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        gap: 12px;
+                    }
+                    
+                    .platform-toggle {
+                        width: 100%;
+                        justify-content: flex-start;
+                    }
+                    
+                    .profile-card {
+                        padding: 20px;
+                        gap: 16px;
+                        flex-direction: column;
+                        align-items: flex-start;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
+                    }
+                    
+                    .analytics-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .kpi-grid {
+                        grid-template-columns: 1fr;
+                        gap: 12px;
+                    }
+                    
+                    .engagement-grid {
+                        grid-template-columns: 1fr;
+                        gap: 12px;
+                    }
+                    
+                    .content-grid {
+                        grid-template-columns: 1fr;
+                        gap: 12px;
+                    }
+                }
+                
+                /* Extra Small Screens (≤360px / 344px devices) */
+                @media (max-width: 360px) {
+                    .main-wrapper {
+                        padding: 12px 8px;
+                    }
+                    
+                    .header-flex {
+                        flex-direction: column;
+                        align-items: stretch;
+                        gap: 12px;
+                    }
+                    
+                    .platform-toggle {
+                        width: 100%;
+                        flex-direction: column;
+                        padding: 8px;
+                    }
+                    
+                    .profile-card {
+                        padding: 16px;
+                        gap: 12px;
+                        flex-direction: column;
+                        align-items: flex-start;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
+                    }
+                    
+                    .analytics-grid,
+                    .kpi-grid,
+                    .engagement-grid,
+                    .content-grid {
+                        grid-template-columns: 1fr;
+                        gap: 12px;
+                    }
+                }
+            `}</style>
+            <div className="app-container">
+                <div className="main-wrapper">
                 {/* Header Section */}
                 <div style={{ marginBottom: '32px' }}>
                     <button
@@ -471,7 +779,7 @@ function CompetitorAnalyticsContent() {
                         Back to Watchlist
                     </button>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div className="header-flex">
                         <div>
                             <h1 style={{
                                 fontSize: '28px',
@@ -488,15 +796,7 @@ function CompetitorAnalyticsContent() {
                         </div>
 
                         {/* Platform Toggle */}
-                        <div style={{
-                            background: 'white',
-                            padding: '4px',
-                            borderRadius: '10px',
-                            border: '1px solid #e5e7eb',
-                            display: 'flex',
-                            gap: '4px',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                        }}>
+                        <div className="platform-toggle">
                             <button
                                 onClick={refreshData}
                                 title="Refresh Data"
@@ -626,21 +926,11 @@ function CompetitorAnalyticsContent() {
                         </button>
                     </div>
                 ) : stats && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '32px' }}>
+                    <div className="analytics-grid">
                         {/* Main Column */}
                         <div>
                             {/* Profile Stats Card */}
-                            <div style={{
-                                background: 'white',
-                                border: '1px solid #e5e7eb',
-                                borderRadius: '16px',
-                                padding: '32px',
-                                marginBottom: '24px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '24px',
-                                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
-                            }}>
+                            <div className="profile-card">
                                 <img
                                     src={(typeof stats.avatar === 'string' && stats.avatar) ? getProxyUrl(stats.avatar) : `https://ui-avatars.com/api/?name=${encodeURIComponent(stats.displayName)}&background=random&color=fff&size=200`}
                                     alt={stats.displayName}
@@ -670,7 +960,7 @@ function CompetitorAnalyticsContent() {
                             </div>
 
                             {/* KPIs Grid */}
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '24px' }}>
+                            <div className="kpi-grid">
                                 {[
                                     { label: 'Followers', value: stats.followers, icon: 'fa-users' },
                                     { label: platform === 'youtube' ? 'Videos' : 'Posts', value: stats.posts, icon: 'fa-video' },
@@ -707,7 +997,7 @@ function CompetitorAnalyticsContent() {
                             </div>
 
                             {/* Engagement & Posting */}
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '24px' }}>
+                            <div className="engagement-grid">
                                 {[
                                     {
                                         label: 'Avg. Engagement',
@@ -770,7 +1060,7 @@ function CompetitorAnalyticsContent() {
                                     <p style={{ color: '#6b7280' }}>No top performing content found.</p>
                                 </div>
                             ) : (
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px', marginBottom: '40px' }}>
+                                <div className="content-grid">
                                     {metrics.topVideos.slice(0, 6).map(video => (
                                         <div key={video.id} style={{
                                             background: 'white',
@@ -842,7 +1132,7 @@ function CompetitorAnalyticsContent() {
                                     <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#111827', marginBottom: '16px' }}>
                                         📰 Recent Blog Posts
                                     </h3>
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px', marginBottom: '40px' }}>
+                                    <div className="content-grid">
                                         {blogPosts.map((post, i) => (
                                             <div key={i} style={{
                                                 background: 'white',
@@ -898,7 +1188,7 @@ function CompetitorAnalyticsContent() {
                                 padding: '24px',
                                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
                                 position: 'sticky',
-                                top: '24px'
+                                top: '0'
                             }}>
                                 <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '16px' }}>
                                     Your Watchlists
@@ -1009,6 +1299,7 @@ function CompetitorAnalyticsContent() {
                 )}
             </div>
         </div>
+        </>
     );
 }
 
