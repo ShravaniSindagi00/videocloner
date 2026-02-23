@@ -104,6 +104,112 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
 
     return (
         <div>
+            <style jsx>{`
+                .filter-bar {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: flex-end;
+                    gap: 1.5rem;
+                    margin-bottom: 2rem;
+                    padding: 1.25rem;
+                    background-color: white;
+                    border: 2px solid #3b82f6;
+                    border-radius: 1rem;
+                    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+                    animation: fadeIn 0.5s ease-in;
+                    position: relative;
+                    z-index: 10;
+                }
+
+                .filter-item {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 0.5rem;
+                }
+
+                .reset-filters-btn {
+                    font-size: 0.75rem;
+                    font-weight: 700;
+                    margin-bottom: 0.5rem;
+                    transition: color 0.2s;
+                    display: flex;
+                    align-items: center;
+                    gap: 0.25rem;
+                    background: none;
+                    border: none;
+                    cursor: pointer;
+                    padding: 0;
+                }
+
+                .sort-by-container {
+                    margin-left: auto;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 0.5rem;
+                }
+
+                /* Tablet: 768px - 1023px */
+                @media (max-width: 1023px) and (min-width: 768px) {
+                    .filter-bar {
+                        gap: 1.25rem;
+                        padding: 1rem;
+                    }
+
+                    .sort-by-container {
+                        margin-left: 0;
+                        width: 100%;
+                    }
+                }
+
+                /* Mobile: 480px - 767px */
+                @media (max-width: 767px) and (min-width: 480px) {
+                    .filter-bar {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        gap: 1rem;
+                        padding: 1rem;
+                    }
+
+                    .filter-item {
+                        width: 100%;
+                    }
+
+                    .sort-by-container {
+                        margin-left: 0;
+                        width: 100%;
+                    }
+
+                    .reset-filters-btn {
+                        align-self: flex-start;
+                        margin-bottom: 0;
+                    }
+                }
+
+                /* Small Mobile: ≤ 479px */
+                @media (max-width: 479px) {
+                    .filter-bar {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        gap: 0.875rem;
+                        padding: 0.875rem;
+                    }
+
+                    .filter-item {
+                        width: 100%;
+                    }
+
+                    .sort-by-container {
+                        margin-left: 0;
+                        width: 100%;
+                    }
+
+                    .reset-filters-btn {
+                        align-self: flex-start;
+                        margin-bottom: 0;
+                        font-size: 0.6875rem;
+                    }
+                }
+            `}</style>
             {/* Results header */}
             <div style={styles.container}>
                 <div style={styles.headerRow}>
@@ -135,24 +241,8 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
 
             {/* Filter Bar */}
             {results.length > 0 && (
-                <div
-                    style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'flex-end',
-                        gap: '1.5rem',
-                        marginBottom: '2rem',
-                        padding: '1.25rem',
-                        backgroundColor: 'white',
-                        border: '2px solid #3b82f6',
-                        borderRadius: '1rem',
-                        boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
-                        animation: 'fadeIn 0.5s ease-in',
-                        position: 'relative',
-                        zIndex: 10
-                    }}
-                >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div className="filter-bar">
+                    <div className="filter-item">
                         <label style={{
                             fontSize: '10px',
                             fontWeight: '700',
@@ -194,7 +284,7 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <div className="filter-item">
                         <label style={{
                             fontSize: '10px',
                             fontWeight: '700',
@@ -234,26 +324,16 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
                             onClick={() => { setPlatformFilter('all'); setMinFollowers(0); }}
                             onMouseEnter={() => setResetButtonHovered(true)}
                             onMouseLeave={() => setResetButtonHovered(false)}
+                            className="reset-filters-btn"
                             style={{
-                                fontSize: '0.75rem',
-                                fontWeight: '700',
                                 color: resetButtonHovered ? '#1d4ed8' : '#2563eb',
-                                marginBottom: '0.5rem',
-                                transition: 'color 0.2s',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                background: 'none',
-                                border: 'none',
-                                cursor: 'pointer',
-                                padding: 0
                             }}
                         >
                             <i className="fa-solid fa-rotate-left"></i> Reset
                         </button>
                     )}
 
-                    <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <div className="sort-by-container">
                         <label style={{
                             fontSize: '10px',
                             fontWeight: '700',
