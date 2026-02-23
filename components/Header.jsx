@@ -28,7 +28,7 @@ export default function Header({ video }) {
 
     const linkStyle = {
         marginLeft: 'auto',
-        color: '#2563eb',
+        color: '#7c3aed',
         fontSize: '14px',
         fontWeight: '500',
         textDecoration: 'none',

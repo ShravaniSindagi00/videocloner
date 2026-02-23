@@ -20,14 +20,14 @@ function NavButton({ active, onClick, children }) {
     };
 
     const hoverStyle = {
-        borderColor: '#2563eb',
-        color: '#2563eb',
+        borderColor: '#7c3aed',
+        color: '#7c3aed',
     };
 
     const activeStyle = {
-        background: '#eff6ff',
-        borderColor: '#2563eb',
-        color: '#2563eb',
+        background: 'rgba(109, 40, 217, 0.08)',
+        borderColor: '#7c3aed',
+        color: '#7c3aed',
         fontWeight: 500,
     };
 

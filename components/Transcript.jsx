@@ -42,7 +42,7 @@ export default function Transcript({ analysis, analysisLoading }) {
         <div id="section-transcript">
             <div style={containerStyle}>
                 <h3 style={headerStyle}>
-                    <i className="fa-solid fa-microphone" style={{ color: '#2563eb' }}></i> Transcript
+                    <i className="fa-solid fa-microphone" style={{ color: '#7c3aed' }}></i> Transcript
                 </h3>
                 <div style={boxStyle}>
                     {analysisLoading ? (
