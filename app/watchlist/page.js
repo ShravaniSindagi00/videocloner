@@ -375,6 +375,7 @@ export default function WatchlistPage() {
                   key={item.id}
                   style={{
                     display: 'flex',
+                    alignItems: 'center',
                     gap: '12px',
                     padding: '12px',
                     borderRadius: '8px',
@@ -382,16 +383,25 @@ export default function WatchlistPage() {
                     border: '1px solid #f3f4f6',
                   }}
                 >
-                  <img
-                    src={item.creatorAvatar}
-                    alt={item.creatorName}
+                  <div
                     style={{
-                      width: '48px',
-                      height: '48px',
-                      borderRadius: '50%',
-                      objectFit: 'cover',
+                      width: '40px',
+                      height: '40px',
+                      flexShrink: 0,
                     }}
-                  />
+                  >
+                    <img
+                      src={item.creatorAvatar}
+                      alt={item.creatorName}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        borderRadius: '50%',
+                        objectFit: 'cover',
+                        display: 'block',
+                      }}
+                    />
+                  </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div
                       style={{
@@ -716,23 +726,30 @@ export default function WatchlistPage() {
                               minWidth: 0,
                             }}
                           >
-                            <img
-                              src={creator.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name || 'C')}&background=random&color=fff&size=88`}
-                              alt={creator.name}
-                              onError={(e) => {
-                                e.target.onerror = null;
-                                e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name || 'C')}&background=random&color=fff&size=88`;
-                              }}
+                            <div
                               style={{
-                                width: '44px',
-                                height: '44px',
-                                borderRadius: '50%',
-                                objectFit: 'cover',
-                                border: '2px solid #f3f4f6',
+                                width: '40px',
+                                height: '40px',
                                 flexShrink: 0,
                               }}
-                            />
-                            <div style={{ minWidth: 0, flex: 1 }}>
+                            >
+                              <img
+                                src={creator.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name || 'C')}&background=random&color=fff&size=88`}
+                                alt={creator.name}
+                                onError={(e) => {
+                                  e.target.onerror = null;
+                                  e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name || 'C')}&background=random&color=fff&size=88`;
+                                }}
+                                style={{
+                                  width: '100%',
+                                  height: '100%',
+                                  borderRadius: '50%',
+                                  objectFit: 'cover',
+                                  display: 'block',
+                                }}
+                              />
+                            </div>
+                            <div>
                               <div
                                 style={{
                                   fontSize: '14px',
