@@ -172,7 +172,7 @@ export default function ReferralsPage() {
                             style={{
                                 padding: '8px 16px',
                                 borderRadius: '0.5rem',
-                                backgroundColor: '#1DA1F2',
+                                backgroundColor: '#7c3aed',
                                 color: 'white',
                                 border: 'none',
                                 fontWeight: '600',
@@ -221,7 +221,7 @@ export default function ReferralsPage() {
                         border: '1px solid #e5e7eb',
                         boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
                     }}>
-                        <p style={{ fontSize: '32px', fontWeight: '700', color: '#2563eb', margin: 0 }}>
+                        <p style={{ fontSize: '32px', fontWeight: '700', color: '#7c3aed', margin: 0 }}>
                             {data?.stats?.totalReferrals || 0}
                         </p>
                         <p style={{ fontSize: '13px', color: '#6b7280', fontWeight: '600', margin: '4px 0 0' }}>
@@ -273,7 +273,7 @@ export default function ReferralsPage() {
                     </h3>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                         {[
-                            { icon: 'fa-share-nodes', text: 'Share your unique referral link with friends', color: '#3b82f6' },
+                            { icon: 'fa-share-nodes', text: 'Share your unique referral link with friends', color: '#7c3aed' },
                             { icon: 'fa-user-plus', text: 'They sign up using your link and get +10 bonus credits', color: '#10b981' },
                             { icon: 'fa-coins', text: 'You earn +25 credits for each friend who joins', color: '#f59e0b' }
                         ].map((step, i) => (
