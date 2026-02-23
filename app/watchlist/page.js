@@ -199,153 +199,179 @@ export default function WatchlistPage() {
 
   return (
     <Layout currentView="watchlist" onNavigate={handleNavigation}>
-      <style jsx>{`
-        /* ── Outer wrapper ── */
-        .watchlist-outer {
-          max-width: 1600px;
-          margin: 0 auto;
-          padding: 40px 32px;
-        }
+      {/* Only hover/pseudo-class effects — no layout here */}
+      <style>{`
+        .wl-btn { transition: all 0.2s ease; }
+        .wl-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+        .wl-btn-ghost:hover:not(:disabled) { background: #f5f5f5 !important; }
+        .wl-btn-primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(79,70,229,0.45) !important; }
+        .wl-stat-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08) !important; }
+        tr:hover td { background-color: #f9fafb; }
 
-        /* ── Header row ── */
-        .watchlist-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          margin-bottom: 32px;
-          gap: 16px;
-          flex-wrap: wrap;
-        }
-
-        /* ── Button group — stacked vertically, full width ── */
-        .watchlist-actions {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-          flex-shrink: 0;
-          width: 100%;
-        }
-
-        .wl-btn {
-          padding: 10px 16px;
-          font-size: 14px;
-          font-weight: 600;
-          border-radius: 8px;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          white-space: nowrap;
-          width: 100%;
-        }
-
-        .wl-btn-label { display: inline; }
-
-        /* ── Table ── */
-        .watchlist-table-scroll {
-          overflow-x: auto;
-          -webkit-overflow-scrolling: touch;
-          width: 100%;
-        }
-
-        .watchlist-table {
-          width: 100%;
-          border-collapse: collapse;
-          min-width: 780px;
-        }
-
-        .channel-cell  { min-width: 200px; }
+        .watchlist-table { width: 100%; border-collapse: collapse; min-width: 780px; }
+        .channel-cell  { min-width: 220px; }
         .platform-cell { min-width: 120px; }
-        .followers-cell{ min-width: 110px; }
-        .velocity-cell,
-        .engagement-cell { min-width: 120px; }
+        .followers-cell{ min-width: 120px; }
+        .velocity-cell, .engagement-cell { min-width: 130px; }
         .alerts-cell   { min-width: 80px; }
-        .actions-cell  { min-width: 100px; }
-
-        /* ── Tablet (≤ 1023 px) ── */
-        @media (max-width: 1023px) {
-          .watchlist-outer {
-            padding: 24px 20px;
-          }
-        }
-
-        /* ── Mobile (≤ 639 px) ── */
-        @media (max-width: 639px) {
-          .watchlist-outer {
-            padding: 16px 12px;
-          }
-          .wl-btn {
-            padding: 9px 12px;
-            font-size: 13px;
-          }
-        }
-
-        /* ── Very small (≤ 380 px): icon-only buttons ── */
-        @media (max-width: 380px) {
-          .wl-btn-label { display: none; }
-          .wl-btn { padding: 9px 11px; gap: 0; }
-        }
+        .actions-cell  { min-width: 110px; }
       `}</style>
-      <div className="watchlist-outer">
+      <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '40px' }}>
         {/* Header */}
-        <div className="watchlist-header">
-          <div>
-            <h1
-              style={{
-                fontSize: '28px',
-                fontWeight: '700',
-                color: '#111827',
-                marginBottom: '8px',
-              }}
-            >
-              Competitor Watchlist
-            </h1>
-            <p style={{ fontSize: '15px', color: '#6b7280' }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          marginBottom: '32px',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}>
+          {/* Title — flex: 1 1 280px means it aggressively takes space and forces buttons to wrap when screen is narrow */}
+          <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
+              <div style={{
+                width: '38px', height: '38px', borderRadius: '10px',
+                background: 'linear-gradient(135deg, #4f46e5, #2563eb)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                flexShrink: 0, boxShadow: '0 4px 12px rgba(79,70,229,0.3)'
+              }}>
+                <i className="fa-solid fa-binoculars" style={{ color: 'white', fontSize: '16px' }}></i>
+              </div>
+              <h1 style={{ fontSize: '26px', fontWeight: '800', color: '#111827', letterSpacing: '-0.5px', margin: 0 }}>
+                Competitor Watchlist
+              </h1>
+            </div>
+            <p style={{ fontSize: '14px', color: '#6b7280', margin: 0, paddingLeft: '50px' }}>
               Track and compare performance against key competitors.
             </p>
           </div>
-          <div className="watchlist-actions">
+          {/* Buttons — flex: 1 1 auto means when wrapping, it fills its own full row (never overflows) */}
+          <div style={{
+            flex: '1 1 auto',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '10px',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+          }}>
             <button
               onClick={() => setShowActivity(!showActivity)}
-              className="wl-btn"
+              className="wl-btn wl-btn-ghost"
               style={{
-                color: showActivity ? '#2563eb' : '#374151',
+                height: '42px',
+                padding: '0 18px',
+                fontSize: '14px',
+                fontWeight: '600',
+                borderRadius: '10px',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                whiteSpace: 'nowrap',
+                boxSizing: 'border-box',
                 background: showActivity ? '#eff6ff' : 'white',
-                border: '1px solid #e5e7eb',
+                border: showActivity ? '1.5px solid #bfdbfe' : '1.5px solid #e5e7eb',
+                color: showActivity ? '#2563eb' : '#374151',
               }}
             >
               <i className="fa-solid fa-clock-rotate-left"></i>
-              <span className="wl-btn-label">{showActivity ? 'Hide' : 'Show'} Activity</span>
+              {showActivity ? 'Hide' : 'Show'} Activity
             </button>
             <button
               onClick={handleCheckNow}
               disabled={checking}
-              className="wl-btn"
+              className="wl-btn wl-btn-ghost"
               style={{
-                color: 'white',
-                background: checking ? '#9ca3af' : '#2563eb',
-                border: 'none',
+                height: '42px',
+                padding: '0 18px',
+                fontSize: '14px',
+                fontWeight: '600',
+                borderRadius: '10px',
                 cursor: checking ? 'not-allowed' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                whiteSpace: 'nowrap',
+                boxSizing: 'border-box',
+                background: 'white',
+                border: '1.5px solid #e5e7eb',
+                color: '#374151',
+                opacity: checking ? 0.7 : 1,
               }}
             >
               <i className={`fa-solid ${checking ? 'fa-circle-notch fa-spin' : 'fa-rotate'}`}></i>
-              <span className="wl-btn-label">{checking ? 'Checking...' : 'Check Now'}</span>
+              {checking ? 'Checking...' : 'Check Now'}
             </button>
             <button
               onClick={() => setShowAddModal(true)}
-              className="wl-btn"
+              className="wl-btn wl-btn-primary"
               style={{
+                height: '42px',
+                padding: '0 20px',
+                fontSize: '14px',
+                fontWeight: '700',
+                borderRadius: '10px',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                whiteSpace: 'nowrap',
+                boxSizing: 'border-box',
+                background: 'linear-gradient(135deg, #4f46e5, #2563eb)',
                 color: 'white',
-                background: '#2563eb',
                 border: 'none',
+                boxShadow: '0 2px 8px rgba(79,70,229,0.35)',
               }}
             >
               <i className="fa-solid fa-plus"></i>
-              <span className="wl-btn-label">Add Competitor</span>
+              Add Competitor
             </button>
           </div>
         </div>
+
+        {/* Stat bar — shown when there are creators */}
+        {!loading && creators.length > 0 && (
+          <div style={{
+            display: 'flex',
+            gap: '12px',
+            marginBottom: '28px',
+            flexWrap: 'wrap',
+          }}>
+            {[
+              { icon: 'fa-solid fa-users', iconColor: '#2563eb', bg: '#eff6ff', value: creators.length, label: 'Tracked' },
+              { icon: 'fa-brands fa-youtube', iconColor: '#dc2626', bg: '#fff0f0', value: creators.filter(c => c.platform === 'youtube').length, label: 'YouTube' },
+              { icon: 'fa-brands fa-instagram', iconColor: '#db2777', bg: '#fdf4ff', value: creators.filter(c => c.platform === 'instagram').length, label: 'Instagram' },
+              { icon: 'fa-brands fa-tiktok', iconColor: '#111827', bg: '#f3f4f6', value: creators.filter(c => c.platform === 'tiktok').length, label: 'TikTok' },
+            ].map(({ icon, iconColor, bg, value, label }) => (
+              <div key={label} className="wl-stat-card" style={{
+                background: 'white',
+                border: '1px solid #e5e7eb',
+                borderRadius: '12px',
+                padding: '14px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                flex: '1 1 120px',
+                boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+                transition: 'box-shadow 0.2s',
+              }}>
+                <div style={{
+                  width: '36px', height: '36px', borderRadius: '9px',
+                  background: bg, display: 'flex', alignItems: 'center',
+                  justifyContent: 'center', fontSize: '15px', flexShrink: 0,
+                }}>
+                  <i className={icon} style={{ color: iconColor }}></i>
+                </div>
+                <div>
+                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#111827', lineHeight: 1 }}>{value}</div>
+                  <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>{label}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Activity Timeline */}
         {showActivity && activity.length > 0 && (
@@ -505,60 +531,94 @@ export default function WatchlistPage() {
             style={{
               textAlign: 'center',
               padding: '80px 40px',
-              background: '#f9fafb',
-              borderRadius: '12px',
-              border: '2px dashed #e5e7eb',
+              background: 'white',
+              borderRadius: '16px',
+              border: '1.5px dashed #e5e7eb',
+              boxShadow: '0 2px 12px rgba(0,0,0,0.04)',
             }}
           >
             <div
               style={{
-                width: '64px',
-                height: '64px',
-                background: '#f3f4f6',
+                width: '80px',
+                height: '80px',
+                background: 'linear-gradient(135deg, #eff6ff, #eef2ff)',
                 borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                margin: '0 auto 16px',
+                margin: '0 auto 20px',
+                boxShadow: '0 4px 16px rgba(79,70,229,0.12)',
               }}
             >
               <i
-                className="fa-solid fa-users-viewfinder"
-                style={{ fontSize: '28px', color: '#9ca3af' }}
+                className="fa-solid fa-binoculars"
+                style={{ fontSize: '32px', color: '#4f46e5' }}
               ></i>
             </div>
             <h3
               style={{
-                fontSize: '18px',
-                fontWeight: '600',
+                fontSize: '20px',
+                fontWeight: '700',
                 color: '#111827',
                 marginBottom: '8px',
+                letterSpacing: '-0.3px',
               }}
             >
-              No competitors tracked
+              No competitors tracked yet
             </h3>
             <p
               style={{
-                fontSize: '14px',
+                fontSize: '15px',
                 color: '#6b7280',
-                marginBottom: '24px',
+                marginBottom: '28px',
+                maxWidth: '360px',
+                margin: '0 auto 28px',
+                lineHeight: '1.6',
               }}
             >
-              Add channels to your watchlist to start comparing.
+              Add channels to your watchlist to start comparing performance against key competitors.
             </p>
-            <button
-              onClick={() => router.push('/channels/discover')}
-              style={{
-                fontSize: '14px',
-                fontWeight: '600',
-                color: '#2563eb',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              Find Competitors
-            </button>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => setShowAddModal(true)}
+                style={{
+                  padding: '11px 24px',
+                  fontSize: '14px',
+                  fontWeight: '700',
+                  color: 'white',
+                  background: 'linear-gradient(135deg, #4f46e5, #2563eb)',
+                  border: 'none',
+                  borderRadius: '10px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  boxShadow: '0 4px 12px rgba(79,70,229,0.35)',
+                }}
+              >
+                <i className="fa-solid fa-plus"></i>
+                Add Competitor
+              </button>
+              <button
+                onClick={() => router.push('/channels/discover')}
+                style={{
+                  padding: '11px 24px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  background: 'white',
+                  border: '1.5px solid #e5e7eb',
+                  borderRadius: '10px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <i className="fa-solid fa-magnifying-glass"></i>
+                Discover Channels
+              </button>
+            </div>
           </div>
         ) : (
           <div
@@ -579,112 +639,32 @@ export default function WatchlistPage() {
             >
               <table
                 className="watchlist-table"
+                style={{ borderCollapse: 'separate', borderSpacing: 0 }}
               >
                 <thead>
                   <tr
                     style={{
-                      background: '#f9fafb',
+                      background: 'linear-gradient(to right, #f9fafb, #f5f7fa)',
                       borderBottom: '1px solid #e5e7eb',
                     }}
                   >
-                    <th
-                      className="channel-cell"
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'left',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Channel
-                    </th>
-                    <th
-                      className="platform-cell"
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'left',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Platform
-                    </th>
-                    <th
-                      className="followers-cell"
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'left',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Followers
-                    </th>
-                    <th
-                      className="velocity-cell"
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'left',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Velocity (48h)
-                    </th>
-                    <th
-                      className="engagement-cell"
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'left',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Engagement
-                    </th>
-                    <th
-                      className="alerts-cell"
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'center',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Alerts
-                    </th>
-                    <th
-                      className="actions-cell"
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'right',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Actions
-                    </th>
+                    {[['channel-cell', 'left', 'Channel'], ['platform-cell', 'left', 'Platform'], ['followers-cell', 'left', 'Followers'], ['velocity-cell', 'left', 'Velocity (48h)'], ['engagement-cell', 'left', 'Engagement'], ['alerts-cell', 'center', 'Alerts'], ['actions-cell', 'right', 'Actions']].map(([cls, align, label]) => (
+                      <th
+                        key={cls}
+                        className={cls}
+                        style={{
+                          padding: '14px 24px',
+                          textAlign: align,
+                          fontSize: '11px',
+                          fontWeight: '700',
+                          color: '#9ca3af',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.07em',
+                        }}
+                      >
+                        {label}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
