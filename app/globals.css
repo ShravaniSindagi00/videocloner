@@ -814,15 +814,17 @@ body {
 
 .avatar-stack {
   display: flex;
-  gap: -8px;
+  align-items: center;
+  gap: 0;
 }
 
 .avatar-stack img {
-  width: 24px;
-  height: 24px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   border: 2px solid white;
-  margin-left: -8px;
+  object-fit: cover;
+  display: block;
 }
 
 /* Add Channel View */
@@ -1381,10 +1383,6 @@ body {
   position: relative;
   overflow: hidden;
   transition: background 0.15s;
-}
-
-.avatar-stack img:first-child {
-  margin-left: 0;
 }
 
 /* Videos */

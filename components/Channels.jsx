@@ -214,23 +214,33 @@ export default function Channels({
     creators
       .slice(0, 4)
       .map((c, i) => (
-        <img
+        <div
           key={c.id}
-          src={
-            (c.platform === 'instagram' || c.platform === 'tiktok')
-              ? (c.avatar?.includes('cloudinary.com') ? c.avatar : `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`)
-              : c.avatar
-          }
-          alt=""
-          className="watchlist-avatar-mini"
           style={{
             width: '24px',
             height: '24px',
-            borderRadius: '50%',
-            border: '2px solid white',
-            marginLeft: '-8px',
+            flexShrink: 0,
+            marginLeft: i > 0 ? '-8px' : '0',
           }}
-        />
+        >
+          <img
+            src={
+              (c.platform === 'instagram' || c.platform === 'tiktok')
+                ? (c.avatar?.includes('cloudinary.com') ? c.avatar : `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`)
+                : c.avatar
+            }
+            alt=""
+            className="watchlist-avatar-mini"
+            style={{
+              width: '100%',
+              height: '100%',
+              borderRadius: '50%',
+              objectFit: 'cover',
+              display: 'block',
+              border: '2px solid white',
+            }}
+          />
+        </div>
       ))
 
   // Extract watchlist names for the modal - ONLY user created ones
