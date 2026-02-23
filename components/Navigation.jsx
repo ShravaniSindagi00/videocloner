@@ -42,6 +42,7 @@ const CORE_NAV_ITEMS = [
     label: 'Watchlist',
     color: '#f59e0b',
   },
+  { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
   SHOW_KEYWORDS_NAV
     ? { id: 'keywords', icon: 'fa-key', label: 'Keywords', color: '#8b5cf6' }
     : null,
@@ -415,10 +416,10 @@ function NavigationContent({
           )}
 
           {/* Divider */}
-          <div className="nav-divider" />
+          {/* <div className="nav-divider" /> */}
 
           {/* More Tools Accordion */}
-          <AccordionTrigger
+          {/* <AccordionTrigger
             label="More Tools"
             icon="fa-toolbox"
             color="#6b7280"
@@ -439,10 +440,10 @@ function NavigationContent({
                 ))}
               </motion.div>
             )}
-          </AnimatePresence>
+          </AnimatePresence> */}
 
           {/* Divider */}
-          <div className="nav-divider" />
+          {/* <div className="nav-divider" /> */}
 
           {/* Profile Items */}
           {PROFILE_ITEMS.map((item) => (
