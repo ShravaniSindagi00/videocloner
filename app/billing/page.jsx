@@ -266,7 +266,7 @@ export default function BillingPage() {
                     {/* Usage Overview */}
                     <div className="action-cards-row" style={{ marginBottom: '48px' }}>
                         <div className="action-card">
-                            <div className="action-icon" style={{ background: '#eff6ff', color: '#2563eb' }}>
+                            <div className="action-icon" style={{ background: 'rgba(109, 40, 217, 0.08)', color: '#7c3aed' }}>
                                 <i className="fa-solid fa-coins" />
                             </div>
                             <h3>Current Balance</h3>

@@ -128,7 +128,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {/* Executive Summary */}
             {summary && (
-                <div style={{ ...sectionStyle, borderLeftWidth: '4px', borderLeftColor: '#2563eb', position: 'relative' }}>
+                <div style={{ ...sectionStyle, borderLeftWidth: '4px', borderLeftColor: '#7c3aed', position: 'relative' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                         <div style={headerStyle}>📋 Executive Summary</div>
                         {topicType && (
@@ -151,7 +151,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                             {summary.bigIdea && (
-                                <div style={{ fontSize: '16px', fontWeight: '700', color: '#1d4ed8', fontStyle: 'italic' }}>
+                                <div style={{ fontSize: '16px', fontWeight: '700', color: '#7c3aed', fontStyle: 'italic' }}>
                                     "{summary.bigIdea}"
                                 </div>
                             )}
@@ -159,7 +159,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
                                 <p style={{ fontSize: '14px', lineHeight: '1.6', color: '#374151', margin: 0 }}>{summary.whyNow}</p>
                             )}
                             {summary.targetRelevance && (
-                                <div style={{ fontSize: '13px', padding: '8px 12px', background: '#f0f7ff', borderRadius: '6px', color: '#1e40af', border: '1px solid #dbeafe' }}>
+                                <div style={{ fontSize: '13px', padding: '8px 12px', background: 'rgba(109, 40, 217, 0.04)', borderRadius: '6px', color: '#7c3aed', border: '1px solid #e9d5ff' }}>
                                     <strong>Relevance:</strong> {summary.targetRelevance}
                                 </div>
                             )}
@@ -190,8 +190,8 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                         {timeline.map((item, i) => (
                             <div key={i} style={{ position: 'relative', paddingLeft: '20px', borderLeft: '2px solid #e5e7eb' }}>
-                                <div style={{ position: 'absolute', left: '-7px', top: '0', width: '12px', height: '12px', borderRadius: '50%', background: '#3b82f6', border: '2px solid white' }}></div>
-                                <div style={{ fontSize: '12px', fontWeight: '700', color: '#3b82f6', marginBottom: '2px' }}>{item.period}</div>
+                                <div style={{ position: 'absolute', left: '-7px', top: '0', width: '12px', height: '12px', borderRadius: '50%', background: '#7c3aed', border: '2px solid white' }}></div>
+                                <div style={{ fontSize: '12px', fontWeight: '700', color: '#7c3aed', marginBottom: '2px' }}>{item.period}</div>
                                 <div style={{ fontSize: '14px', color: '#111827', fontWeight: '500' }}>{item.development}</div>
                                 {item.impact && <div style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>{item.impact}</div>}
                             </div>
@@ -288,7 +288,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
                         {(stats.length > 0 ? stats : interestingStats).map((stat, i) => (
                             <div key={i} style={{ padding: '16px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                                 <div style={{ fontSize: '12px', fontWeight: '600', color: '#64748b', textTransform: 'uppercase', marginBottom: '4px' }}>{stat.title}</div>
-                                <div style={{ fontSize: '24px', fontWeight: '800', color: '#2563eb', marginBottom: '4px' }}>{stat.value || stat.number}</div>
+                                <div style={{ fontSize: '24px', fontWeight: '800', color: '#7c3aed', marginBottom: '4px' }}>{stat.value || stat.number}</div>
                                 {stat.comparison && <div style={{ fontSize: '13px', color: '#4b5563', lineHeight: '1.4' }}>{stat.comparison}</div>}
                                 {stat.source && <div style={{ fontSize: '10px', color: '#94a3b8', marginTop: '8px' }}>Ref: {stat.source}</div>}
                                 {stat.shockScore && <div style={{ ...shockScoreStyle, margin: '8px 0 0 0', fontSize: '10px' }}>Shock: {stat.shockScore}/10</div>}
@@ -383,16 +383,16 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
                     <div style={headerStyle}>🎬 Viral Video Angles</div>
                     <div className="research-display-grid-large">
                         {viralAngles.map((angle, i) => (
-                            <div key={i} style={{ padding: '16px', background: '#f0f9ff', borderRadius: '12px', border: '1px solid #bae6fd', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            <div key={i} style={{ padding: '16px', background: 'rgba(109, 40, 217, 0.04)', borderRadius: '12px', border: '1px solid #e9d5ff', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                                    <div style={{ fontWeight: '800', color: '#0369a1', fontSize: '15px' }}>"{angle.hookIdea || angle.title}"</div>
+                                    <div style={{ fontWeight: '800', color: '#7c3aed', fontSize: '15px' }}>"{angle.hookIdea || angle.title}"</div>
                                     {angle.platform && (
-                                        <div style={{ fontSize: '9px', fontWeight: '900', background: '#0369a1', color: 'white', padding: '2px 6px', borderRadius: '4px' }}>{angle.platform.toUpperCase()}</div>
+                                        <div style={{ fontSize: '9px', fontWeight: '900', background: '#7c3aed', color: 'white', padding: '2px 6px', borderRadius: '4px' }}>{angle.platform.toUpperCase()}</div>
                                     )}
                                 </div>
-                                <div style={{ fontSize: '14px', color: '#0c4a6e', lineHeight: '1.5' }}>{angle.strategy}</div>
+                                <div style={{ fontSize: '14px', color: '#6d28d9', lineHeight: '1.5' }}>{angle.strategy}</div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: '8px' }}>
-                                    <span style={{ fontSize: '11px', color: '#0369a1', fontWeight: '700' }}>Shock: {angle.shockScore}/10</span>
+                                    <span style={{ fontSize: '11px', color: '#7c3aed', fontWeight: '700' }}>Shock: {angle.shockScore}/10</span>
                                 </div>
                             </div>
                         ))}
@@ -440,7 +440,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
                                 rel="noopener noreferrer"
                                 style={{ 
                                     fontSize: '12px', 
-                                    color: '#3b82f6', 
+                                    color: '#7c3aed', 
                                     textDecoration: 'none',
                                     overflow: 'hidden',
                                     textOverflow: 'ellipsis',

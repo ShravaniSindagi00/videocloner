@@ -184,7 +184,7 @@ export default function MyStylePage() {
         <div style={{ padding: '40px', textAlign: 'center' }}>
           <i
             className="fa-solid fa-circle-notch fa-spin"
-            style={{ fontSize: '24px', color: '#2563eb' }}
+            style={{ fontSize: '24px', color: '#7c3aed' }}
           ></i>
         </div>
       </Layout>
@@ -211,7 +211,7 @@ export default function MyStylePage() {
               style={{
                 width: '48px',
                 height: '48px',
-                background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+                background: 'linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%)',
                 borderRadius: '12px',
                 display: 'flex',
                 alignItems: 'center',
@@ -328,7 +328,7 @@ export default function MyStylePage() {
                     transition: 'all 0.2s',
                     fontWeight: '500',
                   }}
-                  onFocus={(e) => (e.target.style.borderColor = '#2563eb')}
+                  onFocus={(e) => (e.target.style.borderColor = '#7c3aed')}
                   onBlur={(e) => (e.target.style.borderColor = '#d1d5db')}
                 />
               </div>
@@ -397,7 +397,7 @@ export default function MyStylePage() {
                       lineHeight: '1.6',
                       marginBottom: '12px',
                     }}
-                    onFocus={(e) => (e.target.style.borderColor = '#2563eb')}
+                    onFocus={(e) => (e.target.style.borderColor = '#7c3aed')}
                     onBlur={(e) => (e.target.style.borderColor = '#d1d5db')}
                   />
                   <button
@@ -409,7 +409,7 @@ export default function MyStylePage() {
                       padding: '12px',
                       fontSize: '14px',
                       fontWeight: '600',
-                      color: analyzing ? '#9ca3af' : '#2563eb',
+                      color: analyzing ? '#9ca3af' : '#7c3aed',
                       background: 'white',
                       border: '1px solid #d1d5db',
                       borderRadius: '8px',
@@ -470,7 +470,7 @@ export default function MyStylePage() {
                       lineHeight: '1.6',
                       background: '#f9fafb',
                     }}
-                    onFocus={(e) => (e.target.style.borderColor = '#2563eb')}
+                    onFocus={(e) => (e.target.style.borderColor = '#7c3aed')}
                     onBlur={(e) => (e.target.style.borderColor = '#d1d5db')}
                   />
                 </div>
@@ -510,7 +510,7 @@ export default function MyStylePage() {
                   fontSize: '14px',
                   fontWeight: '600',
                   color: 'white',
-                  background: '#2563eb',
+                  background: '#5b21b6',
                   border: 'none',
                   borderRadius: '8px',
                   cursor: 'pointer',
@@ -539,7 +539,7 @@ export default function MyStylePage() {
                   fontSize: '14px',
                   fontWeight: '600',
                   color: 'white',
-                  background: '#2563eb',
+                  background: '#5b21b6',
                   border: 'none',
                   borderRadius: '8px',
                   cursor: 'pointer',
@@ -576,7 +576,7 @@ export default function MyStylePage() {
                   onMouseEnter={(e) => {
                     e.currentTarget.style.boxShadow =
                       '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
-                    e.currentTarget.style.borderColor = '#2563eb'
+                    e.currentTarget.style.borderColor = '#7c3aed'
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.boxShadow = 'none'

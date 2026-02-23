@@ -32,6 +32,7 @@ export default function AddChannelView({
   const [discoverTabHover, setDiscoverTabHover] = useState(false)
   const [platformHovers, setPlatformHovers] = useState({})
   const [inputFocus, setInputFocus] = useState(false)
+  const [submitButtonHover, setSubmitButtonHover] = useState(false)
   const [newSearchHover, setNewSearchHover] = useState(false)
   const [clearFilterHover, setClearFilterHover] = useState(false)
   const [platformFilterHovers, setPlatformFilterHovers] = useState({})
@@ -294,21 +295,21 @@ export default function AddChannelView({
                       style={{
                         border:
                           platform === p.id
-                            ? '2px solid #2563eb'
+                            ? '2px solid #7c3aed'
                             : '2px solid #e5e7eb',
                         cursor: 'pointer',
                         transition: 'all 0.2s',
                         background:
                           platform === p.id
-                            ? '#eff6ff'
+                            ? 'rgba(109, 40, 217, 0.08)'
                             : platformHovers[p.id]
-                              ? '#f9fafb'
+                              ? 'rgba(109, 40, 217, 0.04)'
                               : 'white',
                         borderColor:
                           platform === p.id
-                            ? '#2563eb'
+                            ? '#7c3aed'
                             : platformHovers[p.id]
-                              ? '#d1d5db'
+                              ? '#7c3aed'
                               : '#e5e7eb',
                       }}
                       onClick={() => setPlatform(p.id)}
@@ -364,13 +365,13 @@ export default function AddChannelView({
                       width: '100%',
                       padding: '12px 16px 12px 44px',
                       border: inputFocus
-                        ? '1px solid #2563eb'
+                        ? '1px solid #7c3aed'
                         : '1px solid #d1d5db',
                       borderRadius: '8px',
                       fontSize: '16px',
                       outline: 'none',
                       boxShadow: inputFocus
-                        ? '0 0 0 2px rgba(37,99,235,0.1)'
+                        ? '0 0 0 3px rgba(124, 58, 237, 0.1)'
                         : 'none',
                       transition: 'all 0.2s',
                       background: effectiveLoading ? '#f3f4f6' : 'white',
@@ -396,6 +397,8 @@ export default function AddChannelView({
               <button
                 type="submit"
                 disabled={effectiveLoading || !handle.trim()}
+                onMouseEnter={() => setSubmitButtonHover(true)}
+                onMouseLeave={() => setSubmitButtonHover(false)}
                 style={{
                   width: '100%',
                   padding: '14px',
@@ -405,7 +408,11 @@ export default function AddChannelView({
                   justifyContent: 'center',
                   gap: '8px',
                   background:
-                    effectiveLoading || !handle.trim() ? '#9ca3af' : '#2563eb',
+                    effectiveLoading || !handle.trim() 
+                      ? '#9ca3af' 
+                      : submitButtonHover
+                        ? '#6d28d9'
+                        : '#5b21b6',
                   color: 'white',
                   border: 'none',
                   borderRadius: '8px',
@@ -414,7 +421,13 @@ export default function AddChannelView({
                       ? 'not-allowed'
                       : 'pointer',
                   fontWeight: '600',
-                  transition: 'background 0.2s',
+                  transition: 'all 0.2s',
+                  boxShadow: effectiveLoading || !handle.trim() 
+                    ? 'none' 
+                    : submitButtonHover 
+                      ? '0 8px 20px rgba(124, 58, 237, 0.35)' 
+                      : '0 8px 20px rgba(124, 58, 237, 0.25)',
+                  transform: submitButtonHover && !effectiveLoading && handle.trim() ? 'translateY(-2px)' : 'none',
                 }}
               >
                 {effectiveLoading ? (

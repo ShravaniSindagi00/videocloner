@@ -397,13 +397,13 @@ export default function NewScriptPage() {
                                     fontSize: '14px',
                                     fontWeight: '600',
                                     color: 'white',
-                                    background: 'linear-gradient(135deg, #2563eb, #7c3aed)',
+                                    background: 'linear-gradient(135deg, #5b21b6, #7c3aed)',
                                     border: 'none',
                                     borderRadius: '10px',
                                     cursor: 'pointer',
                                     transition: 'transform 0.1s, box-shadow 0.1s',
                                 }}
-                                onMouseOver={(e) => { e.target.style.transform = 'scale(1.02)'; e.target.style.boxShadow = '0 4px 12px rgba(37, 99, 235, 0.3)'; }}
+                                onMouseOver={(e) => { e.target.style.transform = 'scale(1.02)'; e.target.style.boxShadow = '0 4px 12px rgba(124, 58, 237, 0.3)'; }}
                                 onMouseOut={(e) => { e.target.style.transform = 'scale(1)'; e.target.style.boxShadow = 'none'; }}
                             >
                                 Get More Tokens
@@ -658,9 +658,9 @@ export default function NewScriptPage() {
                                         <div
                                             className="step-indicator-badge"
                                             style={{
-                                                background: isCompleted ? '#dbeafe' : '#f3f4f6',
-                                                color: isCompleted ? '#1d4ed8' : '#6b7280',
-                                                border: isCompleted ? '1px solid #93c5fd' : '1px solid #e5e7eb'
+                                                background: isCompleted ? 'rgba(109, 40, 217, 0.08)' : '#f3f4f6',
+                                                color: isCompleted ? '#7c3aed' : '#6b7280',
+                                                border: isCompleted ? '1px solid #e9d5ff' : '1px solid #e5e7eb'
                                             }}
                                         >
                                             {isCompleted ? '✓' : ''} {step}
@@ -775,7 +775,7 @@ export default function NewScriptPage() {
                                             fontSize: '14px',
                                             fontWeight: '600',
                                             color: 'white',
-                                            background: loading.research || !topic.trim() ? '#9ca3af' : '#2563eb',
+                                            background: loading.research || !topic.trim() ? '#9ca3af' : '#5b21b6',
                                             border: 'none',
                                             borderRadius: '6px',
                                             cursor: loading.research || !topic.trim() ? 'not-allowed' : 'pointer'
@@ -820,7 +820,7 @@ export default function NewScriptPage() {
                                                     fontSize: '14px',
                                                     fontWeight: '600',
                                                     color: 'white',
-                                                    background: loading.hooks ? '#9ca3af' : '#2563eb',
+                                                    background: loading.hooks ? '#9ca3af' : '#5b21b6',
                                                     border: 'none',
                                                     borderRadius: '6px',
                                                     cursor: loading.hooks ? 'not-allowed' : 'pointer'
@@ -850,9 +850,9 @@ export default function NewScriptPage() {
                                         onClick={() => handleSelectHook(hook)}
                                         style={{
                                             padding: '16px',
-                                            background: selectedHook?.id === hook.id ? '#eff6ff' : 'white',
+                                            background: selectedHook?.id === hook.id ? 'rgba(109, 40, 217, 0.08)' : 'white',
                                             border: '2px solid',
-                                            borderColor: selectedHook?.id === hook.id ? '#2563eb' : '#e5e7eb',
+                                            borderColor: selectedHook?.id === hook.id ? '#7c3aed' : '#e5e7eb',
                                             borderRadius: '8px',
                                             cursor: 'pointer',
                                             transition: 'all 0.2s',
@@ -909,9 +909,9 @@ export default function NewScriptPage() {
                                                 fontSize: '14px',
                                                 fontWeight: '500',
                                                 border: '2px solid',
-                                                borderColor: style === s && !stylePrompt ? '#2563eb' : '#e5e7eb',
-                                                background: style === s && !stylePrompt ? '#eff6ff' : 'white',
-                                                color: style === s && !stylePrompt ? '#2563eb' : '#374151',
+                                                borderColor: style === s && !stylePrompt ? '#7c3aed' : '#e5e7eb',
+                                                background: style === s && !stylePrompt ? 'rgba(109, 40, 217, 0.08)' : 'white',
+                                                color: style === s && !stylePrompt ? '#7c3aed' : '#374151',
                                                 borderRadius: '8px',
                                                 cursor: 'pointer',
                                                 transition: 'all 0.2s'
@@ -1025,8 +1025,8 @@ export default function NewScriptPage() {
                                             fontWeight: '500',
                                             border: 'none',
                                             cursor: 'pointer',
-                                            background: viewMode === 'editor' ? 'white' : 'transparent',
-                                            color: viewMode === 'editor' ? '#111827' : '#6b7280',
+                                            background: viewMode === 'editor' ? '#7c3aed' : 'transparent',
+                                            color: viewMode === 'editor' ? 'white' : '#6b7280',
                                             boxShadow: viewMode === 'editor' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
                                             transition: 'all 0.1s'
                                         }}
@@ -1042,8 +1042,8 @@ export default function NewScriptPage() {
                                             fontWeight: '500',
                                             border: 'none',
                                             cursor: 'pointer',
-                                            background: viewMode === 'preview' ? 'white' : 'transparent',
-                                            color: viewMode === 'preview' ? '#111827' : '#6b7280',
+                                            background: viewMode === 'preview' ? '#7c3aed' : 'transparent',
+                                            color: viewMode === 'preview' ? 'white' : '#6b7280',
                                             boxShadow: viewMode === 'preview' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none',
                                             transition: 'all 0.1s'
                                         }}
@@ -1062,7 +1062,7 @@ export default function NewScriptPage() {
                                             fontSize: '16px',
                                             fontWeight: '600',
                                             color: 'white',
-                                            background: '#2563eb',
+                                            background: '#5b21b6',
                                             border: 'none',
                                             borderRadius: '8px',
                                             cursor: 'pointer'

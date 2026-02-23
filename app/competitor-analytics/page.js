@@ -34,6 +34,7 @@ function CompetitorAnalyticsContent() {
     const [blogPosts, setBlogPosts] = useState([]);
     const [watchlists, setWatchlists] = useState({});
     const [activeWatchlist, setActiveWatchlist] = useState('');
+    const [watchlistDropdownOpen, setWatchlistDropdownOpen] = useState(false);
 
     const fetchVideos = async (compData, platformName) => {
         setVideosLoading(true);
@@ -253,6 +254,20 @@ function CompetitorAnalyticsContent() {
 
         fetchData();
     }, [id, platform, user, authLoading]);
+
+    // Close watchlist dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (watchlistDropdownOpen && !e.target.closest('.watchlist-dropdown-container')) {
+                setWatchlistDropdownOpen(false);
+            }
+        };
+        
+        if (watchlistDropdownOpen) {
+            document.addEventListener('mousedown', handleClickOutside);
+            return () => document.removeEventListener('mousedown', handleClickOutside);
+        }
+    }, [watchlistDropdownOpen]);
 
     // ... skip to remove console logs in click handler ...
     // No, I need to use a separate replace_file_content for that since it's non-contiguous with the start.
@@ -885,7 +900,7 @@ function CompetitorAnalyticsContent() {
 
                 {loading ? (
                     <div style={{ textAlign: 'center', padding: '120px 0', color: '#6b7280' }}>
-                        <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '40px', marginBottom: '20px', color: '#3b82f6' }}></i>
+                        <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '40px', marginBottom: '20px', color: '#7c3aed' }}></i>
                         <p style={{ fontSize: '16px', fontWeight: '500' }}>Analyzing competitor data...</p>
                     </div>
                 ) : error ? (
@@ -952,7 +967,7 @@ function CompetitorAnalyticsContent() {
                                 <div>
                                     <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                         {stats.displayName}
-                                        {stats.verified && <i className="fa-solid fa-circle-check" style={{ color: '#2563eb', fontSize: '18px' }}></i>}
+                                        {stats.verified && <i className="fa-solid fa-circle-check" style={{ color: '#7c3aed', fontSize: '18px' }}></i>}
                                     </h2>
                                     <p style={{ color: '#6b7280', fontSize: '15px', marginBottom: '12px' }}>@{stats.username?.replace('@', '') || ''}</p>
                                     <p style={{ fontSize: '15px', color: '#374151', maxWidth: '600px', lineHeight: '1.5' }}>{stats.bio}</p>
@@ -976,7 +991,7 @@ function CompetitorAnalyticsContent() {
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
                                             <div style={{
                                                 width: '32px', height: '32px', borderRadius: '8px',
-                                                background: '#eff6ff', color: '#3b82f6',
+                                                background: 'rgba(109, 40, 217, 0.08)', color: '#7c3aed',
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center'
                                             }}>
                                                 <i className={`fa-solid ${metric.icon}`}></i>
@@ -1144,7 +1159,7 @@ function CompetitorAnalyticsContent() {
                                                 height: '100%'
                                             }}>
                                                 <div style={{ marginBottom: '12px' }}>
-                                                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#2563eb', background: '#eff6ff', padding: '4px 8px', borderRadius: '4px' }}>
+                                                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#7c3aed', background: 'rgba(109, 40, 217, 0.08)', padding: '4px 8px', borderRadius: '4px' }}>
                                                         BLOG
                                                     </span>
                                                 </div>
@@ -1161,7 +1176,7 @@ function CompetitorAnalyticsContent() {
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     style={{
-                                                        color: '#2563eb',
+                                                        color: '#6d28d9',
                                                         fontSize: '13px',
                                                         fontWeight: '600',
                                                         textDecoration: 'none',
@@ -1193,24 +1208,78 @@ function CompetitorAnalyticsContent() {
                                 <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '16px' }}>
                                     Your Watchlists
                                 </h3>
-                                <div style={{ marginBottom: '20px' }}>
-                                    <select
-                                        value={activeWatchlist}
-                                        onChange={(e) => setActiveWatchlist(e.target.value)}
+                                <div className="watchlist-dropdown-container" style={{ marginBottom: '20px', position: 'relative' }}>
+                                    <button
+                                        onClick={() => setWatchlistDropdownOpen(!watchlistDropdownOpen)}
                                         style={{
                                             width: '100%',
-                                            padding: '8px 12px',
+                                            padding: '10px 12px',
                                             borderRadius: '8px',
-                                            border: '1px solid #e5e7eb',
+                                            border: watchlistDropdownOpen ? '2px solid #7c3aed' : '1px solid #e5e7eb',
                                             fontSize: '14px',
                                             color: '#374151',
-                                            outline: 'none'
+                                            background: 'white',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            transition: 'all 0.2s ease',
+                                            fontWeight: '500'
                                         }}
                                     >
-                                        {Object.keys(watchlists).map(name => (
-                                            <option key={name} value={name}>{name}</option>
-                                        ))}
-                                    </select>
+                                        <span>{activeWatchlist || 'Select watchlist'}</span>
+                                        <i className="fa-solid fa-chevron-down" style={{ fontSize: '12px', transition: 'transform 0.2s', transform: watchlistDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}></i>
+                                    </button>
+                                    
+                                    {watchlistDropdownOpen && (
+                                        <div style={{
+                                            position: 'absolute',
+                                            top: '100%',
+                                            left: 0,
+                                            right: 0,
+                                            marginTop: '4px',
+                                            background: 'white',
+                                            border: '1px solid #e5e7eb',
+                                            borderRadius: '8px',
+                                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                                            zIndex: 100,
+                                            maxHeight: '200px',
+                                            overflowY: 'auto'
+                                        }}>
+                                            {Object.keys(watchlists).map(name => (
+                                                <div
+                                                    key={name}
+                                                    onClick={() => {
+                                                        setActiveWatchlist(name);
+                                                        setWatchlistDropdownOpen(false);
+                                                    }}
+                                                    style={{
+                                                        padding: '10px 12px',
+                                                        fontSize: '14px',
+                                                        color: activeWatchlist === name ? '#6d28d9' : '#374151',
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.2s ease',
+                                                        background: activeWatchlist === name ? 'rgba(109, 40, 217, 0.15)' : 'transparent',
+                                                        fontWeight: activeWatchlist === name ? '600' : '400'
+                                                    }}
+                                                    onMouseEnter={(e) => {
+                                                        if (activeWatchlist !== name) {
+                                                            e.currentTarget.style.background = 'rgba(109, 40, 217, 0.08)';
+                                                            e.currentTarget.style.color = '#6d28d9';
+                                                        }
+                                                    }}
+                                                    onMouseLeave={(e) => {
+                                                        if (activeWatchlist !== name) {
+                                                            e.currentTarget.style.background = 'transparent';
+                                                            e.currentTarget.style.color = '#374151';
+                                                        }
+                                                    }}
+                                                >
+                                                    {name}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
 
                                 {activeWatchlist && watchlists[activeWatchlist] && (
@@ -1226,8 +1295,8 @@ function CompetitorAnalyticsContent() {
                                                     padding: '8px',
                                                     borderRadius: '8px',
                                                     cursor: 'pointer',
-                                                    background: String(c.id) === String(id) ? '#eff6ff' : 'transparent',
-                                                    border: String(c.id) === String(id) ? '1px solid #bfdbfe' : '1px solid transparent',
+                                                    background: String(c.id) === String(id) ? 'rgba(109, 40, 217, 0.08)' : 'transparent',
+                                                    border: String(c.id) === String(id) ? '1px solid #e9d5ff' : '1px solid transparent',
                                                     transition: 'all 0.2s'
                                                 }}
                                             >

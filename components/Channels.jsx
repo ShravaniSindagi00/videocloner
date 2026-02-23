@@ -312,7 +312,7 @@ export default function Channels({
           <div className="relative channels-filter-wrapper">
             <button
               onClick={handleDropdownToggle}
-              className="channels-filter-select"
+              className={`channels-filter-select ${activeDropdown === 'genre' ? 'active' : ''}`}
             >
               {selectedGenre}
               <i
@@ -330,15 +330,7 @@ export default function Channels({
                   left: isMobile ? `${dropdownPosition.left}px` : 0,
                   right: isMobile ? `${window.innerWidth - dropdownPosition.left - dropdownPosition.width}px` : 'auto',
                   zIndex: isMobile ? 10000 : 50,
-                  background: 'white',
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '8px',
-                  boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                  minWidth: isMobile ? 'auto' : '100px',
-                  maxWidth: isMobile ? 'none' : '130px',
-                  width: isMobile ? 'auto' : 'auto',
-                  padding: '4px 0',
-                  marginTop: isMobile ? 0 : '4px',
+                  width: isMobile ? `${dropdownPosition.width}px` : '100%',
                   boxSizing: 'border-box',
                   WebkitTransform: 'translateZ(0)',
                   transform: 'translateZ(0)',
@@ -353,7 +345,9 @@ export default function Channels({
                       setActiveDropdown(null)
                     }}
                     style={{
-                      backgroundColor: selectedGenre === g ? '#f3f4f6' : 'transparent'
+                      backgroundColor: selectedGenre === g ? 'rgba(109, 40, 217, 0.15)' : 'transparent',
+                      color: selectedGenre === g ? '#6d28d9' : '#374151',
+                      fontWeight: selectedGenre === g ? '600' : '400'
                     }}
                   >
                     {g}

@@ -496,7 +496,7 @@ export default function WatchlistPage() {
                       padding: '8px 16px',
                       fontSize: '13px',
                       fontWeight: '600',
-                      color: '#2563eb',
+                      color: '#6d28d9',
                       background: 'white',
                       border: '1px solid #e5e7eb',
                       borderRadius: '6px',
