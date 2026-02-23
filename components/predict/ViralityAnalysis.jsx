@@ -283,7 +283,7 @@ export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platf
                 >
                     <div className="flex flex-col gap-6">
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: '12px', background: '#eff6ff', color: '#2563eb', padding: '6px 14px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>
+                            <span style={{ fontSize: '12px', background: 'rgba(109, 40, 217, 0.08)', color: '#7c3aed', padding: '6px 14px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>
                                 Tone: {data.style?.tone}
                             </span>
                             <span style={{ fontSize: '12px', background: '#fffbeb', color: '#b45309', padding: '6px 14px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>

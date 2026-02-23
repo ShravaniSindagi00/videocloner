@@ -191,13 +191,13 @@ export default function ViralDNA({ video, analysis }) {
             
             <div className="viral-dna-container">
                 {/* Background Blob */}
-                <div style={{ position: 'absolute', top: -128, right: -128, width: 256, height: 256, background: '#eff6ff', borderRadius: '50%', filter: 'blur(80px)', opacity: 0.6, pointerEvents: 'none' }} />
+                <div style={{ position: 'absolute', top: -128, right: -128, width: 256, height: 256, background: 'rgba(109, 40, 217, 0.08)', borderRadius: '50%', filter: 'blur(80px)', opacity: 0.6, pointerEvents: 'none' }} />
 
                 {/* Header */}
                 <div className="viral-dna-header">
                 <div>
                     <h2 style={{ fontSize: 24, fontWeight: 700, display: 'flex', gap: 12, alignItems: 'center', color: '#111827' }}>
-                        <span style={{ background: '#dbeafe', width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb', fontSize: 18 }}>
+                        <span style={{ background: 'rgba(109, 40, 217, 0.15)', width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#7c3aed', fontSize: 18 }}>
                             <i className="fa-solid fa-dna" />
                         </span>
                         Viral DNA Decoder
@@ -206,7 +206,7 @@ export default function ViralDNA({ video, analysis }) {
                         AI-powered analysis of viral patterns (Real-time)
                     </p>
                 </div>
-                <button onClick={handleReplicate} style={{ background: 'linear-gradient(90deg,#2563eb,#4f46e5)', color: '#fff', padding: '10px 20px', borderRadius: 8, fontSize: 13, fontWeight: 600, border: 'none', cursor: 'pointer', boxShadow: '0 4px 12px rgba(59,130,246,0.3)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button onClick={handleReplicate} style={{ background: 'linear-gradient(90deg,#5b21b6,#7c3aed)', color: '#fff', padding: '10px 20px', borderRadius: 8, fontSize: 13, fontWeight: 600, border: 'none', cursor: 'pointer', boxShadow: '0 4px 12px rgba(124, 58, 237, 0.3)', display: 'flex', alignItems: 'center', gap: 8 }}>
                     <i className="fa-solid fa-copy" /> Replicate This
                 </button>
             </div>
@@ -254,7 +254,7 @@ export default function ViralDNA({ video, analysis }) {
                                     <div key={i} style={{ flex: 1, textAlign: 'center' }}>
                                         <div style={{
                                             height: `${seg.energy * 10}%`,
-                                            background: i === 0 ? '#f43f5e' : i === pacingAnalysis.segments.length - 1 ? '#3b82f6' : '#8b5cf6',
+                                            background: i === 0 ? '#f43f5e' : i === pacingAnalysis.segments.length - 1 ? '#7c3aed' : '#8b5cf6',
                                             borderRadius: '4px 4px 0 0',
                                             marginBottom: 8
                                         }}></div>
@@ -271,7 +271,7 @@ export default function ViralDNA({ video, analysis }) {
                                 <button
                                     onClick={handleAnalyzePacing}
                                     style={{
-                                        background: '#3b82f6',
+                                        background: '#5b21b6',
                                         color: 'white',
                                         border: 'none',
                                         padding: '8px 16px',

@@ -99,7 +99,7 @@ export default function Metrics({ video, engPercent }) {
         <h3 style={headerStyle}>
           <i
             className="fa-solid fa-chart-simple"
-            style={{ color: "#2563eb" }}
+            style={{ color: "#7c3aed" }}
           ></i>{" "}
           Metrics
         </h3>

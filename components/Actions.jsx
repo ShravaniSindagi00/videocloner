@@ -84,7 +84,7 @@ export default function Actions({ video, analysis, analysisLoading, transcriptTe
                     gap: '8px',
                     color: 'inherit' // ensuring it inherits or sets default color if needed
                 }}>
-                    <i className="fa-solid fa-wand-magic-sparkles" style={{ color: '#2563eb' }}></i> Actions
+                    <i className="fa-solid fa-wand-magic-sparkles" style={{ color: '#7c3aed' }}></i> Actions
                 </h3>
                 <div style={{
                     display: 'grid',
@@ -227,19 +227,19 @@ export default function Actions({ video, analysis, analysisLoading, transcriptTe
                                     style={{
                                         padding: '10px 20px',
                                         borderRadius: '12px',
-                                        backgroundColor: transcriptLoading ? '#9ca3af' : '#2563eb',
+                                        backgroundColor: transcriptLoading ? '#9ca3af' : '#5b21b6',
                                         color: 'white',
                                         fontWeight: '500',
                                         border: 'none',
                                         cursor: transcriptLoading ? 'not-allowed' : 'pointer',
-                                        boxShadow: '0 10px 15px -3px rgba(37, 99, 235, 0.2)',
+                                        boxShadow: '0 10px 15px -3px rgba(124, 58, 237, 0.2)',
                                         transition: 'background-color 0.2s',
                                         display: 'flex',
                                         alignItems: 'center',
                                         gap: '8px'
                                     }}
-                                    onMouseEnter={(e) => !transcriptLoading && (e.currentTarget.style.backgroundColor = '#1d4ed8')}
-                                    onMouseLeave={(e) => !transcriptLoading && (e.currentTarget.style.backgroundColor = '#2563eb')}
+                                    onMouseEnter={(e) => !transcriptLoading && (e.currentTarget.style.backgroundColor = '#6d28d9')}
+                                    onMouseLeave={(e) => !transcriptLoading && (e.currentTarget.style.backgroundColor = '#5b21b6')}
                                 >
                                     {transcriptLoading && <i className="fa-solid fa-circle-notch fa-spin"></i>}
                                     {transcriptLoading ? 'Fetching transcript...' : 'Remix'}
@@ -262,8 +262,8 @@ function ActionButton({ icon, text, onClick }) {
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
             style={{
-                backgroundColor: isHovered ? '#eff6ff' : 'white',
-                border: `1px solid ${isHovered ? '#2563eb' : '#e5e7eb'}`,
+                backgroundColor: isHovered ? 'rgba(109, 40, 217, 0.08)' : 'white',
+                border: `1px solid ${isHovered ? '#7c3aed' : '#e5e7eb'}`,
                 borderRadius: '8px',
                 padding: '16px',
                 cursor: 'pointer',
@@ -275,7 +275,7 @@ function ActionButton({ icon, text, onClick }) {
                 width: '100%'
             }}
         >
-            <div style={{ fontSize: '24px', color: '#2563eb' }}>
+            <div style={{ fontSize: '24px', color: '#7c3aed' }}>
                 <i className={icon}></i>
             </div>
             <div style={{
