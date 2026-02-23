@@ -468,6 +468,12 @@ function CompetitorAnalyticsContent() {
                     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
                     gap: 32px;
                     width: 100%;
+                    align-items: start;
+                }
+                
+                .analytics-grid > div {
+                    min-width: 0;
+                    overflow-x: hidden;
                 }
                 
                 .kpi-grid {
@@ -525,6 +531,24 @@ function CompetitorAnalyticsContent() {
                     width: 100%;
                     overflow-wrap: break-word;
                     word-wrap: break-word;
+                    min-width: 0;
+                }
+                
+                .profile-card img {
+                    flex-shrink: 0;
+                }
+                
+                .profile-card > div {
+                    min-width: 0;
+                    overflow-wrap: break-word;
+                }
+                
+                /* Card containers */
+                .kpi-grid > div,
+                .engagement-grid > div,
+                .content-grid > div {
+                    min-width: 0;
+                    max-width: 100%;
                 }
                 
                 /* Desktop (≥1200px) - Keep as is */
@@ -534,10 +558,10 @@ function CompetitorAnalyticsContent() {
                     }
                 }
                 
-                /* Tablet & Medium Screens (769px - 999px) */
-                @media (max-width: 999px) and (min-width: 769px) {
+                /* Medium-Large Screens (930px - 999px) */
+                @media (max-width: 999px) and (min-width: 930px) {
                     .analytics-grid {
-                        grid-template-columns: 1fr 400px;
+                        grid-template-columns: 1.5fr 1fr;
                         gap: 24px;
                     }
                     
@@ -547,6 +571,47 @@ function CompetitorAnalyticsContent() {
                     
                     .content-grid {
                         grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+                    }
+                }
+                
+                /* Tablet & Medium Screens (769px - 929px) - FIX RANGE */
+                @media (max-width: 929px) and (min-width: 769px) {
+                    .analytics-grid {
+                        grid-template-columns: 1.8fr 1fr;
+                        gap: 20px;
+                    }
+                    
+                    .kpi-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .engagement-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .content-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .profile-card {
+                        flex-direction: column;
+                        text-align: center;
+                        padding: 20px;
+                        gap: 16px;
+                    }
+                    
+                    .header-flex {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        gap: 16px;
+                    }
+                    
+                    .platform-toggle {
+                        width: auto;
+                        flex-wrap: wrap;
                     }
                 }
                 
@@ -1101,7 +1166,7 @@ function CompetitorAnalyticsContent() {
                                 padding: '24px',
                                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
                                 position: 'sticky',
-                                top: '24px'
+                                top: '0'
                             }}>
                                 <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '16px' }}>
                                     Your Watchlists
