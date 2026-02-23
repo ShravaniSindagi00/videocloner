@@ -1417,8 +1417,8 @@ body {
 }
 
 .search-bar-full:focus-within {
-  border-color: var(--color-primary-500);
-  box-shadow: 0 0 0 3px var(--color-primary-50);
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
 }
 
 .search-bar-full input {
@@ -1440,7 +1440,7 @@ body {
 .filter-chip {
   padding: var(--spacing-2) var(--spacing-3);
   border: 1px solid var(--color-gray-300);
-  border-radius: var(--radius-sm);
+  border-radius: 20px;
   background: white;
   font-size: var(--font-size-sm);
   cursor: pointer;
@@ -1452,14 +1452,15 @@ body {
 }
 
 .filter-chip:hover {
-  border-color: var(--color-gray-400);
-  background: var(--color-gray-50);
+  border-color: #7c3aed;
+  background: rgba(109, 40, 217, 0.04);
+  color: #6d28d9;
 }
 
 .filter-chip.active {
-  background: var(--color-primary-50);
-  border-color: var(--color-primary-500);
-  color: var(--color-primary-600);
+  background: rgba(109, 40, 217, 0.08);
+  border-color: #7c3aed;
+  color: #6d28d9;
   font-weight: 600;
 }
 
@@ -1489,6 +1490,13 @@ body {
 .dropdown-item:hover {
   background-color: rgba(109, 40, 217, 0.08);
   color: #6d28d9;
+}
+
+.dropdown-item:active,
+.dropdown-item.selected {
+  background-color: rgba(109, 40, 217, 0.15);
+  color: #6d28d9;
+  font-weight: 600;
 }
 
 .grid-videos {

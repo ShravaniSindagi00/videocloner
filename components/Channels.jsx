@@ -345,7 +345,7 @@ export default function Channels({
                       setActiveDropdown(null)
                     }}
                     style={{
-                      backgroundColor: selectedGenre === g ? 'rgba(109, 40, 217, 0.08)' : 'transparent',
+                      backgroundColor: selectedGenre === g ? 'rgba(109, 40, 217, 0.15)' : 'transparent',
                       color: selectedGenre === g ? '#6d28d9' : '#374151',
                       fontWeight: selectedGenre === g ? '600' : '400'
                     }}

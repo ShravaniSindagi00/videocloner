@@ -1114,17 +1114,6 @@ function VideosContent() {
                     activeDropdown === 'outliers' ? null : 'outliers',
                   )
                 }
-                style={{
-                  border: filters.outliersOnly
-                    ? '2px solid #2563eb'
-                    : '1px solid #d1d5db',
-                  borderRadius: '20px',
-                  padding: '8px 16px',
-                  background: filters.outliersOnly ? '#eff6ff' : 'white',
-                  color: filters.outliersOnly ? '#2563eb' : '#6b7280',
-                  fontWeight: filters.outliersOnly ? '600' : '500',
-                  fontSize: '14px',
-                }}
               >
                 {OUTLIER_OPTIONS.find((o) => o.value === filters.outliersOnly)
                   ?.label || 'All Videos'}
@@ -1146,7 +1135,8 @@ function VideosContent() {
                     border: '1px solid #e5e7eb',
                     borderRadius: '12px',
                     boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
-                    minWidth: '180px',
+                    minWidth: '150px',
+                    maxWidth: '150px',
                     padding: '8px',
                     marginTop: '8px',
                   }}
@@ -1161,16 +1151,19 @@ function VideosContent() {
                         color: '#111827',
                         cursor: 'pointer',
                         borderRadius: '6px',
-                        transition: 'background 0.15s',
+                        transition: 'all 0.2s ease',
                         fontWeight:
                           filters.outliersOnly === o.value ? '600' : '400',
+                        background: filters.outliersOnly === o.value ? 'rgba(109, 40, 217, 0.15)' : 'transparent',
                       }}
-                      onMouseEnter={(e) =>
-                        (e.currentTarget.style.background = '#f3f4f6')
-                      }
-                      onMouseLeave={(e) =>
-                        (e.currentTarget.style.background = 'transparent')
-                      }
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = filters.outliersOnly === o.value ? 'rgba(109, 40, 217, 0.15)' : 'rgba(109, 40, 217, 0.08)';
+                        e.currentTarget.style.color = '#6d28d9';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = filters.outliersOnly === o.value ? 'rgba(109, 40, 217, 0.15)' : 'transparent';
+                        e.currentTarget.style.color = '#111827';
+                      }}
                     >
                       {o.label}
                     </div>
@@ -1371,9 +1364,16 @@ function VideosContent() {
             font-size: 13px;
             color: #374151;
             cursor: pointer;
+            transition: all 0.2s ease;
           }
           .dropdown-item:hover {
-            background-color: #f3f4f6;
+            background-color: rgba(109, 40, 217, 0.08);
+            color: #6d28d9;
+          }
+          .dropdown-item:active {
+            background-color: rgba(109, 40, 217, 0.15);
+            color: #6d28d9;
+            font-weight: 600;
           }
         `}</style>
       </div>
