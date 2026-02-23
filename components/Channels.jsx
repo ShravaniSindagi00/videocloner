@@ -8,12 +8,14 @@ import { toast } from 'sonner'
 import CreatorModal from './channels/CreatorModal'
 import { Storage } from '@/lib/storage'
 import useAuth from '@/hooks/useAuth'
+import Skeleton from '@/components/ui/Skeleton'
 
 export default function Channels({
   creators,
   pendingCreators = [],
   onAddChannel,
   onRemoveChannel,
+  isLoading = false,
 }) {
   const router = useRouter()
   const [selectedGenre, setSelectedGenre] = useState('All')
@@ -366,7 +368,19 @@ export default function Channels({
       <div className="channels-layout">
         <div className="channels-main">
           <div className="grid-channels-pills">
-            {filteredCreators.length === 0 ? (
+            {isLoading ? (
+              Array.from({ length: 9 }).map((_, i) => (
+                <div key={`skeleton-${i}`} className="card-channel-pill" style={{ opacity: 0.7, pointerEvents: 'none' }}>
+                  <div className="channel-avatar-wrapper" style={{ flexShrink: 0 }}>
+                    <Skeleton variant="avatar" width="40px" height="40px" />
+                  </div>
+                  <div className="channel-info" style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
+                    <Skeleton variant="text" width="60%" height="14px" />
+                    <Skeleton variant="text" width="40%" height="10px" />
+                  </div>
+                </div>
+              ))
+            ) : filteredCreators.length === 0 ? (
               <div
                 style={{
                   gridColumn: '1/-1',

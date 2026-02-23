@@ -8,10 +8,12 @@ import { toast } from 'sonner';
 
 export default function ChannelsPage() {
   const [creators, setCreators] = useState([]);
+  const [loadingCreators, setLoadingCreators] = useState(true);
   const { user, loading: authLoading } = useAuth();
 
   const fetchCreators = async (userId) => {
     try {
+      setLoadingCreators(true);
       const res = await fetch(`/api/creators?userId=${userId}`);
       if (res.ok) {
         const data = await res.json();
@@ -30,6 +32,8 @@ export default function ChannelsPage() {
       }
     } catch (error) {
       console.error('Error loading creators:', error);
+    } finally {
+      setLoadingCreators(false);
     }
   };
 
@@ -66,9 +70,10 @@ export default function ChannelsPage() {
 
   return (
     <Layout currentView="drafts">
-      <ChannelsComponent 
+      <ChannelsComponent
         creators={creators}
-        onAddChannel={() => {}} // Handle redirection to discover if needed, or leave for component
+        isLoading={authLoading || loadingCreators}
+        onAddChannel={() => { }} // Handle redirection to discover if needed, or leave for component
         onRemoveChannel={handleRemoveChannel}
       />
     </Layout>

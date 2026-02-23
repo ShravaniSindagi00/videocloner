@@ -49,6 +49,7 @@ export default function HomeClient() {
 
   const [currentView, setCurrentView] = useState('dashboard');
   const [creators, setCreators] = useState([]);
+  const [loadingCreators, setLoadingCreators] = useState(true);
   const [pendingCreators, setPendingCreators] = useState([]);
   const [videos, setVideos] = useState([]);
   const [selectedChannelForAnalytics, setSelectedChannelForAnalytics] =
@@ -93,6 +94,7 @@ export default function HomeClient() {
       if (!userId) return;
 
       try {
+        setLoadingCreators(true);
         const url = `/api/creators?userId=${userId}`;
         const res = await fetch(url, { signal: abortController.signal });
 
@@ -143,6 +145,8 @@ export default function HomeClient() {
         if (error.name !== 'AbortError') {
           console.error('Error loading creators:', error);
         }
+      } finally {
+        if (isMounted) setLoadingCreators(false);
       }
     };
 
@@ -209,7 +213,7 @@ export default function HomeClient() {
             signal: abortController.signal
           });
           if (!res.ok) return;
-          
+
           const data = await res.json();
           const formattedCreators = (data || []).map((c) => ({
             id: c.id,
@@ -222,12 +226,12 @@ export default function HomeClient() {
             // Sync status (same logic as video page)
             isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress
           }));
-          
+
           // Only update state if component is still mounted
           if (!isMounted) return;
-          
+
           setCreators(formattedCreators);
-          
+
           // Check if any pending creators are now done syncing
           setPendingCreators(prev => {
             const creatorMap = new Map(formattedCreators.map(c => [c.id, c]));
@@ -236,12 +240,12 @@ export default function HomeClient() {
               if (!p.id || String(p.id).startsWith('temp-')) return true;
 
               const creator = creatorMap.get(p.id);
-              
+
               // Keep in pending if:
               // 1. Not yet in creators list OR
               // 2. In list but still syncing (using same logic as video page)
               if (!creator) return true;
-              
+
               // Remove from pending if sync is complete
               return creator.isSyncing;
             });
@@ -253,13 +257,13 @@ export default function HomeClient() {
           }
         }
       };
-      
+
       // Initial refresh
       refreshCreators();
-      
+
       // Poll every 3 seconds while there are pending creators
       const interval = setInterval(refreshCreators, 3000);
-      
+
       return () => {
         isMounted = false;
         abortController.abort();
@@ -348,6 +352,7 @@ export default function HomeClient() {
           <Channels
             creators={creators}
             pendingCreators={pendingCreators}
+            isLoading={authLoading || loadingCreators}
             onAddChannel={() => setCurrentView('add-channel')}
             onRemoveChannel={handleRemoveChannel}
           />
