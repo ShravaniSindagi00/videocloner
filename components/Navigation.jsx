@@ -18,7 +18,7 @@ const DASHBOARD_VIEWS = [
   'audience-insights',
 ]
 
-const SHOW_CHANNELS_NAV = false
+const SHOW_CHANNELS_NAV = true
 const SHOW_KEYWORDS_NAV = false
 const SHOW_AUDIT_NAV = false
 const SHOW_MORE_TOOLS_NAV = false
@@ -29,11 +29,11 @@ const CORE_NAV_ITEMS = [
   { id: 'dashboard', icon: 'fa-house', label: 'Home', color: '#6366f1' },
   SHOW_CHANNELS_NAV
     ? {
-        id: 'channels',
-        icon: 'fa-user-group',
-        label: 'Channels',
-        color: '#3b82f6',
-      }
+      id: 'channels',
+      icon: 'fa-user-group',
+      label: 'Channels',
+      color: '#3b82f6',
+    }
     : null,
   { id: 'videos', icon: 'fa-video', label: 'Videos', color: '#22c55e' },
   {
