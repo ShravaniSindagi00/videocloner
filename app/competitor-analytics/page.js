@@ -541,6 +541,8 @@ function CompetitorAnalyticsContent() {
                 .profile-card > div {
                     min-width: 0;
                     overflow-wrap: break-word;
+                    width: 100%;
+                    text-align: left;
                 }
                 
                 /* Card containers */
@@ -598,9 +600,13 @@ function CompetitorAnalyticsContent() {
                     
                     .profile-card {
                         flex-direction: column;
-                        text-align: center;
+                        align-items: flex-start;
                         padding: 20px;
                         gap: 16px;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
                     }
                     
                     .header-flex {
@@ -634,8 +640,12 @@ function CompetitorAnalyticsContent() {
                     
                     .profile-card {
                         flex-direction: column;
-                        text-align: center;
+                        align-items: flex-start;
                         padding: 24px;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
                     }
                     
                     .analytics-grid {
@@ -679,6 +689,12 @@ function CompetitorAnalyticsContent() {
                     .profile-card {
                         padding: 20px;
                         gap: 16px;
+                        flex-direction: column;
+                        align-items: flex-start;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
                     }
                     
                     .analytics-grid {
@@ -723,6 +739,12 @@ function CompetitorAnalyticsContent() {
                     .profile-card {
                         padding: 16px;
                         gap: 12px;
+                        flex-direction: column;
+                        align-items: flex-start;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
                     }
                     
                     .analytics-grid,
