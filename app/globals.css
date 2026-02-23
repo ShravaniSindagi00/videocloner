@@ -647,12 +647,10 @@ body {
   gap: var(--spacing-2);
   transition: all 0.25s ease;
   white-space: nowrap;
-  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.25);
 }
 
 .btn-discover:hover {
   background: #6d28d9;
-  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.35);
   transform: translateY(-2px);
 }
 
@@ -3955,5 +3953,50 @@ body {
   .platform-card span {
     font-size: 13px;
     font-weight: 600;
+  }
+}
+
+/* Referral Page Responsive Layout - Mobile Only (≤480px) */
+@media (max-width: 480px) {
+  /* Stack referral link input and copy button vertically */
+  .referral-link-input-wrapper {
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+
+  .referral-link-input,
+  .referral-copy-button {
+    width: 100% !important;
+    flex: none !important;
+    box-sizing: border-box;
+  }
+
+  .referral-copy-button {
+    justify-content: center !important;
+    white-space: normal !important;
+  }
+
+  /* Stack share buttons vertically */
+  .referral-share-buttons {
+    flex-direction: column !important;
+    gap: 10px !important;
+  }
+
+  .referral-share-buttons button {
+    width: 100% !important;
+    justify-content: center !important;
+    box-sizing: border-box;
+  }
+
+  /* Stack stats cards vertically */
+  .referral-stats-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .referral-stats-grid > div {
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box;
   }
 }

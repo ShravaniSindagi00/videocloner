@@ -102,7 +102,7 @@ export default function ReferralsPage() {
                         marginBottom: '8px'
                     }}>Your Referral Link</label>
 
-                    <div style={{
+                    <div className="referral-link-input-wrapper" style={{
                         display: 'flex',
                         gap: '8px',
                         alignItems: 'center'
@@ -110,6 +110,7 @@ export default function ReferralsPage() {
                         <input
                             readOnly
                             value={data?.shareUrl || 'Generating your code...'}
+                            className="referral-link-input"
                             style={{
                                 flex: 1,
                                 padding: '12px 16px',
@@ -123,6 +124,7 @@ export default function ReferralsPage() {
                         />
                         <button
                             onClick={() => copyToClipboard(data?.shareUrl)}
+                            className="referral-copy-button"
                             style={{
                                 padding: '12px 24px',
                                 borderRadius: '0.5rem',
@@ -144,7 +146,7 @@ export default function ReferralsPage() {
                         </button>
                     </div>
 
-                    <div style={{
+                    <div className="referral-share-buttons" style={{
                         display: 'flex',
                         gap: '8px',
                         marginTop: '12px'
@@ -207,7 +209,7 @@ export default function ReferralsPage() {
                 </div>
 
                 {/* Stats Cards */}
-                <div style={{
+                <div className="referral-stats-grid" style={{
                     display: 'grid',
                     gridTemplateColumns: 'repeat(3, 1fr)',
                     gap: '1rem',
