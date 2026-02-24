@@ -749,7 +749,7 @@ export default function NewScriptPage() {
                                 <textarea
                                     value={prompt}
                                     onChange={(e) => setPrompt(e.target.value)}
-                                    placeholder="Paste a transcript or specific instructions for Gemini here..."
+                                    placeholder="Paste a transcript or specific instructions here..."
                                     disabled={completedSteps.topic}
                                     style={{
                                         width: '100%',
