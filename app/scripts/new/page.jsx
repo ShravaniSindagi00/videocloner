@@ -857,17 +857,22 @@ export default function NewScriptPage() {
                                             cursor: 'pointer',
                                             transition: 'all 0.2s',
                                             direction: language === 'Arabic' ? 'rtl' : 'ltr',
-                                            textAlign: language === 'Arabic' ? 'right' : 'left'
+                                            textAlign: language === 'Arabic' ? 'right' : 'left',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            minHeight: '160px'
                                         }}
                                     >
-                                        <div style={{ fontSize: '14px', fontWeight: '500', color: '#111827', marginBottom: '8px' }}>
-                                            "{hook.text}"
-                                        </div>
-                                        <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>
-                                            <strong>{hook.type}</strong>
-                                        </div>
-                                        <div style={{ fontSize: '11px', color: '#9ca3af' }}>
-                                            {hook.reasoning}
+                                        <div style={{ flex: '1' }}>
+                                            <div style={{ fontSize: '14px', fontWeight: '500', color: '#111827', marginBottom: '8px' }}>
+                                                "{hook.text}"
+                                            </div>
+                                            <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>
+                                                <strong>{hook.type}</strong>
+                                            </div>
+                                            <div style={{ fontSize: '11px', color: '#9ca3af' }}>
+                                                {hook.reasoning}
+                                            </div>
                                         </div>
                                         {hook.retention_score && (
                                             <div style={{ marginTop: '8px', fontSize: '11px', color: '#059669' }}>
