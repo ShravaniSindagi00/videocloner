@@ -193,8 +193,8 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
             flexWrap: 'wrap',
         },
         topicTag: (index) => ({
-            backgroundColor: hoveredTopicIndex === index ? '#dbeafe' : '#eff6ff',
-            color: '#2563eb',
+            backgroundColor: hoveredTopicIndex === index ? '#e9d5ff' : '#f3e8ff',
+            color: '#9333ea',
             fontSize: '0.75rem',
             padding: '0.375rem 0.625rem',
             borderRadius: '0.5rem',
