@@ -17,7 +17,7 @@ export default function Header() {
             </h1>
 
             <p className="text-gray-500">
-                Describe the content you want to make, and Sandcastles will create a watchlist with the best channels to use as inspiration
+                Describe the content you want to make, and Emulaince will create a watchlist with the best channels to use as inspiration
             </p>
         </div>
 
