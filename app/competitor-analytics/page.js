@@ -979,7 +979,7 @@ function CompetitorAnalyticsContent() {
                                 {[
                                     { label: 'Followers', value: stats.followers, icon: 'fa-users' },
                                     { label: platform === 'youtube' ? 'Videos' : 'Posts', value: stats.posts, icon: 'fa-video' },
-                                    { label: platform === 'youtube' ? 'Views' : 'Likes', value: stats.likes || stats.views || stats.following, icon: 'fa-chart-simple' }
+                                    { label: platform === 'youtube' ? 'Views' : 'Following', value: stats.following || stats.likes || stats.views, icon: platform === 'youtube' ? 'fa-chart-simple' : 'fa-user-plus' }
                                 ].map((metric, i) => (
                                     <div key={i} style={{
                                         background: 'white',
