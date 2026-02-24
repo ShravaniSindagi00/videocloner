@@ -62,31 +62,11 @@ export async function GET(request) {
         }
     }
 
-    // ── Step 2: Fall back to global video_analysis table ──────────────────────
-    // Handles: pre-existing analyses, analyses by other users, migration cases
-    const analysis = await fetchAnalysisContent(videoId);
-    if (analysis) return NextResponse.json(analysis);
-
-    // Try URL/fuzzy match against video_analysis for legacy data
-    const { data: fuzzyRow } = await supabase
-        .from("video_analysis")
-        .select("hook_analysis, structure_analysis, style_analysis, comprehensive_analysis, transcript, video_id")
-        .ilike("video_id", `%${videoId}%`)
-        .maybeSingle();
-
-    if (fuzzyRow?.hook_analysis) {
-        return NextResponse.json({
-            exists: true,
-            analysis: {
-                hook: fuzzyRow.hook_analysis,
-                structure: fuzzyRow.structure_analysis,
-                style: fuzzyRow.style_analysis,
-                topInsight: fuzzyRow.comprehensive_analysis,
-                cached: true,
-            },
-            fullText: fuzzyRow.transcript || "",
-        });
-    }
+    // ── Step 2: Global fallback REMOVED ───────────────────────────────────────
+    // We no longer fall back to the global `video_analysis` table here.
+    // If we did, User B would get the analysis for free if User A already paid for it.
+    // The actual LLM generation routes (/api/analyze/...) still check the global 
+    // cache to save AI tokens, but *this* route strictly checks user purchase/unlock.
 
     // Nothing found anywhere
     return NextResponse.json({ exists: false }, { status: 404 });
