@@ -635,7 +635,7 @@ body {
 
 .btn-discover {
   height: 40px;
-  background: #5b21b6;
+  background: linear-gradient(135deg, rgb(91, 33, 182) 0%, rgb(124, 58, 237) 100%);
   color: white;
   border: none;
   padding: var(--spacing-2) var(--spacing-6);
@@ -650,7 +650,7 @@ body {
 }
 
 .btn-discover:hover {
-  background: #6d28d9;
+  background: linear-gradient(135deg, rgb(109, 40, 217) 0%, rgb(139, 92, 246) 100%);
   transform: translateY(-2px);
 }
 
