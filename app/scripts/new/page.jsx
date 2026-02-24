@@ -744,7 +744,7 @@ export default function NewScriptPage() {
 
                             <div style={{ marginBottom: '16px' }}>
                                 <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
-                                    Script Source / AI Instructions (Optional)
+                                    Script Source
                                 </label>
                                 <textarea
                                     value={prompt}
