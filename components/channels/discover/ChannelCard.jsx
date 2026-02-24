@@ -175,9 +175,8 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
             padding: '0.75rem',
             borderRadius: '0.75rem',
             gap: '0.75rem',
-            alignItems: 'center',
-            overflowX: 'auto',
-            scrollbarWidth: 'none',
+            alignItems: 'flex-start',
+            flexWrap: 'wrap',
         },
         topicsLabel: {
             fontSize: '0.75rem',
@@ -191,6 +190,7 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
         topicsList: {
             display: 'flex',
             gap: '0.5rem',
+            flexWrap: 'wrap',
         },
         topicTag: (index) => ({
             backgroundColor: hoveredTopicIndex === index ? '#dbeafe' : '#eff6ff',
