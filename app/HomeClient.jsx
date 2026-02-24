@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import posthog from 'posthog-js';
 import { toast } from 'sonner';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 const SHOW_CONTENT_IDEAS = false;
 
@@ -54,6 +55,7 @@ export default function HomeClient() {
   const [videos, setVideos] = useState([]);
   const [selectedChannelForAnalytics, setSelectedChannelForAnalytics] =
     useState(null);
+  const [confirmDialog, setConfirmDialog] = useState({ open: false, id: null, name: '' });
 
   const [showContentStudio, setShowContentStudio] = useState(false);
   const [showTemplateLibrary, setShowTemplateLibrary] = useState(false);
@@ -281,13 +283,7 @@ export default function HomeClient() {
   // ✅ UPDATED: Add channel (ONLY creators POST, backend triggers sync)
   const handleRemoveChannel = (channelId) => {
     const removedChannel = creators.find((c) => c.id === channelId);
-    toast(`Remove ${removedChannel?.name || 'this channel'}?`, {
-      description: 'Are you sure you want to remove this channel?',
-      action: {
-        label: 'Remove',
-        onClick: () => executeRemoveChannel(channelId)
-      }
-    });
+    setConfirmDialog({ open: true, id: channelId, name: removedChannel?.name || 'this channel' });
   };
 
   const executeRemoveChannel = async (channelId) => {
@@ -479,6 +475,18 @@ export default function HomeClient() {
 
         {renderView()}
       </div>
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        title={`Remove "${confirmDialog.name}"?`}
+        description="Are you sure you want to remove this channel?"
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+        confirmColor="#ef4444"
+        icon="fa-trash"
+        onConfirm={() => { setConfirmDialog({ open: false, id: null, name: '' }); executeRemoveChannel(confirmDialog.id); }}
+        onCancel={() => setConfirmDialog({ open: false, id: null, name: '' })}
+      />
 
       <ContentStudioModal
         isOpen={showContentStudio}

@@ -5,11 +5,13 @@ import Layout from '@/components/Layout';
 import useAuth from '@/hooks/useAuth';
 import ChannelsComponent from '@/components/Channels';
 import { toast } from 'sonner';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 export default function ChannelsPage() {
   const [creators, setCreators] = useState([]);
   const [loadingCreators, setLoadingCreators] = useState(true);
   const { user, loading: authLoading } = useAuth();
+  const [confirmDialog, setConfirmDialog] = useState({ open: false, id: null, name: '' });
 
   const fetchCreators = async (userId) => {
     try {
@@ -44,16 +46,12 @@ export default function ChannelsPage() {
   }, [user, authLoading]);
 
   const handleRemoveChannel = (id) => {
-    toast('Remove this channel?', {
-      description: 'Are you sure you want to remove this channel? This will delete all its data from your watchlist.',
-      action: {
-        label: 'Remove',
-        onClick: () => executeRemoveChannel(id)
-      }
-    });
+    const creator = creators.find(c => c.id === id);
+    setConfirmDialog({ open: true, id, name: creator?.name || 'this channel' });
   };
 
   const executeRemoveChannel = async (id) => {
+    setConfirmDialog({ open: false, id: null, name: '' });
     try {
       const res = await fetch(`/api/creators?id=${id}&userId=${user.id}`, { method: 'DELETE' });
       if (res.ok) {
@@ -73,8 +71,20 @@ export default function ChannelsPage() {
       <ChannelsComponent
         creators={creators}
         isLoading={authLoading || loadingCreators}
-        onAddChannel={() => { }} // Handle redirection to discover if needed, or leave for component
+        onAddChannel={() => { }}
         onRemoveChannel={handleRemoveChannel}
+      />
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        title={`Remove "${confirmDialog.name}"?`}
+        description="Are you sure you want to remove this channel? This will delete all its data from your watchlist."
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+        confirmColor="#ef4444"
+        icon="fa-trash"
+        onConfirm={() => executeRemoveChannel(confirmDialog.id)}
+        onCancel={() => setConfirmDialog({ open: false, id: null, name: '' })}
       />
     </Layout>
   );
