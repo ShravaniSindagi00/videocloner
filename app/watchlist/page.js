@@ -120,7 +120,8 @@ export default function WatchlistPage() {
   const executeRemove = async (id) => {
     if (user?.id) {
       try {
-        const res = await fetch(`/api/watchlists?creator_id=${id}&all=true`, {
+        // Delete from user_creators and watchlists_data (both tables)
+        const res = await fetch(`/api/creators?id=${id}&userId=${user.id}`, {
           method: 'DELETE',
         })
         if (res.ok) {
