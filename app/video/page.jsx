@@ -141,7 +141,7 @@ function VideosContent() {
       avatar: c.avatar_url,
       handle: c.handle,
       description: c.description,
-      isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress,
+      isSyncing: (c.sync_in_progress === true && c.sync_status === 'syncing') || c.sync_status === 'queued',
     }))
   }, [])
 
@@ -353,7 +353,7 @@ function VideosContent() {
 
         const creatorList = await loadCreators(user.id)
         setCreators(creatorList)
-        
+
         // Fetch watchlists
         await fetchWatchlists()
       } catch (error) {
@@ -368,14 +368,14 @@ function VideosContent() {
   // Generate dynamic watchlist options (only custom watchlists)
   const watchlistOptions = useMemo(() => {
     const options = []
-    
+
     // Custom watchlists from database
     Object.entries(customWatchlists).forEach(([name, creatorIds]) => {
       if (name && name !== 'null' && name !== 'undefined' && creatorIds.length > 0) {
         options.push({ id: name, label: name, type: 'custom' })
       }
     })
-    
+
     return options
   }, [customWatchlists])
 
@@ -414,7 +414,7 @@ function VideosContent() {
       if (key === 'sort' && value === 'date') return;
       if (key === 'sortDirection' && value === 'desc') return;
       if (key === 'dateRange' && value === 'All') return;
-      
+
       if (value !== null && value !== '' && value !== false) {
         params.set(key, value)
       }
@@ -557,7 +557,7 @@ function VideosContent() {
 
   const updateFilter = (key, value) => {
     const newFilters = { ...filters, [key]: value }
-    
+
     // When selecting a watchlist, clear channel filter to fetch all videos
     if (key === 'watchlist' && value !== null) {
       newFilters.channel = null
@@ -566,7 +566,7 @@ function VideosContent() {
     if (key === 'channel' && value !== null) {
       newFilters.watchlist = null
     }
-    
+
     setFilters(newFilters)
     updateFilterRoutes(newFilters)
     setActiveDropdown(null)

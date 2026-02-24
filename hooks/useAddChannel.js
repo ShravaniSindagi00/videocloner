@@ -203,7 +203,7 @@ export default function useAddChannel(onSuccess) {
                 subscriberCount: c.subscriber_count,
                 avatar: c.avatar_url,
                 description: c.description,
-                isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress
+                isSyncing: (c.sync_in_progress === true && c.sync_status === 'syncing') || c.sync_status === 'queued'
             }));
 
             if (setCreators) {
