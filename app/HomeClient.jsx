@@ -115,8 +115,9 @@ export default function HomeClient() {
           subscriberCount: c.subscriber_count,
           avatar: c.avatar_url,
           description: c.description,
-          // Sync status (same logic as video page)
-          isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress
+          // Sync status: only show Processing for actively syncing (manual) or queued creators
+          // Auto-sync cron jobs do NOT set sync_in_progress, so they won't trigger this
+          isSyncing: (c.sync_in_progress === true && c.sync_status === 'syncing') || c.sync_status === 'queued'
         }));
 
         setCreators(formattedCreators);
@@ -223,8 +224,8 @@ export default function HomeClient() {
             subscriberCount: c.subscriber_count,
             avatar: c.avatar_url,
             description: c.description,
-            // Sync status (same logic as video page)
-            isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress
+            // Sync status: only show Processing for actively syncing (manual) or queued creators
+            isSyncing: (c.sync_in_progress === true && c.sync_status === 'syncing') || c.sync_status === 'queued'
           }));
 
           // Only update state if component is still mounted
@@ -320,8 +321,8 @@ export default function HomeClient() {
         subscriberCount: c.subscriber_count,
         avatar: c.avatar_url,
         description: c.description,
-        // Sync status (same logic as video page)
-        isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress
+        // Sync status: only show Processing for actively syncing (manual) or queued creators
+        isSyncing: (c.sync_in_progress === true && c.sync_status === 'syncing') || c.sync_status === 'queued'
       }));
 
       setCreators(formattedCreators);

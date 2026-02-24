@@ -300,6 +300,27 @@ export async function POST(request) {
 
   } catch (err) {
     console.error(`[POST] /api/creators - Error: ${err.message}`, err);
+
+    // Reset creator status if possible (body may not be accessible here due to scoping)
+    // Try to extract creatorId from the error context or request
+    try {
+      const clonedBody = await request.clone().json().catch(() => null);
+      const creatorId = clonedBody?.creatorId || clonedBody?.creator_id;
+      if (creatorId) {
+        await supabase
+          .from("creators")
+          .update({
+            sync_status: "failed",
+            sync_in_progress: false,
+            sync_error: err.message,
+            last_sync_status: "failed",
+          })
+          .eq("id", creatorId);
+      }
+    } catch (resetErr) {
+      console.error(`[POST] /api/creators - Failed to reset status: ${resetErr.message}`);
+    }
+
     return NextResponse.json(
       { error: err.message || "Invalid request" },
       { status: 500 },
