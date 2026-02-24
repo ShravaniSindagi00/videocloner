@@ -793,7 +793,7 @@ export default function NewScriptPage() {
                         <Section
                             icon="🔬"
                             title="Review the research"
-                            subtitle="AI-generated research based on your topic"
+                            subtitle="Research based on your topic"
                             isCompleted={completedSteps.research}
                         >
                             {research && (
@@ -1076,7 +1076,7 @@ export default function NewScriptPage() {
                             {loading.script && (
                                 <div style={{ textAlign: 'center', padding: '60px', color: '#6b7280' }}>
                                     <div style={{ fontSize: '32px', marginBottom: '16px' }}>✨</div>
-                                    <div style={{ fontSize: '16px', fontWeight: '500' }}>AI is crafting your script...</div>
+                                    <div style={{ fontSize: '16px', fontWeight: '500' }}>Generating scripts.... </div>
                                     <div style={{ fontSize: '14px', marginTop: '8px', color: '#9ca3af' }}>This may take 30-60 seconds</div>
                                 </div>
                             )}
