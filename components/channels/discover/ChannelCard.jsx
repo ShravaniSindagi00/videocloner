@@ -1,7 +1,6 @@
 'use client';
 import { useState } from 'react';
 import { formatNumber } from '@/lib/utils';
-import BrandSafetyCard from '@/components/BrandSafetyCard';
 
 export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFindSimilar }) {
     const [isCardHovered, setIsCardHovered] = useState(false);
@@ -153,9 +152,6 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
             color: isSimilarHovered ? '#2563eb' : '#6b7280',
             cursor: 'pointer',
         },
-        brandSafetyWrapper: {
-            marginBottom: '1rem',
-        },
         bio: {
             color: '#4b5563',
             fontSize: '0.875rem',
@@ -297,10 +293,6 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
                         <i className="fa-solid fa-magnifying-glass-chart" style={{ marginRight: '0.25rem' }}></i> Lookalikes
                     </button>
                 </div>
-            </div>
-
-            <div style={styles.brandSafetyWrapper}>
-                <BrandSafetyCard channel={channel} />
             </div>
 
             <p style={styles.bio}>
