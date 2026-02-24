@@ -177,6 +177,63 @@ export async function POST(request) {
       return NextResponse.json({ error: mapErr.message }, { status: 500 });
     }
 
+    // --- Token Deduction Logic ---
+    const ADD_CREATOR_COST = 5; // Hardcoded or import from costs
+
+    // Check balance first
+    const { data: tokenData, error: tokenErr } = await supabase
+      .from('user_tokens')
+      .select('balance')
+      .eq('user_id', user_id)
+      .single();
+
+    const currentBalance = tokenData?.balance || 0;
+
+    if (currentBalance < ADD_CREATOR_COST) {
+      // Rollback mapping if insufficient tokens
+      await supabase.from('user_creators').delete().eq('user_id', user_id).eq('creator_id', creatorId);
+      return NextResponse.json(
+        {
+          error: "Insufficient tokens",
+          required: ADD_CREATOR_COST,
+          available: currentBalance
+        },
+        { status: 402 }
+      );
+    }
+
+    // Deduct tokens via RPC
+    const { error: rpcError } = await supabase.rpc('increment_balance', {
+      uid: user_id,
+      amount: -ADD_CREATOR_COST
+    });
+
+    if (rpcError) {
+      // Rollback mapping if deduction fails
+      await supabase.from('user_creators').delete().eq('user_id', user_id).eq('creator_id', creatorId);
+      return NextResponse.json({ error: "Failed to deduct tokens: " + rpcError.message }, { status: 500 });
+    }
+
+    // Get new balance
+    const { data: updatedTokens } = await supabase
+      .from('user_tokens')
+      .select('balance')
+      .eq('user_id', user_id)
+      .single();
+
+    const newBalance = updatedTokens?.balance ?? (currentBalance - ADD_CREATOR_COST);
+
+    // Log transaction
+    await supabase.from('token_transactions').insert({
+      user_id,
+      action: 'ADD_CREATOR',
+      amount: -ADD_CREATOR_COST,
+      balance_after: newBalance,
+      description: `Added creator ${creatorId}`,
+      created_at: new Date().toISOString()
+    });
+    // --- End Token Deduction Logic ---
+
     // 3) mark queued
     await supabase
       .from("creators")
@@ -270,7 +327,7 @@ export async function POST(request) {
       });
 
       return NextResponse.json(
-        { success: true, creatorId, platform, jobId },
+        { success: true, creatorId, platform, jobId, newBalance, cost: ADD_CREATOR_COST },
         { status: 201 }
       );
     } catch (error) {

@@ -130,34 +130,30 @@ export default function useAddChannel(onSuccess) {
             if (!saveRes.ok) {
                 const saveData = await saveRes.json().catch(() => ({}));
                 if (saveRes.status === 409) {
-                    // Creator already exists — NO credits deducted
-                    console.log('[useAddChannel] Creator already exists, no credits deducted');
+                    // Creator already exists in user list — NO credits deducted
+                    console.log('[useAddChannel] Creator already exists in user list, no credits deducted');
                     toast.info(saveData?.error || 'Creator already exists in your list');
                     if (setPendingCreators) {
                         setPendingCreators(prev => prev.filter(p => p.handle !== handle && (!resolvedCreatorId || p.id !== resolvedCreatorId)));
                     }
                     return;
                 }
+                if (saveRes.status === 402) {
+                    // Insufficient tokens
+                    const err = saveData.error || `Insufficient tokens. You need ${saveData.required} tokens.`;
+                    setError(err);
+                    toast.warning(err);
+                    if (setPendingCreators) {
+                        setPendingCreators(prev => prev.filter(p => p.handle !== handle));
+                    }
+                    return;
+                }
                 throw new Error(saveData?.error || 'Failed to add creator');
             }
 
-            // Deduct tokens ONLY after creator is successfully saved (not a duplicate)
-            const deduction = await deductTokens('ADD_CREATOR');
-            if (!deduction.success) {
-                // Credit deduction failed — rollback by removing the creator
-                console.warn('[useAddChannel] Credit deduction failed, rolling back creator save');
-                await fetch(`/api/creators?id=${resolvedCreatorId}&userId=${user?.id}`, { method: 'DELETE' }).catch(() => { });
-                const err = deduction.error || `Insufficient tokens. You need ${deduction.required} tokens.`;
-                setError(err);
-                toast.warning(err);
-                if (setPendingCreators) {
-                    setPendingCreators(prev => prev.filter(p => p.handle !== handle));
-                }
-                return;
-            }
-
-            if (deduction.newBalance !== undefined) {
-                setBalance(deduction.newBalance);
+            const saveData = await saveRes.json().catch(() => ({}));
+            if (saveData.newBalance !== undefined) {
+                setBalance(saveData.newBalance);
             }
 
             // 3. Automatic Watchlist Assignment (Optional)
