@@ -13,7 +13,7 @@ export default function Header() {
             </Link>
 
             <h1 className="text-3xl font-semibold mb-2 text-gray-900">
-                Channel Discovery
+                Creator Discovery
             </h1>
 
             <p className="text-gray-500">
