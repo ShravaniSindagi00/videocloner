@@ -1,3 +1,7 @@
+import { cookies } from 'next/headers';
+import { verifyToken } from '@/lib/auth';
+import { supabase } from '@/lib/supabase';
+import { TOKEN_COSTS } from '@/lib/tokens/costs';
 import { parseQuery } from '@/lib/search/queryParser';
 import { generateSerperQueries, generateModashQuery } from '@/lib/search/queryGenerator';
 import { parseSerperResults, generateAvatarPlaceholder, parseModashResults } from '@/lib/search/serperParser';
@@ -14,6 +18,64 @@ export async function GET(request) {
     if (!query) {
         return Response.json({ error: 'Query parameter required' }, { status: 400 });
     }
+
+    // --- Token Deduction Logic ---
+    const cookieStore = await cookies();
+    const token = cookieStore.get('session')?.value;
+    const payload = await verifyToken(token);
+
+    if (!payload || !(payload.sub || payload.id)) {
+        return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const userId = payload.sub || payload.id;
+    const SEARCH_COST = TOKEN_COSTS.DISCOVERY_SEARCH || 5;
+
+    // Check balance
+    const { data: tokenData, error: tokenErr } = await supabase
+        .from('user_tokens')
+        .select('balance')
+        .eq('user_id', userId)
+        .single();
+
+    const currentBalance = tokenData?.balance || 0;
+
+    if (currentBalance < SEARCH_COST) {
+        return Response.json(
+            { error: 'Insufficient tokens', required: SEARCH_COST, available: currentBalance },
+            { status: 402 }
+        );
+    }
+
+    // Deduct tokens via RPC
+    const { error: rpcError } = await supabase.rpc('increment_balance', {
+        uid: userId,
+        amount: -SEARCH_COST
+    });
+
+    if (rpcError) {
+        return Response.json({ error: 'Failed to deduct tokens' }, { status: 500 });
+    }
+
+    // Get new balance
+    const { data: updatedTokens } = await supabase
+        .from('user_tokens')
+        .select('balance')
+        .eq('user_id', userId)
+        .single();
+
+    const newBalance = updatedTokens?.balance ?? (currentBalance - SEARCH_COST);
+
+    // Log transaction
+    await supabase.from('token_transactions').insert({
+        user_id: userId,
+        action: 'DISCOVERY_SEARCH',
+        amount: -SEARCH_COST,
+        balance_after: newBalance,
+        description: `Discovery search for "${query}" (mode: ${mode})`,
+        created_at: new Date().toISOString()
+    });
+    // --- End Token Deduction Logic ---
 
     // Parse the query into topic + location
     const parsedQuery = parseQuery(query);
@@ -149,6 +211,7 @@ export async function GET(request) {
                     results: uniqueCreators,
                     byPlatform,
                     modashListings: [],
+                    newBalance,
                     meta: {
                         query,
                         parsedQuery: {
@@ -399,6 +462,7 @@ export async function GET(request) {
         results: cleanedProfiles,
         byPlatform,
         modashListings, // Enhanced mode returns curated Modash pages
+        newBalance,
         meta: {
             query,
             parsedQuery: {

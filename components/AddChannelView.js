@@ -1,7 +1,7 @@
-'use client'
-
 import { useState } from 'react'
 import posthog from 'posthog-js'
+import { toast } from 'sonner'
+import useCredits from '@/hooks/useCredits'
 
 export default function AddChannelView({
   onAddChannel,
@@ -10,6 +10,7 @@ export default function AddChannelView({
   statusMessage,
   minimal = false,
 }) {
+  const { setBalance } = useCredits()
   // Discover Niche tab disabled - only Direct Link tab is active
   const [activeTab, setActiveTab] = useState('direct') // 'direct' | 'discover' (discover disabled)
   const [platform, setPlatform] = useState('youtube')
@@ -49,7 +50,23 @@ export default function AddChannelView({
         `/api/search?q=${encodeURIComponent(query)}&mode=smart`,
       )
       const data = await res.json()
+
+      if (!res.ok) {
+        if (res.status === 402) {
+          toast.warning(data.error || 'Insufficient tokens for search.')
+        } else if (res.status === 401) {
+          toast.error('Please log in to search.')
+        } else {
+          toast.error(data.error || 'Search failed')
+        }
+        setDiscoverLoading(false)
+        return
+      }
+
       setResults(data.results || [])
+      if (data.newBalance !== undefined) {
+        setBalance(data.newBalance)
+      }
 
       // Track channel discovery search event
       posthog.capture('channel_discovery_search', {
@@ -408,8 +425,8 @@ export default function AddChannelView({
                   justifyContent: 'center',
                   gap: '8px',
                   background:
-                    effectiveLoading || !handle.trim() 
-                      ? '#9ca3af' 
+                    effectiveLoading || !handle.trim()
+                      ? '#9ca3af'
                       : submitButtonHover
                         ? '#6d28d9'
                         : '#5b21b6',
@@ -422,10 +439,10 @@ export default function AddChannelView({
                       : 'pointer',
                   fontWeight: '600',
                   transition: 'all 0.2s',
-                  boxShadow: effectiveLoading || !handle.trim() 
-                    ? 'none' 
-                    : submitButtonHover 
-                      ? '0 8px 20px rgba(124, 58, 237, 0.35)' 
+                  boxShadow: effectiveLoading || !handle.trim()
+                    ? 'none'
+                    : submitButtonHover
+                      ? '0 8px 20px rgba(124, 58, 237, 0.35)'
                       : '0 8px 20px rgba(124, 58, 237, 0.25)',
                   transform: submitButtonHover && !effectiveLoading && handle.trim() ? 'translateY(-2px)' : 'none',
                 }}

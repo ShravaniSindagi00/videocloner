@@ -9,6 +9,7 @@ import { Instagram } from '@/lib/instagram';
 import { TikTok } from '@/lib/tiktok';
 import { Storage } from '@/lib/storage';
 import useAuth from '@/hooks/useAuth';
+import useCredits from '@/hooks/useCredits';
 
 import Header from '@/components/channels/discover/Header';
 import SearchForm from '@/components/channels/discover/SearchForm';
@@ -17,6 +18,7 @@ import SearchResults from '@/components/channels/discover/SearchResults';
 export default function DiscoverChannelsPage() {
     const router = useRouter();
     const { user, loading: authLoading } = useAuth();
+    const { setBalance } = useCredits();
     const [query, setQuery] = useState('');
     const [hasSearched, setHasSearched] = useState(false);
     const [results, setResults] = useState([]);
@@ -92,11 +94,24 @@ export default function DiscoverChannelsPage() {
 
         try {
             // Use Perplexity AI-powered discovery (single system)
-            const data = await YouTube.unifiedSearch(query, 'perplexity');
+            const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&mode=perplexity`);
+            const data = await res.json();
 
-            console.log(data,
-                "data"
-            );
+            if (!res.ok) {
+                if (res.status === 402) {
+                    toast.warning(data.error || "Insufficient tokens. This search costs 5 tokens.");
+                } else if (res.status === 401) {
+                    toast.error("Please log in to use discovery.");
+                } else {
+                    toast.error(data.error || "Search failed");
+                }
+                setLoading(false);
+                return;
+            }
+
+            if (data.newBalance !== undefined) {
+                setBalance(data.newBalance);
+            }
 
             if (data && data.results) {
                 // Perplexity returns topics directly; fall back to extractTopics only if missing
