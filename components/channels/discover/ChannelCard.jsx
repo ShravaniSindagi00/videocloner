@@ -45,11 +45,14 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
             justifyContent: 'space-between',
             alignItems: 'flex-start',
             marginBottom: '1rem',
+            gap: '1rem',
         },
         avatarSection: {
             display: 'flex',
             gap: '1rem',
             alignItems: 'flex-start',
+            flex: 1,
+            minWidth: 0,
         },
         avatarWrapper: {
             position: 'relative',
@@ -77,18 +80,18 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
         },
         infoSection: {
             minWidth: 0,
+            flex: 1,
         },
         title: {
             fontWeight: 700,
             color: '#111827',
             fontSize: '1rem',
             marginBottom: '0.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
             overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
+            wordBreak: 'break-word',
         },
         verifiedIcon: {
             color: '#3b82f6',
@@ -249,10 +252,14 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
                     </div>
 
                     <div style={styles.infoSection}>
-                        <h3 style={styles.title}>
-                            {channel.name || channel.title}
-                            {channel.isVerified && <i className="fa-solid fa-circle-check" style={styles.verifiedIcon}></i>}
-                        </h3>
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                            <h3 style={styles.title}>
+                                {channel.name || channel.title}
+                            </h3>
+                            {channel.isVerified && (
+                                <i className="fa-solid fa-circle-check" style={{ ...styles.verifiedIcon, flexShrink: 0, marginTop: '0.25rem' }}></i>
+                            )}
+                        </div>
 
                         <div style={styles.statsRow}>
                             <span style={styles.statValue}>{formatNumber(channel.followers || channel.subscriberCount)}</span> {platform === 'youtube' ? 'subscribers' : 'followers'}

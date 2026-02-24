@@ -680,6 +680,44 @@ body {
   color: #6d28d9;
 }
 
+/* Search Form Styles */
+.search-form-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+}
+
+.search-form-container .bottom-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  color: #374151;
+  gap: 1rem;
+  min-height: 3rem;
+}
+
+/* Very Small Mobile: 300px - 500px */
+@media (max-width: 500px) {
+  .search-form-container {
+    gap: 1.25rem;
+  }
+
+  .search-form-container .bottom-section {
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+}
+
+/* Extra Small: ≤ 360px */
+@media (max-width: 360px) {
+  .search-form-container .bottom-section {
+    gap: 1.75rem;
+    margin-bottom: 2rem;
+  }
+}
+
 .search-channels {
   flex: 1;
   padding: 10px 16px;

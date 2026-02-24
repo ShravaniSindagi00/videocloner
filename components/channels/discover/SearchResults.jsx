@@ -326,7 +326,7 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
                             onMouseLeave={() => setResetButtonHovered(false)}
                             className="reset-filters-btn"
                             style={{
-                                color: resetButtonHovered ? '#1d4ed8' : '#2563eb',
+                                color: resetButtonHovered ? '#7c3aed' : '#9333ea',
                             }}
                         >
                             <i className="fa-solid fa-rotate-left"></i> Reset
@@ -353,7 +353,7 @@ export default function SearchResults({ results, query, setHasSearched, onAdd, o
                             alignItems: 'center',
                             gap: '0.5rem'
                         }}>
-                            Followers <i className="fa-solid fa-arrow-down-short-wide" style={{ color: '#3b82f6' }}></i>
+                            Followers <i className="fa-solid fa-arrow-down-short-wide" style={{ color: '#9333ea' }}></i>
                         </div>
                     </div>
                 </div>
