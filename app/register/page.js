@@ -18,12 +18,12 @@ const inputBase = {
   boxSizing: 'border-box',
 };
 const inputFocus = (e) => {
-  e.target.style.borderColor = '#2563eb';
+  e.target.style.border = '2px solid transparent';
+  e.target.style.background = 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #2563eb 0%, #7c3aed 100%) border-box';
   e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
-  e.target.style.background = 'white';
 };
 const inputBlur = (e) => {
-  e.target.style.borderColor = '#e5e7eb';
+  e.target.style.border = '2px solid #e5e7eb';
   e.target.style.boxShadow = 'none';
   e.target.style.background = '#f9fafb';
 };
@@ -281,7 +281,14 @@ function RegisterForm() {
 
       <p style={{ textAlign: 'center', marginTop: '28px', fontSize: '14px', color: '#6b7280' }}>
         Already have an account?{' '}
-        <Link href="/sign-in" style={{ color: '#2563eb', fontWeight: '600', textDecoration: 'none' }}>Sign in</Link>
+        <Link href="/sign-in" style={{ 
+          background: 'linear-gradient(135deg, #2563eb 0%, #7c3aed 100%)',
+          WebkitBackgroundClip: 'text',
+          WebkitTextFillColor: 'transparent',
+          backgroundClip: 'text',
+          fontWeight: '600', 
+          textDecoration: 'none' 
+        }}>Sign in</Link>
       </p>
     </>
   );
@@ -329,13 +336,23 @@ function RegisterForm() {
               style={{
                 width: '52px', height: '60px', textAlign: 'center',
                 fontSize: '24px', fontWeight: '700', color: '#111827',
-                border: `2px solid ${digit ? '#2563eb' : '#e5e7eb'}`,
+                border: digit ? '2px solid transparent' : '2px solid #e5e7eb',
                 borderRadius: '12px', outline: 'none',
-                background: digit ? '#eff6ff' : '#f9fafb',
+                background: digit ? 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #2563eb 0%, #7c3aed 100%) border-box' : '#f9fafb',
                 transition: 'border-color 0.2s, background 0.2s',
               }}
-              onFocus={e => { e.target.style.borderColor = '#2563eb'; e.target.style.boxShadow = '0 0 0 3px rgba(37,99,235,0.1)'; }}
-              onBlur={e => { e.target.style.boxShadow = 'none'; if (!digit) e.target.style.borderColor = '#e5e7eb'; }}
+              onFocus={e => { 
+                e.target.style.border = '2px solid transparent';
+                e.target.style.background = 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #2563eb 0%, #7c3aed 100%) border-box';
+                e.target.style.boxShadow = '0 0 0 3px rgba(37,99,235,0.1)'; 
+              }}
+              onBlur={e => { 
+                e.target.style.boxShadow = 'none'; 
+                if (!digit) {
+                  e.target.style.borderColor = '#e5e7eb';
+                  e.target.style.background = '#f9fafb';
+                }
+              }}
             />
           ))}
         </div>
@@ -351,8 +368,11 @@ function RegisterForm() {
             onClick={handleResend}
             disabled={resendCooldown > 0 || loading}
             style={{
-              background: 'none', border: 'none', padding: 0,
-              color: resendCooldown > 0 ? '#9ca3af' : '#2563eb',
+              background: resendCooldown > 0 ? 'none' : 'linear-gradient(135deg, #2563eb 0%, #7c3aed 100%)',
+              WebkitBackgroundClip: resendCooldown > 0 ? 'unset' : 'text',
+              WebkitTextFillColor: resendCooldown > 0 ? '#9ca3af' : 'transparent',
+              backgroundClip: resendCooldown > 0 ? 'unset' : 'text',
+              border: 'none', padding: 0,
               fontWeight: '600', fontSize: '14px',
               cursor: resendCooldown > 0 ? 'default' : 'pointer',
             }}

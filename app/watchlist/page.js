@@ -201,7 +201,7 @@ export default function WatchlistPage() {
         .wl-btn { transition: all 0.2s ease; }
         .wl-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
         .wl-btn-ghost:hover:not(:disabled) { background: #f5f5f5 !important; }
-        .wl-btn-primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(79,70,229,0.45) !important; }
+        .wl-btn-primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(124, 58, 237, 0.45) !important; }
         .wl-stat-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08) !important; }
         tr:hover td { background-color: #f9fafb; }
 
@@ -227,9 +227,9 @@ export default function WatchlistPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
               <div style={{
                 width: '38px', height: '38px', borderRadius: '10px',
-                background: 'linear-gradient(135deg, #4f46e5, #2563eb)',
+                background: 'linear-gradient(135deg, rgb(91, 33, 182) 0%, rgb(124, 58, 237) 100%)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                flexShrink: 0, boxShadow: '0 4px 12px rgba(79,70,229,0.3)'
+                flexShrink: 0, boxShadow: '0 4px 12px rgba(124, 58, 237, 0.3)'
               }}>
                 <i className="fa-solid fa-binoculars" style={{ color: 'white', fontSize: '16px' }}></i>
               </div>
@@ -316,10 +316,10 @@ export default function WatchlistPage() {
                 gap: '8px',
                 whiteSpace: 'nowrap',
                 boxSizing: 'border-box',
-                background: 'linear-gradient(135deg, #4f46e5, #2563eb)',
+                background: 'linear-gradient(135deg, rgb(91, 33, 182) 0%, rgb(124, 58, 237) 100%)',
                 color: 'white',
                 border: 'none',
-                boxShadow: '0 2px 8px rgba(79,70,229,0.35)',
+                boxShadow: '0 2px 8px rgba(124, 58, 237, 0.35)',
               }}
             >
               <i className="fa-solid fa-plus"></i>
@@ -356,10 +356,10 @@ export default function WatchlistPage() {
               }}>
                 <div style={{
                   width: '36px', height: '36px', borderRadius: '9px',
-                  background: bg, display: 'flex', alignItems: 'center',
+                  background: label === 'Tracked' ? '#f3e8ff' : bg, display: 'flex', alignItems: 'center',
                   justifyContent: 'center', fontSize: '15px', flexShrink: 0,
                 }}>
-                  <i className={icon} style={{ color: iconColor }}></i>
+                  <i className={icon} style={{ color: label === 'Tracked' ? '#7c3aed' : iconColor }}></i>
                 </div>
                 <div>
                   <div style={{ fontSize: '20px', fontWeight: '800', color: '#111827', lineHeight: 1 }}>{value}</div>
@@ -538,18 +538,18 @@ export default function WatchlistPage() {
               style={{
                 width: '80px',
                 height: '80px',
-                background: 'linear-gradient(135deg, #eff6ff, #eef2ff)',
+                background: 'linear-gradient(135deg, #f3e8ff, #faf5ff)',
                 borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 margin: '0 auto 20px',
-                boxShadow: '0 4px 16px rgba(79,70,229,0.12)',
+                boxShadow: '0 4px 16px rgba(124, 58, 237, 0.12)',
               }}
             >
               <i
                 className="fa-solid fa-binoculars"
-                style={{ fontSize: '32px', color: '#4f46e5' }}
+                style={{ fontSize: '32px', color: '#7c3aed' }}
               ></i>
             </div>
             <h3
@@ -583,14 +583,14 @@ export default function WatchlistPage() {
                   fontSize: '14px',
                   fontWeight: '700',
                   color: 'white',
-                  background: 'linear-gradient(135deg, #4f46e5, #2563eb)',
+                  background: 'linear-gradient(135deg, rgb(91, 33, 182) 0%, rgb(124, 58, 237) 100%)',
                   border: 'none',
                   borderRadius: '10px',
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '8px',
-                  boxShadow: '0 4px 12px rgba(79,70,229,0.35)',
+                  boxShadow: '0 4px 12px rgba(124, 58, 237, 0.35)',
                 }}
               >
                 <i className="fa-solid fa-plus"></i>

@@ -13,11 +13,11 @@ export default function Header() {
             </Link>
 
             <h1 className="text-3xl font-semibold mb-2 text-gray-900">
-                Channel Discovery
+                Creator Discovery
             </h1>
 
             <p className="text-gray-500">
-                Describe the content you want to make, and Sandcastles will create a watchlist with the best channels to use as inspiration
+                Describe the content you want to make, and Emulaince will create a watchlist with the best channels to use as inspiration
             </p>
         </div>
 

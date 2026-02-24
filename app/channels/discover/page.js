@@ -13,7 +13,6 @@ import useAuth from '@/hooks/useAuth';
 import Header from '@/components/channels/discover/Header';
 import SearchForm from '@/components/channels/discover/SearchForm';
 import SearchResults from '@/components/channels/discover/SearchResults';
-import NewsjackingRadar from '@/components/channels/discover/NewsjackingRadar';
 
 export default function DiscoverChannelsPage() {
     const router = useRouter();
@@ -416,7 +415,6 @@ export default function DiscoverChannelsPage() {
                 {!hasSearched ? (
                     <div className="discover-container">
                         <Header />
-                        <NewsjackingRadar onTopicClick={(topic) => { setQuery(topic); handleSearch(); }} />
                         <SearchForm
                             query={query}
                             setQuery={setQuery}

@@ -172,12 +172,12 @@ export default function SignInPage() {
                   background: '#f9fafb'
                 }}
                 onFocus={(e) => {
-                  e.target.style.borderColor = '#2563eb';
+                  e.target.style.border = '2px solid transparent';
+                  e.target.style.background = 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #2563eb 0%, #7c3aed 100%) border-box';
                   e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
-                  e.target.style.background = 'white';
                 }}
                 onBlur={(e) => {
-                  e.target.style.borderColor = '#e5e7eb';
+                  e.target.style.border = '2px solid #e5e7eb';
                   e.target.style.boxShadow = 'none';
                   e.target.style.background = '#f9fafb';
                 }}
@@ -205,7 +205,10 @@ export default function SignInPage() {
               </label>
               <a href="#" style={{
                 fontSize: '13px',
-                color: '#2563eb',
+                background: 'linear-gradient(135deg, #2563eb 0%, #7c3aed 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                backgroundClip: 'text',
                 textDecoration: 'none',
                 fontWeight: '500'
               }}>
@@ -232,12 +235,12 @@ export default function SignInPage() {
                   background: '#f9fafb'
                 }}
                 onFocus={(e) => {
-                  e.target.style.borderColor = '#2563eb';
+                  e.target.style.border = '2px solid transparent';
+                  e.target.style.background = 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #2563eb 0%, #7c3aed 100%) border-box';
                   e.target.style.boxShadow = '0 0 0 3px rgba(37, 99, 235, 0.1)';
-                  e.target.style.background = 'white';
                 }}
                 onBlur={(e) => {
-                  e.target.style.borderColor = '#e5e7eb';
+                  e.target.style.border = '2px solid #e5e7eb';
                   e.target.style.boxShadow = 'none';
                   e.target.style.background = '#f9fafb';
                 }}
@@ -377,7 +380,10 @@ export default function SignInPage() {
         }}>
           Don't have an account?{" "}
           <Link href="/register" style={{
-            color: '#2563eb',
+            background: 'linear-gradient(135deg, #2563eb 0%, #7c3aed 100%)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+            backgroundClip: 'text',
             fontWeight: '600',
             textDecoration: 'none'
           }}>

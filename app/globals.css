@@ -634,8 +634,8 @@ body {
 }
 
 .btn-discover {
-  height: 40px;
-  background: #5b21b6;
+  min-height: 40px;
+  background: linear-gradient(135deg, rgb(91, 33, 182) 0%, rgb(124, 58, 237) 100%);
   color: white;
   border: none;
   padding: var(--spacing-2) var(--spacing-6);
@@ -650,7 +650,7 @@ body {
 }
 
 .btn-discover:hover {
-  background: #6d28d9;
+  background: linear-gradient(135deg, rgb(109, 40, 217) 0%, rgb(139, 92, 246) 100%);
   transform: translateY(-2px);
 }
 
@@ -678,6 +678,44 @@ body {
   background: rgba(109, 40, 217, 0.08);
   border-color: #6d28d9;
   color: #6d28d9;
+}
+
+/* Search Form Styles */
+.search-form-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+}
+
+.search-form-container .bottom-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  color: #374151;
+  gap: 1rem;
+  min-height: 3rem;
+}
+
+/* Very Small Mobile: 300px - 500px */
+@media (max-width: 500px) {
+  .search-form-container {
+    gap: 1.25rem;
+  }
+
+  .search-form-container .bottom-section {
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+}
+
+/* Extra Small: ≤ 360px */
+@media (max-width: 360px) {
+  .search-form-container .bottom-section {
+    gap: 1.75rem;
+    margin-bottom: 2rem;
+  }
 }
 
 .search-channels {
