@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import Layout from '@/components/Layout'
 import useAuth from '@/hooks/useAuth'
 import { Storage } from '@/lib/storage'
@@ -31,6 +32,7 @@ export default function WatchlistPage() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
   const [pendingCreators, setPendingCreators] = useState([])
+  const [confirmDialog, setConfirmDialog] = useState({ open: false, id: null, name: '' })
 
   const { handleAddChannel: addChannelLogic, loading: addingChannel } = useAddChannel(() => {
     setShowAddModal(false);
@@ -108,13 +110,7 @@ export default function WatchlistPage() {
 
   const handleRemove = (id) => {
     const creator = creators.find((c) => c.id === id)
-    toast(`Remove ${creator?.name || 'competitor'}?`, {
-      description: 'Remove this channel from your watchlist?',
-      action: {
-        label: 'Remove',
-        onClick: () => executeRemove(id),
-      },
-    })
+    setConfirmDialog({ open: true, id, name: creator?.name || 'competitor' })
   }
 
   const executeRemove = async (id) => {
@@ -938,6 +934,18 @@ export default function WatchlistPage() {
         onClose={() => setShowAddModal(false)}
         onAddChannel={handleAddChannel}
         isAdding={addingChannel}
+      />
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        title={`Remove "${confirmDialog.name}" from watchlist?`}
+        description="Remove this channel from your watchlist?"
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+        confirmColor="#ef4444"
+        icon="fa-trash"
+        onConfirm={() => { setConfirmDialog({ open: false, id: null, name: '' }); executeRemove(confirmDialog.id); }}
+        onCancel={() => setConfirmDialog({ open: false, id: null, name: '' })}
       />
     </Layout>
   )

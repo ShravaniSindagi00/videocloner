@@ -7,12 +7,14 @@ import { Storage } from '@/lib/storage';
 import AudienceInsights from './AudienceInsights';
 import { SmartFeedContent } from '../feed/SmartFeedView';
 import { toast } from 'sonner';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 export default function ChannelAuditView({ initialTab = 'overview' }) {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const [disconnectDialog, setDisconnectDialog] = useState(false);
 
     useEffect(() => {
         fetchAuditData();
@@ -75,13 +77,7 @@ export default function ChannelAuditView({ initialTab = 'overview' }) {
     const [activeTab, setActiveTab] = useState(initialTab);
 
     const handleDisconnect = () => {
-        toast('Disconnect YouTube channel?', {
-            description: 'Are you sure you want to disconnect your YouTube channel? You will need to re-authenticate to see your audit data.',
-            action: {
-                label: 'Disconnect',
-                onClick: executeDisconnect
-            }
-        });
+        setDisconnectDialog(true);
     };
 
     const executeDisconnect = () => {
@@ -149,6 +145,7 @@ export default function ChannelAuditView({ initialTab = 'overview' }) {
     }
 
     return (
+        <>
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '40px 20px' }}>
 
             {/* Header */}
@@ -335,6 +332,18 @@ export default function ChannelAuditView({ initialTab = 'overview' }) {
                 <SmartFeedContent data={data} userVideos={data.videos} />
             )}
         </div>
+        <ConfirmDialog
+            open={disconnectDialog}
+            title="Disconnect YouTube channel?"
+            description="Are you sure you want to disconnect your YouTube channel? You will need to re-authenticate to see your audit data."
+            confirmLabel="Disconnect"
+            cancelLabel="Cancel"
+            confirmColor="#ef4444"
+            icon="fa-link-slash"
+            onConfirm={() => { setDisconnectDialog(false); executeDisconnect(); }}
+            onCancel={() => setDisconnectDialog(false)}
+        />
+        </>
     );
 }
 
