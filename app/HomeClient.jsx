@@ -238,15 +238,21 @@ export default function HomeClient() {
           // Check if any pending creators are now done syncing
           setPendingCreators(prev => {
             const creatorMap = new Map(formattedCreators.map(c => [c.id, c]));
+            const now = Date.now();
             return prev.filter(p => {
               // If it doesn't have a real ID yet, it's still resolving (placeholder state)
               if (!p.id || String(p.id).startsWith('temp-')) return true;
+
+              // Keep recently-added entries (< 15s) regardless of DB status
+              // This prevents a race condition where the polling fires before
+              // the POST to /api/creators has set sync_status='queued'
+              if (p.addedAt && (now - p.addedAt) < 15000) return true;
 
               const creator = creatorMap.get(p.id);
 
               // Keep in pending if:
               // 1. Not yet in creators list OR
-              // 2. In list but still syncing (using same logic as video page)
+              // 2. In list but still syncing
               if (!creator) return true;
 
               // Remove from pending if sync is complete
