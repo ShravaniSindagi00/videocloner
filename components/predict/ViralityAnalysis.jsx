@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platform, userId }) {
     const [expandedSections, setExpandedSections] = useState({
@@ -12,13 +12,25 @@ export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platf
     const [cachedResult, setCachedResult] = useState(null);
     const [checkingCache, setCheckingCache] = useState(false);
     const [cacheChecked, setCacheChecked] = useState(false);
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const analyzingRef = useRef(false);
 
-    // Reset cache state whenever the video changes
+    // Reset cache + analyzing state whenever the video changes
     useEffect(() => {
         setCachedResult(null);
         setCacheChecked(false);
         setCheckingCache(false);
+        setIsAnalyzing(false);
+        analyzingRef.current = false;
     }, [videoId]);
+
+    // When a result arrives (analysis done), release the lock
+    useEffect(() => {
+        if (result) {
+            setIsAnalyzing(false);
+            analyzingRef.current = false;
+        }
+    }, [result]);
 
     // If no result passed in, check the DB for existing cached analysis
     useEffect(() => {
@@ -108,25 +120,38 @@ export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platf
 
                 <div style={{ width: '100%', maxWidth: '320px' }}>
                     <button
-                        onClick={onRunAnalysis}
+                        disabled={isAnalyzing}
+                        onClick={() => {
+                            if (analyzingRef.current) return;
+                            analyzingRef.current = true;
+                            setIsAnalyzing(true);
+                            onRunAnalysis();
+                        }}
                         style={{
                             width: '100%',
                             padding: '14px 24px',
-                            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                            background: isAnalyzing
+                                ? 'linear-gradient(135deg, #a5b4fc 0%, #c4b5fd 100%)'
+                                : 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
                             color: 'white',
                             border: 'none',
                             borderRadius: '12px',
                             fontSize: '15px',
                             fontWeight: '700',
-                            cursor: 'pointer',
+                            cursor: isAnalyzing ? 'not-allowed' : 'pointer',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             gap: '10px',
-                            boxShadow: '0 4px 6px -1px rgba(99, 102, 241, 0.2)'
+                            boxShadow: '0 4px 6px -1px rgba(99, 102, 241, 0.2)',
+                            opacity: isAnalyzing ? 0.8 : 1,
+                            transition: 'all 0.2s'
                         }}
                     >
-                        <i className="fa-solid fa-bolt"></i> Start Deep Analysis
+                        {isAnalyzing
+                            ? <><i className="fa-solid fa-circle-notch fa-spin"></i> Analyzing…</>
+                            : <><i className="fa-solid fa-bolt"></i> Start Deep Analysis</>
+                        }
                     </button>
                     <p style={{
                         marginTop: '12px',

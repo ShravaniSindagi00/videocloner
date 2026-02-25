@@ -52,7 +52,7 @@ export default function Header({ video }) {
                     video.platform === 'instagram' ? <i className="fa-brands fa-instagram"></i> :
                         <i className="fa-brands fa-youtube" style={{ color: 'red' }}></i>}
           <span>{formatDate(video.publishedAt)}</span>
-          <Link href="/" style={linkStyle}>
+          <Link href="/video" style={linkStyle}>
             <i className="fa-solid fa-arrow-left"></i> Back
           </Link>
         </div>
