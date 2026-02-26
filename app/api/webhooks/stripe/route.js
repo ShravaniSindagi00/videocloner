@@ -145,7 +145,7 @@ async function handleCheckoutSessionCompleted(session) {
     }
 
     // 🔹 Log transaction
-    await supabase.from("token_transactions").insert({
+    await supabase.from("credit_transactions").insert({
         user_id: userId,
         action: "subscription_upgrade",
         amount: allowance,
@@ -281,7 +281,7 @@ async function handleInvoicePaid(invoice) {
     }
 
     // Log transaction
-    await supabase.from("token_transactions").insert({
+    await supabase.from("credit_transactions").insert({
         user_id: userId,
         action: "monthly_refill",
         amount: allowance,

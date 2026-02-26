@@ -150,16 +150,15 @@ export async function POST(req) {
 
         // Log the transaction (fire and forget)
         try {
-            await supabase.from('token_transactions').insert({
+            await supabase.from('credit_transactions').insert({
                 user_id: userId,
                 action,
                 amount: -cost,
-                balance_after: newBalance,
                 description: `Used ${cost} tokens for ${action}`,
                 created_at: new Date().toISOString()
             });
         } catch (logError) {
-            console.error('[Deduct] Failed to log token transaction:', logError);
+            console.error('[Deduct] Failed to log credit transaction:', logError);
         }
 
         return NextResponse.json({
