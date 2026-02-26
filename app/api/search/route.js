@@ -67,11 +67,10 @@ export async function GET(request) {
     const newBalance = updatedTokens?.balance ?? (currentBalance - SEARCH_COST);
 
     // Log transaction
-    await supabase.from('token_transactions').insert({
+    await supabase.from('credit_transactions').insert({
         user_id: userId,
         action: 'DISCOVERY_SEARCH',
         amount: -SEARCH_COST,
-        balance_after: newBalance,
         description: `Discovery search for "${query}" (mode: ${mode})`,
         created_at: new Date().toISOString()
     });

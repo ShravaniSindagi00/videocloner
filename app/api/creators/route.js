@@ -224,11 +224,10 @@ export async function POST(request) {
     const newBalance = updatedTokens?.balance ?? (currentBalance - ADD_CREATOR_COST);
 
     // Log transaction
-    await supabase.from('token_transactions').insert({
+    await supabase.from('credit_transactions').insert({
       user_id,
       action: 'ADD_CREATOR',
       amount: -ADD_CREATOR_COST,
-      balance_after: newBalance,
       description: `Added creator ${creatorId}`,
       created_at: new Date().toISOString()
     });
