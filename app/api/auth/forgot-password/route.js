@@ -33,6 +33,22 @@ export async function POST(req) {
       return NextResponse.json({ message: 'If an account exists, a reset link was sent.' });
     }
 
+    // Rate limiting: check for recent requests (same user, within last 9 mins)
+    const nineMinutesAgo = new Date(Date.now() - 9 * 60 * 1000).toISOString();
+    const { data: recentRequests } = await supabase
+      .from('password_resets')
+      .select('id')
+      .eq('user_id', user.id)
+      .gte('created_at', nineMinutesAgo)
+      .limit(1);
+
+    if (recentRequests && recentRequests.length > 0) {
+      return NextResponse.json(
+        { message: 'Please wait at least 10 minutes before requesting another reset link.' },
+        { status: 429 }
+      );
+    }
+
     // Generate raw token
     const rawToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = hashToken(rawToken);
