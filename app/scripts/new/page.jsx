@@ -744,7 +744,8 @@ export default function NewScriptPage() {
 
                             <div style={{ marginBottom: '16px' }}>
                                 <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
-                                    Script Source
+                                    Research Context{' '}
+                                    <span style={{ fontWeight: '400', color: '#9ca3af' }}>(optional)</span>
                                 </label>
                                 <textarea
                                     value={prompt}
