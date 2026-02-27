@@ -7,17 +7,38 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
     const [selectedWatchlist, setSelectedWatchlist] = useState('');
     const [isCreatingNew, setIsCreatingNew] = useState(false);
     const [newWatchlistName, setNewWatchlistName] = useState('');
+    const [dropdownOpen, setDropdownOpen] = useState(false);
 
     // Close on escape key
     useEffect(() => {
         const handleEsc = (e) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape') {
+                if (dropdownOpen) {
+                    setDropdownOpen(false);
+                } else {
+                    onClose();
+                }
+            }
         };
         if (isOpen) {
             window.addEventListener('keydown', handleEsc);
         }
         return () => window.removeEventListener('keydown', handleEsc);
-    }, [isOpen, onClose]);
+    }, [isOpen, onClose, dropdownOpen]);
+
+    // Close dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (dropdownOpen && !e.target.closest('.custom-dropdown')) {
+                setDropdownOpen(false);
+            }
+        };
+        
+        if (dropdownOpen) {
+            document.addEventListener('mousedown', handleClickOutside);
+        }
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [dropdownOpen]);
 
     if (!isOpen) return null;
 
@@ -104,11 +125,55 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
     };
 
     return (
-        <div style={styles.overlay} onClick={onClose}>
-            <div style={styles.modal} onClick={e => e.stopPropagation()}>
+        <>
+            <style jsx>{`
+                @keyframes fadeIn {
+                    from {
+                        opacity: 0;
+                        transform: scale(0.95);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: scale(1);
+                    }
+                }
+
+                @media (max-width: 767px) {
+                    .modal-responsive {
+                        margin: 8px !important;
+                        padding: 20px !important;
+                        maxWidth: calc(100vw - 16px) !important;
+                        borderRadius: 12px !important;
+                    }
+
+                    .modal-header-responsive {
+                        flexDirection: column !important;
+                        alignItems: flex-start !important;
+                        gap: 12px !important;
+                    }
+
+                    .modal-footer-responsive {
+                        flexDirection: column !important;
+                        gap: 10px !important;
+                    }
+
+                    .modal-footer-responsive button {
+                        width: 100% !important;
+                        justifyContent: center !important;
+                    }
+                }
+
+                @media (min-width: 768px) and (max-width: 1023px) {
+                    .modal-responsive {
+                        maxWidth: 500px !important;
+                    }
+                }
+            `}</style>
+            <div style={styles.overlay} onClick={onClose}>
+                <div className="modal-responsive" style={styles.modal} onClick={e => e.stopPropagation()}>
 
                 {/* Header Section */}
-                <div style={styles.header}>
+                <div className="modal-header-responsive" style={styles.header}>
                     <div style={styles.userInfo}>
                         <div style={styles.avatarContainer}>
                             <img
@@ -167,29 +232,129 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
                 <div style={styles.body}>
                     <label style={styles.label}>Add this channel to a watchlist:</label>
 
-                    <div style={styles.selectWrapper}>
-                        <select
-                            style={styles.select}
-                            value={selectedWatchlist}
-                            onChange={(e) => {
-                                const val = e.target.value;
-                                setSelectedWatchlist(val);
-                                if (val === 'NEW_WATCHLIST') {
-                                    setIsCreatingNew(true);
-                                } else {
-                                    setIsCreatingNew(false);
-                                }
+                    <div className="custom-dropdown" style={styles.selectWrapper}>
+                        <button
+                            type="button"
+                            style={{
+                                ...styles.select,
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                textAlign: 'left',
+                                border: dropdownOpen ? '1px solid #7c3aed' : '1px solid #e5e7eb',
+                                boxShadow: dropdownOpen ? '0 0 0 3px rgba(124, 58, 237, 0.1)' : 'none',
+                                transition: 'all 0.2s ease'
                             }}
+                            onClick={() => setDropdownOpen(!dropdownOpen)}
                         >
-                            <option value="" disabled>Select a watchlist</option>
-                            <option value="NEW_WATCHLIST" style={{ fontWeight: '600', color: '#4f46e5' }}>+ Create New Watchlist</option>
-                            {watchlists.map((wl, idx) => (
-                                <option key={idx} value={wl.id || wl}>{wl.name || wl}</option>
-                            ))}
-                        </select>
-                        <div style={styles.chevron}>
-                            <i className="fa-solid fa-chevron-down" style={{ fontSize: '10px', color: '#6b7280' }}></i>
-                        </div>
+                            <span style={{ 
+                                color: selectedWatchlist ? '#111827' : '#9ca3af',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap'
+                            }}>
+                                {selectedWatchlist 
+                                    ? (selectedWatchlist === 'NEW_WATCHLIST' 
+                                        ? '+ Create New Watchlist' 
+                                        : (watchlists.find(w => (w.id || w) === selectedWatchlist)?.name || selectedWatchlist))
+                                    : 'Select a watchlist'}
+                            </span>
+                            <i 
+                                className="fa-solid fa-chevron-down" 
+                                style={{ 
+                                    fontSize: '10px', 
+                                    color: '#6b7280',
+                                    transition: 'transform 0.2s ease',
+                                    transform: dropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                                    flexShrink: 0,
+                                    marginLeft: '8px'
+                                }}
+                            />
+                        </button>
+
+                        {dropdownOpen && (
+                            <div className="dropdown-responsive" style={styles.dropdown}>
+                                <div 
+                                    style={{...styles.dropdownItem, color: '#6d28d9', fontWeight: '600'}}
+                                    onClick={() => {
+                                        setSelectedWatchlist('NEW_WATCHLIST');
+                                        setIsCreatingNew(true);
+                                        setDropdownOpen(false);
+                                    }}
+                                    onMouseEnter={(e) => {
+                                        e.currentTarget.style.background = 'rgba(109, 40, 217, 0.1)';
+                                    }}
+                                    onMouseLeave={(e) => {
+                                        e.currentTarget.style.background = 'transparent';
+                                    }}
+                                >
+                                    <i className="fa-solid fa-plus" style={{ fontSize: '12px', marginRight: '8px' }} />
+                                    Create New Watchlist
+                                </div>
+                                
+                                {watchlists.length > 0 && (
+                                    <>
+                                        <div style={styles.dropdownDivider} />
+                                        {watchlists.map((wl, idx) => {
+                                            const watchlistId = wl.id || wl;
+                                            const watchlistName = wl.name || wl;
+                                            const isSelected = selectedWatchlist === watchlistId;
+                                            
+                                            return (
+                                                <div
+                                                    key={idx}
+                                                    style={{
+                                                        ...styles.dropdownItem,
+                                                        background: isSelected ? 'rgba(109, 40, 217, 0.1)' : 'transparent',
+                                                        fontWeight: isSelected ? '600' : '400',
+                                                        color: isSelected ? '#6d28d9' : '#111827'
+                                                    }}
+                                                    onClick={() => {
+                                                        setSelectedWatchlist(watchlistId);
+                                                        setIsCreatingNew(false);
+                                                        setDropdownOpen(false);
+                                                    }}
+                                                    onMouseEnter={(e) => {
+                                                        e.currentTarget.style.background = 'rgba(109, 40, 217, 0.1)';
+                                                    }}
+                                                    onMouseLeave={(e) => {
+                                                        e.currentTarget.style.background = isSelected ? 'rgba(109, 40, 217, 0.1)' : 'transparent';
+                                                    }}
+                                                >
+                                                    {watchlistName}
+                                                    {isSelected && (
+                                                        <i className="fa-solid fa-check" style={{ 
+                                                            fontSize: '12px', 
+                                                            color: '#6d28d9',
+                                                            marginLeft: 'auto',
+                                                            flexShrink: 0
+                                                        }} />
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </>
+                                )}
+                                
+                                {watchlists.length === 0 && (
+                                    <>
+                                        <div style={styles.dropdownDivider} />
+                                        <div style={{
+                                            ...styles.dropdownItem,
+                                            color: '#9ca3af',
+                                            cursor: 'default',
+                                            fontStyle: 'italic'
+                                        }}
+                                        onMouseEnter={(e) => {
+                                            e.currentTarget.style.background = 'transparent';
+                                        }}
+                                        >
+                                            No watchlists yet
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     {isCreatingNew && (
@@ -212,7 +377,7 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
                 </div>
 
                 {/* Footer Buttons */}
-                <div style={styles.footer}>
+                <div className="modal-footer-responsive" style={styles.footer}>
                     <button style={styles.exploreBtn} onClick={() => onExplore && onExplore(c)}>
                         <span style={styles.playIconCircle}>
                             <i className="fa-solid fa-play" style={{ fontSize: '8px', marginLeft: '1px' }}></i>
@@ -244,6 +409,7 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
 
             </div>
         </div>
+        </>
     );
 }
 
@@ -269,7 +435,11 @@ const styles = {
         maxWidth: '550px', // Looks wide in the screenshot
         boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-        animation: 'fadeIn 0.2s ease-out'
+        animation: 'fadeIn 0.2s ease-out',
+        margin: '16px',
+        maxHeight: 'calc(100vh - 32px)',
+        overflowY: 'auto',
+        boxSizing: 'border-box'
     },
     header: {
         display: 'flex',
@@ -350,6 +520,35 @@ const styles = {
         backgroundColor: 'white',
         outline: 'none',
         cursor: 'pointer'
+    },
+    dropdown: {
+        position: 'absolute',
+        top: 'calc(100% + 4px)',
+        left: 0,
+        right: 0,
+        backgroundColor: 'white',
+        border: '1px solid #e5e7eb',
+        borderRadius: '8px',
+        boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
+        zIndex: 1000,
+        animation: 'fadeIn 0.15s ease-out',
+        padding: '6px 0'
+    },
+    dropdownItem: {
+        padding: '10px 16px',
+        fontSize: '14px',
+        color: '#111827',
+        cursor: 'pointer',
+        transition: 'all 0.15s ease',
+        display: 'flex',
+        alignItems: 'center',
+        borderRadius: '0',
+        margin: '0'
+    },
+    dropdownDivider: {
+        height: '1px',
+        background: '#e5e7eb',
+        margin: '6px 0'
     },
     chevron: {
         position: 'absolute',
