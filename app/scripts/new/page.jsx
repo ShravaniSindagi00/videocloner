@@ -744,12 +744,13 @@ export default function NewScriptPage() {
 
                             <div style={{ marginBottom: '16px' }}>
                                 <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#4b5563', marginBottom: '8px' }}>
-                                    Script Source
+                                    Research Context{' '}
+                                    <span style={{ fontWeight: '400', color: '#9ca3af' }}>(optional)</span>
                                 </label>
                                 <textarea
                                     value={prompt}
                                     onChange={(e) => setPrompt(e.target.value)}
-                                    placeholder="Paste a transcript or specific instructions here..."
+                                    placeholder="Search instructions (e.g. 'find what people say about Samsung S26 Ultra privacy screen'), paste a transcript, or leave blank to auto-search the web..."
                                     disabled={completedSteps.topic}
                                     style={{
                                         width: '100%',

@@ -1,10 +1,20 @@
 import { NextResponse } from 'next/server';
 import { perplexity } from '@/lib/perplexity';
-import { AIAgent } from '@/lib/ai-agent';
 
 /**
  * POST /api/ai/research
- * Researches a topic using Perplexity API OR extracts insights from a prompt using Gemini
+ * Always uses Perplexity sonar-pro for web-grounded research.
+ *
+ * The "Script Source" field (prompt) is treated as optional CONTEXT, not a branch switch:
+ *  - Empty prompt       → plain topic search via Perplexity
+ *  - Short prompt ≤ 500 chars (search instruction, question, key phrases)
+ *                       → appended directly to the search query so Perplexity uses it as intent
+ *  - Long prompt > 500 chars (pasted transcript, article, remix content)
+ *                       → only a 200-char teaser is appended as a hint;
+ *                         we don't want Perplexity to analyze a transcript instead of searching the web
+ *
+ * This approach eliminates the previous Gemini extraction branch, which had no web access
+ * and hallucinated facts when given a search instruction instead of actual content.
  */
 export async function POST(req) {
   try {
@@ -17,72 +27,39 @@ export async function POST(req) {
       );
     }
 
-    // If a prompt is provided, use Gemini to extract insights
-    if (prompt && prompt.trim().length > 0) {
-      console.log('Research API: Using Gemini to extract insights from prompt');
-      const systemPrompt = `You are an expert content researcher specializing in viral video briefings. Your task is to analyze the provided CONTENT and extract key research insights for high-retention video scripts as a structured JSON object.
-            
-            CATEGORIZE THE TOPIC:
-            - Technical/Business: Focus on Stats, Use Cases, Misconceptions.
-            - Creative: Focus on Examples, Techniques, Common Mistakes.
-            - Historical: Focus on Timeline, Lasting Impact.
-            
-            CRITICAL: Generate in ${language}. RETURN ONLY VALID JSON.
-            Structure:
-            {
-              "topicType": "technical" | "creative" | "historical" | "business",
-              "summary": {
-                "bigIdea": "One-sentence core insight",
-                "whyNow": "Summary of importance",
-                "targetRelevance": "Why audience should care"
-              },
-              "keyFacts": [{ "title": "Fact", "description": "Desc", "analogy": "Comparison", "shockScore": 1-10, "visualCue": "How to show on screen", "source": "Source" }],
-              "viralAngles": [{ "hookIdea": "Title/Hook", "strategy": "Retention strategy", "shockScore": 8-10, "platform": "Platform" }],
-              
-              "stats": [], "keyContext": [], "timeline": [],
-              "techniques": [], "examples": [], "commonMistakes": [],
-              "misconceptions": [], "eli5": "", "realWorldCases": [], "contrastMoments": [], "lastingImpact": "", "platformNotes": { "tiktok": "", "youtube": "", "instagram": "" }
-            }`;
+    const cleanTopic = topic.trim();
+    const cleanPrompt = prompt?.trim() ?? '';
 
-      const userPrompt = `TOPIC: ${topic}\n\nCONTENT TO ANALYZE:\n${prompt}`;
+    // Build the search query that Perplexity will receive as the user message
+    let searchQuery = cleanTopic;
 
-      const result = await AIAgent.generate({
-        systemPrompt,
-        userPrompt,
-        temperature: 0.1
-      });
-
-      // Clean the result and parse JSON
-      let parsedData;
-      try {
-        const jsonMatch = result.match(/\{[\s\S]*\}/);
-        const jsonStr = jsonMatch ? jsonMatch[0] : result;
-        parsedData = JSON.parse(jsonStr);
-      } catch (e) {
-        console.error('Gemini extraction parse error:', e);
-        parsedData = { summary: result, howItWorks: "Unable to parse structure" };
+    if (cleanPrompt.length > 0) {
+      if (cleanPrompt.length <= 500) {
+        // Short context: a search instruction, question, or key phrases.
+        // Append in full so Perplexity uses it as research intent.
+        console.log('[Research API] Short context provided — appending to Perplexity query.');
+        searchQuery = `${cleanTopic}\n\nResearch Context / Instructions from user:\n${cleanPrompt}`;
+      } else {
+        // Long context: likely a pasted transcript or remix content.
+        // Only attach the first 200 chars as a topical hint — don't confuse Perplexity
+        // by asking it to "search" the content of an entire article.
+        const hint = cleanPrompt.substring(0, 200).replace(/\n/g, ' ').trim();
+        console.log(`[Research API] Long context (${cleanPrompt.length} chars) — using 200-char hint with Perplexity query.`);
+        searchQuery = `${cleanTopic}\n\nTopical hint from user context: "${hint}..."`;
       }
-
-      return NextResponse.json({
-        success: true,
-        data: {
-          summary: parsedData,
-          citations: [],
-          topic: topic.trim(),
-          source: 'gemini_extraction'
-        }
-      });
+    } else {
+      console.log('[Research API] No additional context — plain Perplexity search.');
     }
 
-    // Use Perplexity for real web research
-    const result = await perplexity.research(topic.trim(), language);
+    // Always use Perplexity sonar-pro for web-grounded, citation-backed research
+    const result = await perplexity.research(searchQuery, language);
 
     return NextResponse.json({
       success: true,
       data: {
         summary: result.summary,
         citations: result.citations || [],
-        topic: topic.trim(),
+        topic: cleanTopic,
         source: 'perplexity_research'
       }
     });
