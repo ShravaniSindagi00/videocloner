@@ -4,7 +4,7 @@ import { verifyToken } from '@/lib/auth';
 export async function middleware(request) {
   const { pathname } = request.nextUrl;
 
-  const publicPages = ['/sign-in', '/register'];
+  const publicPages = ['/sign-in', '/register', '/forgot-password'];
 
   const publicApiRoutes = [
     '/api/auth/login',
@@ -14,10 +14,12 @@ export async function middleware(request) {
     '/api/auth/send-otp',
     '/api/auth/verify-otp',
     '/api/health',
-    '/api/webhooks/stripe'
+    '/api/webhooks/stripe',
+    '/api/auth/forgot-password',
+    '/api/auth/reset-password'
   ];
 
-  const isPublicPage = publicPages.includes(pathname);
+  const isPublicPage = publicPages.includes(pathname) || pathname.startsWith('/reset-password');
   // const isPublicApi = publicApiRoutes.includes(pathname);
   const isPublicApi = publicApiRoutes.some(route =>
     pathname.startsWith(route)
