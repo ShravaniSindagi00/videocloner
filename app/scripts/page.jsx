@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
 
@@ -10,7 +10,9 @@ export default function ScriptsPage() {
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [filterType, setFilterType] = useState('all');
+    const [dropdownOpen, setDropdownOpen] = useState(false);
     const [skeletonRows, setSkeletonRows] = useState(3); // Default for SSR/hydration
+    const dropdownRef = useRef(null);
 
     useEffect(() => {
         // Immediately update skeleton from localStorage (before fetch)
@@ -27,6 +29,20 @@ export default function ScriptsPage() {
             fetchScripts();
         }, 0);
     }, []);
+
+    // Close dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+                setDropdownOpen(false);
+            }
+        };
+        
+        if (dropdownOpen) {
+            document.addEventListener('mousedown', handleClickOutside);
+        }
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [dropdownOpen]);
 
     const fetchScripts = async () => {
         try {
@@ -80,8 +96,8 @@ export default function ScriptsPage() {
                 </div>
 
                 {/* Search & Filter Bar */}
-                <div style={{ display: 'flex', gap: '12px', marginBottom: '24px', alignItems: 'center' }}>
-                    <div style={{ flex: 1, position: 'relative' }}>
+                <div className="scripts-filter-bar" style={{ marginBottom: '24px' }}>
+                    <div style={{ position: 'relative' }}>
                         <input
                             type="text"
                             value={searchQuery}
@@ -93,27 +109,109 @@ export default function ScriptsPage() {
                                 fontSize: '14px',
                                 border: '1px solid #e5e7eb',
                                 borderRadius: '8px',
-                                outline: 'none'
+                                outline: 'none',
+                                boxSizing: 'border-box'
                             }}
                         />
                     </div>
-                    <select
-                        value={filterType}
-                        onChange={(e) => setFilterType(e.target.value)}
-                        style={{
-                            padding: '10px 16px',
-                            fontSize: '14px',
-                            border: '1px solid #e5e7eb',
-                            borderRadius: '8px',
-                            outline: 'none',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        <option value="all">All Types</option>
-                        <option value="original">Original</option>
-                        <option value="remix">Remix</option>
-                        <option value="finisher">Finisher</option>
-                    </select>
+                    
+                    {/* Custom Dropdown */}
+                    <div ref={dropdownRef} style={{ position: 'relative' }}>
+                        <button
+                            type="button"
+                            onClick={() => setDropdownOpen(!dropdownOpen)}
+                            style={{
+                                padding: '10px 16px',
+                                fontSize: '14px',
+                                border: dropdownOpen ? '1px solid #7c3aed' : '1px solid #e5e7eb',
+                                borderRadius: '8px',
+                                outline: 'none',
+                                cursor: 'pointer',
+                                background: 'white',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '12px',
+                                minWidth: '130px',
+                                whiteSpace: 'nowrap',
+                                boxShadow: dropdownOpen ? '0 0 0 3px rgba(124, 58, 237, 0.1)' : 'none',
+                                transition: 'all 0.2s ease',
+                                color: '#111827',
+                                fontWeight: '500'
+                            }}
+                        >
+                            <span>{filterType === 'all' ? 'All Types' : filterType.charAt(0).toUpperCase() + filterType.slice(1)}</span>
+                            <i 
+                                className="fa-solid fa-chevron-down" 
+                                style={{ 
+                                    fontSize: '10px',
+                                    transition: 'transform 0.2s ease',
+                                    transform: dropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                                    flexShrink: 0
+                                }}
+                            />
+                        </button>
+
+                        {dropdownOpen && (
+                            <div style={{
+                                position: 'absolute',
+                                top: 'calc(100% + 4px)',
+                                left: 0,
+                                minWidth: '100%',
+                                backgroundColor: 'white',
+                                border: '1px solid #e5e7eb',
+                                borderRadius: '8px',
+                                boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
+                                zIndex: 1000,
+                                padding: '6px 0',
+                                animation: 'fadeIn 0.15s ease-out',
+                                whiteSpace: 'nowrap'
+                            }}>
+                                {[
+                                    { value: 'all', label: 'All Types' },
+                                    { value: 'original', label: 'Original' },
+                                    { value: 'remix', label: 'Remix' },
+                                    { value: 'finisher', label: 'Finisher' }
+                                ].map((option) => (
+                                    <div
+                                        key={option.value}
+                                        onClick={() => {
+                                            setFilterType(option.value);
+                                            setDropdownOpen(false);
+                                        }}
+                                        style={{
+                                            padding: '10px 16px',
+                                            fontSize: '14px',
+                                            color: filterType === option.value ? '#6d28d9' : '#111827',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.15s ease',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            background: filterType === option.value ? 'rgba(109, 40, 217, 0.1)' : 'transparent',
+                                            fontWeight: filterType === option.value ? '600' : '400'
+                                        }}
+                                        onMouseEnter={(e) => {
+                                            e.currentTarget.style.background = 'rgba(109, 40, 217, 0.1)';
+                                        }}
+                                        onMouseLeave={(e) => {
+                                            e.currentTarget.style.background = filterType === option.value ? 'rgba(109, 40, 217, 0.1)' : 'transparent';
+                                        }}
+                                    >
+                                        {option.label}
+                                        {filterType === option.value && (
+                                            <i className="fa-solid fa-check" style={{ 
+                                                fontSize: '12px', 
+                                                color: '#6d28d9',
+                                                flexShrink: 0
+                                            }} />
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
                     <button
                         onClick={() => router.push('/scripts/new')}
                         style={{
@@ -125,7 +223,8 @@ export default function ScriptsPage() {
                             border: 'none',
                             borderRadius: '8px',
                             cursor: 'pointer',
-                            transition: 'all 0.2s'
+                            transition: 'all 0.2s',
+                            whiteSpace: 'nowrap'
                         }}
                         onMouseEnter={(e) => e.currentTarget.style.background = '#1f2937'}
                         onMouseLeave={(e) => e.currentTarget.style.background = '#111827'}
@@ -133,6 +232,19 @@ export default function ScriptsPage() {
                         New Script
                     </button>
                 </div>
+
+                <style jsx>{`
+                    @keyframes fadeIn {
+                        from {
+                            opacity: 0;
+                            transform: scale(0.95);
+                        }
+                        to {
+                            opacity: 1;
+                            transform: scale(1);
+                        }
+                    }
+                `}</style>
 
                 {/* Scripts Table */}
                 {loading ? (
