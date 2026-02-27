@@ -411,9 +411,9 @@ export default function BillingPage() {
                     <section>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                             <h2 style={{ fontSize: '24px', fontWeight: 700, color: '#111827' }}>Transaction History</h2>
-                            <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '13px' }}>
+                            {/* <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '13px' }}>
                                 <i className="fa-solid fa-download" /> Download Invoices
-                            </button>
+                            </button> */}
                         </div>
                         <div style={{ background: 'white', borderRadius: '12px', border: '1px solid #e5e7eb', overflow: 'hidden' }}>
                             {transactions.length > 0 ? (
