@@ -544,7 +544,7 @@ body {
 }
 
 .action-card:hover {
-  border-color: var(--color-primary-500);
+  border-color: #8b5cf6;
   box-shadow: var(--shadow-lg);
   transform: translateY(-2px);
 }
