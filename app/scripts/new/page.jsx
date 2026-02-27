@@ -750,7 +750,7 @@ export default function NewScriptPage() {
                                 <textarea
                                     value={prompt}
                                     onChange={(e) => setPrompt(e.target.value)}
-                                    placeholder="Search instructions (e.g. 'find what people say about Samsung S26 Ultra privacy screen'), paste a transcript, or leave blank to auto-search the web..."
+                                    placeholder="Paste a transcript or specific instructions here..."
                                     disabled={completedSteps.topic}
                                     style={{
                                         width: '100%',
