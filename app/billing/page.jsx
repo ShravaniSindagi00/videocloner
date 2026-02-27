@@ -384,14 +384,24 @@ export default function BillingPage() {
                                             </li>
                                         ))}
                                     </ul>
-                                    <button
-                                        className={plan.current ? 'btn-secondary' : 'btn-discover'}
-                                        disabled={plan.current}
-                                        onClick={() => !plan.current && handleUpgrade(plan.name, plan.price)}
-                                        style={{ width: '100%', justifyContent: 'center' }}
-                                    >
-                                        {plan.current ? 'Current Plan' : 'Upgrade Now'}
-                                    </button>
+                                    {plan.name !== 'Free' ? (
+                                        <button
+                                            className={plan.current ? 'btn-secondary' : 'btn-discover'}
+                                            disabled={plan.current}
+                                            onClick={() => !plan.current && handleUpgrade(plan.name, plan.price)}
+                                            style={{ width: '100%', justifyContent: 'center' }}
+                                        >
+                                            {plan.current ? 'Current Plan' : 'Upgrade Now'}
+                                        </button>
+                                    ) : plan.current ? (
+                                        <button
+                                            className='btn-secondary'
+                                            disabled={true}
+                                            style={{ width: '100%', justifyContent: 'center' }}
+                                        >
+                                            Current Plan
+                                        </button>
+                                    ) : null}
                                 </motion.div>
                             ))}
                         </div>
