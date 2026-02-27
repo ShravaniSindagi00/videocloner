@@ -200,6 +200,7 @@ function NavigationContent({
 
     const routes = {
       'new-chat': '/new-chat',
+      videos: '/video',
       scripts: '/scripts',
       watchlist: '/watchlist',
       'my-social': '/my-social',
@@ -230,6 +231,7 @@ function NavigationContent({
 
     const routeMap = {
       'new-chat': '/new-chat',
+      videos: '/video',
       channels: '/channels',
       scripts: '/scripts',
       watchlist: '/watchlist',
