@@ -34,7 +34,7 @@ export default function CreatorModal({ isOpen, onClose, creator, watchlists = []
         c.platform === 'youtube' ? 'fa-youtube' : 'fa-instagram';
 
     // Platform colors for the icon badge
-    const platformColor = c.platform === 'tiktok' ? '#000000' :
+    const platformColor = c.platform === 'tiktok' ? '#ff0000' :
         c.platform === 'youtube' ? '#ff0000' : '#E1306C'; // Instagram gradient approximation usually pinkish
 
     const sanitizeUsername = (username) => {
