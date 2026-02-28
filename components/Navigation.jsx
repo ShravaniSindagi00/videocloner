@@ -235,12 +235,14 @@ function NavigationContent({
       watchlist: '/watchlist',
       'my-social': '/my-social',
       'my-style': '/my-style',
+      referrals: '/referrals',
       calendar: '/calendar',
       predict: '/predict',
       drafts: '/drafts',
       feeds: '/feeds',
       'brand-kit': '/brand-kit',
       'blueprint-studio': '/blueprint-studio',
+      transcripts: '/transcripts',
       billing: '/billing',
     }
 
