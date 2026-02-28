@@ -455,7 +455,17 @@ export default function Channels({
                         {c.platform === 'tiktok' ? (
                           <i className="fa-brands fa-tiktok"></i>
                         ) : c.platform === 'instagram' ? (
-                          <i className="fa-brands fa-instagram"></i>
+                          <div style={{
+                            width: '100%',
+                            height: '100%',
+                            borderRadius: '50%',
+                            background: 'radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                          }}>
+                            <i className="fa-brands fa-instagram" style={{ color: 'white', fontSize: '10px' }}></i>
+                          </div>
                         ) : (
                           <i className="fa-brands fa-youtube"></i>
                         )}
