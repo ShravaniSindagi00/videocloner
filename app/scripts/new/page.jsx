@@ -121,7 +121,7 @@ export default function NewScriptPage() {
 
         try {
             // Deduct tokens for research BEFORE making the AI call
-            const deductResult = await deductTokens('SCRIPT_RESEARCH');
+            const deductResult = await deductTokens('SCRIPT_RESEARCH', { title: topic.trim() });
             if (!deductResult.success) {
                 if (deductResult.error === 'Insufficient tokens') {
                     setTokenModal({ action: 'Research', cost: TOKEN_COSTS.SCRIPT_RESEARCH, available: deductResult.available ?? 0 });
@@ -191,7 +191,7 @@ export default function NewScriptPage() {
 
         try {
             // Deduct tokens for hook generation BEFORE making the AI call
-            const deductResult = await deductTokens('GENERATE_HOOK');
+            const deductResult = await deductTokens('GENERATE_HOOK', { title: topic.trim() });
             if (!deductResult.success) {
                 if (deductResult.error === 'Insufficient tokens') {
                     setTokenModal({ action: 'Hook Generation', cost: TOKEN_COSTS.GENERATE_HOOK, available: deductResult.available ?? 0 });
@@ -283,7 +283,7 @@ export default function NewScriptPage() {
 
         try {
             // Deduct tokens for script generation BEFORE making the AI call
-            const deductResult = await deductTokens('SCRIPT_GENERATE');
+            const deductResult = await deductTokens('SCRIPT_GENERATE', { title: topic.trim() });
             if (!deductResult.success) {
                 if (deductResult.error === 'Insufficient tokens') {
                     setTokenModal({ action: 'Script Generation', cost: TOKEN_COSTS.SCRIPT_GENERATE, available: deductResult.available ?? 0 });

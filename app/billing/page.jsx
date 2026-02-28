@@ -198,6 +198,50 @@ export default function BillingPage() {
         )
     }
 
+    // Approach 3 – Hybrid: nice labels + metadata context where available
+    const ACTION_LABELS = {
+        ANALYSE_VIDEO: 'Video Analysis',
+        DISCOVERY_SEARCH: 'Discovery Search',
+        SCRIPT_GENERATE: 'Script Generated',
+        SCRIPT_RESEARCH: 'Script Research',
+        GENERATE_HOOK: 'Hook Generated',
+        HOOK_FLOW: 'Hook & Flow Analysis',
+        ADD_CREATOR: 'Channel Added',
+        SUBSCRIPTION: 'Subscription',
+        REFILL: 'Credit Refill',
+        PURCHASE: 'Credit Purchase',
+    }
+
+    // Actions where metadata.title is the meaningful subtitle
+    const TITLE_METADATA_ACTIONS = new Set([
+        'ANALYSE_VIDEO', 'HOOK_FLOW', 'SCRIPT_GENERATE', 'SCRIPT_RESEARCH', 'GENERATE_HOOK'
+    ])
+
+    const getActionDisplay = (tx) => {
+        const label = ACTION_LABELS[tx.action] ?? tx.action.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+
+        // Build subtitle from metadata when available
+        let subtitle = ''
+        if (tx.action === 'ADD_CREATOR' && tx.metadata?.name) {
+            subtitle = tx.metadata.name
+            if (tx.metadata.platform) {
+                subtitle += ` (${tx.metadata.platform.charAt(0).toUpperCase() + tx.metadata.platform.slice(1)})`
+            }
+        } else if (TITLE_METADATA_ACTIONS.has(tx.action) && tx.metadata?.title) {
+            subtitle = tx.metadata.title
+        } else if (tx.action === 'DISCOVERY_SEARCH' && tx.metadata?.query) {
+            subtitle = tx.metadata.query
+        } else if (tx.description && !/^Used \d+ tokens? for /i.test(tx.description)) {
+            // Skip the generic "Used N tokens for ACTION" auto-description
+            subtitle = tx.description
+        }
+
+        // Strip any trailing "(mode: ...)" noise from stored descriptions
+        subtitle = subtitle.replace(/\s*\(mode:[^)]*\)/gi, '').trim()
+
+        return { label, subtitle }
+    }
+
     const plans = [
         {
             name: 'Free',
@@ -384,14 +428,24 @@ export default function BillingPage() {
                                             </li>
                                         ))}
                                     </ul>
-                                    <button
-                                        className={plan.current ? 'btn-secondary' : 'btn-discover'}
-                                        disabled={plan.current}
-                                        onClick={() => !plan.current && handleUpgrade(plan.name, plan.price)}
-                                        style={{ width: '100%', justifyContent: 'center' }}
-                                    >
-                                        {plan.current ? 'Current Plan' : 'Upgrade Now'}
-                                    </button>
+                                    {plan.name !== 'Free' ? (
+                                        <button
+                                            className={plan.current ? 'btn-secondary' : 'btn-discover'}
+                                            disabled={plan.current}
+                                            onClick={() => !plan.current && handleUpgrade(plan.name, plan.price)}
+                                            style={{ width: '100%', justifyContent: 'center' }}
+                                        >
+                                            {plan.current ? 'Current Plan' : 'Upgrade Now'}
+                                        </button>
+                                    ) : plan.current ? (
+                                        <button
+                                            className='btn-secondary'
+                                            disabled={true}
+                                            style={{ width: '100%', justifyContent: 'center' }}
+                                        >
+                                            Current Plan
+                                        </button>
+                                    ) : null}
                                 </motion.div>
                             ))}
                         </div>
@@ -401,9 +455,9 @@ export default function BillingPage() {
                     <section>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                             <h2 style={{ fontSize: '24px', fontWeight: 700, color: '#111827' }}>Transaction History</h2>
-                            <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '13px' }}>
+                            {/* <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '13px' }}>
                                 <i className="fa-solid fa-download" /> Download Invoices
-                            </button>
+                            </button> */}
                         </div>
                         <div style={{ background: 'white', borderRadius: '12px', border: '1px solid #e5e7eb', overflow: 'hidden' }}>
                             {transactions.length > 0 ? (
@@ -423,8 +477,19 @@ export default function BillingPage() {
                                                     {new Date(tx.created_at).toLocaleDateString()}
                                                 </td>
                                                 <td style={{ padding: '16px', fontSize: '14px', color: '#111827' }}>
-                                                    <div style={{ fontWeight: 500 }}>{tx.action.replace('_', ' ').charAt(0).toUpperCase() + tx.action.replace('_', ' ').slice(1)}</div>
-                                                    <div style={{ fontSize: '12px', color: '#6b7280' }}>{tx.description}</div>
+                                                    {(() => {
+                                                        const { label, subtitle } = getActionDisplay(tx)
+                                                        return (
+                                                            <>
+                                                                <div style={{ fontWeight: 500 }}>{label}</div>
+                                                                {subtitle && (
+                                                                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>
+                                                                        {subtitle}
+                                                                    </div>
+                                                                )}
+                                                            </>
+                                                        )
+                                                    })()}
                                                 </td>
                                                 <td style={{ padding: '16px', fontSize: '14px', fontWeight: 600, color: tx.amount < 0 ? '#ef4444' : '#10b981' }}>
                                                     {tx.amount > 0 ? '+' : ''}{tx.amount} Credits
