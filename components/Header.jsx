@@ -72,8 +72,8 @@ export default function Header({ video }) {
           <div style={channelInfoStyle}>
             <img
               src={
-                (video.platform === 'tiktok' || video.platform === 'instagram') && video.channelAvatar
-                  ? (video.channelAvatar.includes('cloudinary.com') || video.channelAvatar.includes('r2.dev') || video.channelAvatar.includes('cdn.emulaince.com') ? video.channelAvatar : `/api/image-proxy?url=${encodeURIComponent(video.channelAvatar)}`)
+                video.channelAvatar && (video.platform === 'tiktok' || video.platform === 'instagram')
+                  ? `/api/image-proxy?url=${encodeURIComponent(video.channelAvatar)}`
                   : (video.channelAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(video.channelTitle)}&background=random`)
               }
               alt=""
