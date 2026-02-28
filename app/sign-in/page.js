@@ -203,7 +203,7 @@ export default function SignInPage() {
               }}>
                 Password
               </label>
-              <a href="#" style={{
+              <a href="/forgot-password" style={{
                 fontSize: '13px',
                 background: 'linear-gradient(135deg, #2563eb 0%, #7c3aed 100%)',
                 WebkitBackgroundClip: 'text',
