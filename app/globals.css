@@ -4060,3 +4060,33 @@ body {
     box-sizing: border-box;
   }
 }
+
+/* Scripts Page Filter Bar */
+.scripts-filter-bar {
+  display: grid !important;
+  grid-template-columns: 1fr auto auto !important;
+  gap: 12px !important;
+  align-items: center !important;
+}
+
+@media (max-width: 400px) {
+  .scripts-filter-bar {
+    gap: 6px !important;
+    grid-template-columns: 1fr auto auto !important;
+  }
+  
+  .scripts-filter-bar input {
+    min-width: 0 !important;
+    font-size: 13px !important;
+  }
+  
+  .scripts-filter-bar button {
+    padding: 10px 12px !important;
+    font-size: 12px !important;
+    white-space: nowrap !important;
+  }
+  
+  .scripts-filter-bar > div:first-child {
+    min-width: 0 !important;
+  }
+}
