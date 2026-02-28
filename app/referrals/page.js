@@ -45,13 +45,15 @@ export default function ReferralsPage() {
         return (
             <Layout currentView="referrals">
                 <div style={{ maxWidth: '800px', margin: '0 auto', padding: '2rem' }}>
-                    {/* Header Skeleton */}
+                    {/* Header - Always Show */}
                     <div style={{ marginBottom: '2rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
-                            <Skeleton variant="circular" width={28} height={28} />
-                            <Skeleton variant="text" width="35%" height={36} />
-                        </div>
-                        <Skeleton variant="text" width="55%" height={22} />
+                        <h1 style={{ fontSize: '28px', fontWeight: '700', color: '#111827', marginBottom: '8px' }}>
+                            <i className="fa-solid fa-gift" style={{ color: '#f59e0b', marginRight: '12px' }}></i>
+                            Referral Program
+                        </h1>
+                        <p style={{ color: '#6b7280', fontSize: '15px' }}>
+                            Share your link and earn <strong>25 credits</strong> for every friend who joins.
+                        </p>
                     </div>
                     
                     {/* Referral Card Skeleton */}
