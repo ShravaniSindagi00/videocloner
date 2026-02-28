@@ -96,7 +96,13 @@ export default function ScriptsPage() {
                 </div>
 
                 {/* Search & Filter Bar */}
-                <div className="scripts-filter-bar" style={{ marginBottom: '24px' }}>
+                <div className="scripts-filter-bar" style={{ 
+                    marginBottom: '24px',
+                    display: 'grid',
+                    gridTemplateColumns: '1fr auto auto',
+                    gap: '12px',
+                    alignItems: 'center'
+                }}>
                     <div style={{ position: 'relative' }}>
                         <input
                             type="text"
