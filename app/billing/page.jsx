@@ -433,8 +433,12 @@ export default function BillingPage() {
                                                     {new Date(tx.created_at).toLocaleDateString()}
                                                 </td>
                                                 <td style={{ padding: '16px', fontSize: '14px', color: '#111827' }}>
-                                                    <div style={{ fontWeight: 500 }}>{tx.action.replace('_', ' ').charAt(0).toUpperCase() + tx.action.replace('_', ' ').slice(1)}</div>
-                                                    <div style={{ fontSize: '12px', color: '#6b7280' }}>{tx.description}</div>
+                                                    <div style={{ fontWeight: 500 }}>{tx.action === 'ADD_CREATOR' ? 'Channel Added' : tx.action.replace('_', ' ').charAt(0).toUpperCase() + tx.action.replace('_', ' ').slice(1)}</div>
+                                                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                                                        {tx.action === 'ADD_CREATOR' && tx.metadata?.name ? 
+                                                            `${tx.metadata.name}${tx.metadata.platform ? ` (${tx.metadata.platform.charAt(0).toUpperCase() + tx.metadata.platform.slice(1)})` : ''}` 
+                                                            : tx.description}
+                                                    </div>
                                                 </td>
                                                 <td style={{ padding: '16px', fontSize: '14px', fontWeight: 600, color: tx.amount < 0 ? '#ef4444' : '#10b981' }}>
                                                     {tx.amount > 0 ? '+' : ''}{tx.amount} Credits
