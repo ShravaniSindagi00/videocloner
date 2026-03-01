@@ -334,7 +334,7 @@ export default function BillingPage() {
                                             subscription?.status === 'expired' ? '#ef4444' : '#10b981',
                                     fontWeight: 600
                                 }}>
-                                    {subscription?.status === 'canceling' ? 'Canceling' :
+                                    {subscription?.status === 'canceling' ? 'Canceled' :
                                         subscription?.status ? subscription.status.charAt(0).toUpperCase() + subscription.status.slice(1) : 'Active'}
                                 </span>
                             </p>
