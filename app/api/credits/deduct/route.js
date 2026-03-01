@@ -27,7 +27,7 @@ export async function POST(req) {
         }
 
         const userId = payload.sub || payload.id;
-        const { action } = await req.json();
+        const { action, metadata } = await req.json();
 
         if (!action) {
             return NextResponse.json(
@@ -155,6 +155,7 @@ export async function POST(req) {
                 action,
                 amount: -cost,
                 description: `Used ${cost} tokens for ${action}`,
+                metadata: metadata || null,
                 created_at: new Date().toISOString()
             });
         } catch (logError) {

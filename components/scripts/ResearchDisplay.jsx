@@ -28,26 +28,62 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
         return <div style={{ whiteSpace: 'pre-wrap' }}>{researchData}</div>;
     }
 
+    // Helper to check if an object or string has actual content (not just whitespace or "N/A")
+    const hasContent = (val) => {
+        if (!val) return false;
+        if (typeof val === 'string') {
+            const clean = val.trim().toLowerCase();
+            return clean !== '' && clean !== 'n/a' && clean !== 'none' && clean !== 'null' && clean !== 'unknown';
+        }
+        if (Array.isArray(val)) {
+            // For arrays, check if at least one item has content
+            return val.some(item => {
+                if (typeof item === 'string') return hasContent(item);
+                if (typeof item === 'object') {
+                    return Object.values(item).some(v => hasContent(v));
+                }
+                return false;
+            });
+        }
+        if (typeof val === 'object') {
+            return Object.values(val).some(v => hasContent(v));
+        }
+        return true;
+    };
+
     const {
         summary,
         topicType,
         keyContext = [],
         timeline = [],
         keyFacts = [],
-        stats = [], // New
-        interestingStats = [], // Legacy
+        stats = [],
+        interestingStats = [],
         techniques = [],
         examples = [],
         commonMistakes = [],
         misconceptions = [],
-        eli5, // New
-        howItWorks, // Legacy
+        eli5,
+        howItWorks,
         realWorldCases = [],
-        contrastMoments = [], // New
+        contrastMoments = [],
         lastingImpact,
         viralAngles = [],
-        platformNotes // New
+        platformNotes
     } = researchData;
+
+    // Filtered data to ensure we don't show empty boxes
+    const filteredKeyContext = (keyContext || []).filter(item => hasContent(item.year) || hasContent(item.event) || hasContent(item.significance));
+    const filteredTimeline = (timeline || []).filter(item => hasContent(item.period) || hasContent(item.development) || hasContent(item.impact));
+    const filteredKeyFacts = (keyFacts || []).filter(item => hasContent(item.title) || hasContent(item.description));
+    const filteredStats = (stats.length > 0 ? stats : interestingStats || []).filter(s => hasContent(s.title) || hasContent(s.value) || hasContent(s.number));
+    const filteredTechniques = (techniques || []).filter(t => hasContent(t.name) || hasContent(t.description));
+    const filteredExamples = (examples || []).filter(ex => hasContent(ex.title) || hasContent(ex.description));
+    const filteredCommonMistakes = (commonMistakes || []).filter(cm => hasContent(cm.mistake) || hasContent(cm.fix));
+    const filteredMisconceptions = (misconceptions || []).filter(m => hasContent(m.myth) || hasContent(m.truth));
+    const filteredRealWorldCases = (realWorldCases || []).filter(r => hasContent(r.who) || hasContent(r.subject) || hasContent(r.what) || hasContent(r.interaction));
+    const filteredViralAngles = (viralAngles || []).filter(v => hasContent(v.hookIdea) || hasContent(v.title) || hasContent(v.strategy));
+    const filteredContrastMoments = (contrastMoments || []).filter(m => hasContent(m));
 
     const isRTL = language === 'Arabic';
 
@@ -169,11 +205,11 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             )}
 
             {/* Key Context */}
-            {keyContext.length > 0 && (
+            {filteredKeyContext.length > 0 && (
                 <div style={sectionStyle}>
                     <div style={headerStyle}>🌍 Key Context</div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        {keyContext.map((item, i) => (
+                        {filteredKeyContext.map((item, i) => (
                             <div key={i} style={listItemStyle}>
                                 <div style={{ fontSize: '14px', color: '#111827', fontWeight: '600' }}>{item.year}: {item.event}</div>
                                 {item.significance && <div style={{ fontSize: '13px', color: '#6b7280', marginTop: '2px' }}>{item.significance}</div>}
@@ -184,11 +220,11 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             )}
 
             {/* Timeline / History */}
-            {timeline.length > 0 && (
+            {filteredTimeline.length > 0 && (
                 <div style={sectionStyle}>
                     <div style={headerStyle}>⏳ Timeline of Developments</div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                        {timeline.map((item, i) => (
+                        {filteredTimeline.map((item, i) => (
                             <div key={i} style={{ position: 'relative', paddingLeft: '20px', borderLeft: '2px solid #e5e7eb' }}>
                                 <div style={{ position: 'absolute', left: '-7px', top: '0', width: '12px', height: '12px', borderRadius: '50%', background: '#7c3aed', border: '2px solid white' }}></div>
                                 <div style={{ fontSize: '12px', fontWeight: '700', color: '#7c3aed', marginBottom: '2px' }}>{item.period}</div>
@@ -201,11 +237,11 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             )}
 
             {/* Key Facts */}
-            {keyFacts.length > 0 && (
+            {filteredKeyFacts.length > 0 && (
                 <div style={{ ...sectionStyle, borderLeftWidth: '4px', borderLeftColor: '#d97706' }}>
                     <div style={headerStyle}>⚡ Key Facts & Shock Scores</div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                        {keyFacts.map((fact, i) => (
+                        {filteredKeyFacts.map((fact, i) => (
                             <div key={i} style={listItemStyle}>
                                 <div style={{ fontWeight: '600', color: '#111827', marginBottom: '4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                     <span>{fact.title}</span>
@@ -234,10 +270,10 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             )}
 
             {/* Techniques */}
-            {techniques.length > 0 && (
+            {filteredTechniques.length > 0 && (
                 <div style={{ ...sectionStyle, borderLeftWidth: '4px', borderLeftColor: '#8b5cf6' }}>
                     <div style={headerStyle}>🛠️ Core Techniques</div>
-                    {techniques.map((tech, i) => (
+                    {filteredTechniques.map((tech, i) => (
                         <div key={i} style={listItemStyle}>
                             <div style={{ fontWeight: '700', color: '#111827', marginBottom: '4px' }}>{tech.name}</div>
                             <div style={{ fontSize: '14px', color: '#4b5563' }}>{tech.description}</div>
@@ -248,11 +284,11 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             )}
 
             {/* Examples */}
-            {examples.length > 0 && (
+            {filteredExamples.length > 0 && (
                 <div style={sectionStyle}>
                     <div style={headerStyle}>📖 Practical Examples</div>
                     <div className="research-display-grid-medium">
-                        {examples.map((ex, i) => (
+                        {filteredExamples.map((ex, i) => (
                             <div key={i} style={{ padding: '16px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                                 <div style={{ fontWeight: '700', color: '#0f172a', marginBottom: '8px' }}>{ex.title}</div>
                                 <div style={{ fontSize: '13px', color: '#475569', marginBottom: '8px' }}>{ex.description}</div>
@@ -264,10 +300,10 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             )}
 
             {/* Common Mistakes */}
-            {commonMistakes.length > 0 && (
+            {filteredCommonMistakes.length > 0 && (
                 <div style={{ ...sectionStyle, borderLeftWidth: '4px', borderLeftColor: '#f43f5e' }}>
                     <div style={headerStyle}>⚠️ Common Mistakes</div>
-                    {commonMistakes.map((item, i) => (
+                    {filteredCommonMistakes.map((item, i) => (
                         <div key={i} style={listItemStyle}>
                             <div style={{ fontSize: '14px', color: '#4b5563', marginBottom: '8px' }}>
                                 <span style={{ fontWeight: '700', color: '#e11d48' }}>Mistake:</span> {item.mistake}
@@ -281,11 +317,11 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             )}
 
             {/* Stats */}
-            {(stats.length > 0 || interestingStats.length > 0) && (
+            {filteredStats.length > 0 && (
                 <div style={sectionStyle}>
                     <div style={headerStyle}>📈 Data & Statistics</div>
                     <div className="research-display-grid-small">
-                        {(stats.length > 0 ? stats : interestingStats).map((stat, i) => (
+                        {filteredStats.map((stat, i) => (
                             <div key={i} style={{ padding: '16px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                                 <div style={{ fontSize: '12px', fontWeight: '600', color: '#64748b', textTransform: 'uppercase', marginBottom: '4px' }}>{stat.title}</div>
                                 <div style={{ fontSize: '24px', fontWeight: '800', color: '#7c3aed', marginBottom: '4px' }}>{stat.value || stat.number}</div>
@@ -299,11 +335,11 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             )}
 
             {/* Misconceptions */}
-            {misconceptions.length > 0 && (
+            {filteredMisconceptions.length > 0 && (
                 <div style={{ ...sectionStyle, borderLeftWidth: '4px', borderLeftColor: '#ef4444' }}>
                     <div style={headerStyle}>❌ Misconceptions vs Reality</div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                        {misconceptions.map((item, i) => (
+                        {filteredMisconceptions.map((item, i) => (
                             <div key={i} style={listItemStyle}>
                                 <div style={{ fontSize: '14px', color: '#4b5563', marginBottom: '4px' }}>
                                     <span style={{ fontWeight: '700', color: '#ef4444' }}>Myth:</span> {item.myth}
@@ -340,11 +376,11 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             )}
 
             {/* Real World Cases */}
-            {realWorldCases.length > 0 && (
+            {filteredRealWorldCases.length > 0 && (
                 <div style={sectionStyle}>
                     <div style={headerStyle}>🏢 Real-World Use Cases</div>
                     <div className="research-display-grid-large">
-                        {realWorldCases.map((item, i) => (
+                        {filteredRealWorldCases.map((item, i) => (
                             <div key={i} style={{ padding: '16px', background: '#f9fafb', borderRadius: '12px', border: '1px solid #e5e7eb' }}>
                                 <div style={{ fontWeight: '700', color: '#111827', fontSize: '15px', marginBottom: '8px' }}>
                                     👤 {item.who || item.subject}
@@ -364,11 +400,11 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             )}
 
             {/* Contrast Moments */}
-            {contrastMoments.length > 0 && (
+            {filteredContrastMoments.length > 0 && (
                 <div style={{ ...sectionStyle, background: '#fffbeb', borderLeftWidth: '4px', borderLeftColor: '#f59e0b' }}>
                     <div style={headerStyle}>🌗 Contrast Moments (The Twist)</div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        {contrastMoments.map((moment, i) => (
+                        {filteredContrastMoments.map((moment, i) => (
                             <div key={i} style={{ fontSize: '14px', color: '#92400e', background: 'white', padding: '12px', borderRadius: '8px', border: '1px solid #fef3c7' }}>
                                 🌀 {moment}
                             </div>
@@ -378,11 +414,11 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
             )}
 
             {/* Viral Angles */}
-            {viralAngles.length > 0 && (
+            {filteredViralAngles.length > 0 && (
                 <div style={sectionStyle}>
                     <div style={headerStyle}>🎬 Viral Video Angles</div>
                     <div className="research-display-grid-large">
-                        {viralAngles.map((angle, i) => (
+                        {filteredViralAngles.map((angle, i) => (
                             <div key={i} style={{ padding: '16px', background: 'rgba(109, 40, 217, 0.04)', borderRadius: '12px', border: '1px solid #e9d5ff', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                     <div style={{ fontWeight: '800', color: '#7c3aed', fontSize: '15px' }}>"{angle.hookIdea || angle.title}"</div>

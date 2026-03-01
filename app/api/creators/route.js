@@ -228,7 +228,14 @@ export async function POST(request) {
       user_id,
       action: 'ADD_CREATOR',
       amount: -ADD_CREATOR_COST,
-      description: `Added creator ${creatorId}`,
+      description: `Channel Added: ${body.name || body.handle} (${platform.charAt(0).toUpperCase() + platform.slice(1)})`,
+      metadata: {
+        creator_id: creatorId,
+        platform: platform,
+        handle: body.handle,
+        name: body.name,
+        credits_used: ADD_CREATOR_COST
+      },
       created_at: new Date().toISOString()
     });
     // --- End Token Deduction Logic ---

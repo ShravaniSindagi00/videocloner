@@ -5,7 +5,9 @@ import { cookies } from 'next/headers';
 import { verifyToken } from '@/lib/auth';
 import { decrypt } from '@/lib/crypto';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+    apiVersion: '2023-10-16',
+});
 
 /**
  * POST /api/subscription/refresh
@@ -206,8 +208,18 @@ export async function POST() {
             if (primarySub.canceled_at) {
                 updatePayload.canceled_at = new Date(primarySub.canceled_at * 1000).toISOString();
             }
+
             // Use cancel_at OR current_period_end as the subscription end date
-            const endTimestamp = primarySub.cancel_at || currentPeriodEnd;
+            const cancelAt = primarySub.cancel_at || null;
+            const itemPeriodEnd = primarySub.items?.data?.[0]?.current_period_end || null;
+            const rootPeriodEnd = currentPeriodEnd || null;
+
+            const endTimestamp =
+                cancelAt ||
+                itemPeriodEnd ||
+                rootPeriodEnd ||
+                null;
+
             if (endTimestamp) {
                 updatePayload.current_period_end = new Date(endTimestamp * 1000).toISOString();
             }
@@ -221,20 +233,20 @@ export async function POST() {
             if (currentDbStatus === 'active' && newStatus === 'canceling') {
                 const { sendSubscriptionCanceledEmail } = await import('@/lib/email');
                 const { data: userRecord } = await supabase.from('users').select('first_name, fullname, username').eq('id', userId).single();
-                if (userRecord?.username) {
+                if (userRecord?.username && endTimestamp) {
                     sendSubscriptionCanceledEmail({
                         userName: userRecord.first_name || userRecord.fullname || 'there',
                         userEmail: userRecord.username,
                         planName: stripeTier,
-                        endDate: new Date(currentPeriodEnd * 1000).toLocaleDateString()
+                        endDate: new Date(endTimestamp * 1000).toLocaleDateString()
                     }).catch(console.error);
                 }
             }
 
-            return NextResponse.json({ status: newStatus, tier: stripeTier, updated: true, current_period_end: currentPeriodEnd });
+            return NextResponse.json({ status: newStatus, tier: stripeTier, updated: true, current_period_end: endTimestamp });
         }
 
-        return NextResponse.json({ status: newStatus, tier: stripeTier, updated: false, current_period_end: currentPeriodEnd });
+        return NextResponse.json({ status: newStatus, tier: stripeTier, updated: false, current_period_end: null });
     } catch (err) {
         console.error('[Sub Refresh] Error:', err);
         return NextResponse.json({ error: err.message }, { status: 500 });

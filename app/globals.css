@@ -544,7 +544,7 @@ body {
 }
 
 .action-card:hover {
-  border-color: var(--color-primary-500);
+  border-color: #8b5cf6;
   box-shadow: var(--shadow-lg);
   transform: translateY(-2px);
 }
@@ -2734,6 +2734,28 @@ body {
     /* Important: Do NOT set overflow: hidden - it clips dropdowns */
   }
 
+  /* Ensure controls header and search bar don't cause horizontal scroll */
+  .controls-header {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .search-bar-full {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .view-container {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
+
   .filter-chip {
     white-space: nowrap;
     flex-shrink: 0;
@@ -4036,5 +4058,35 @@ body {
     width: 100% !important;
     min-width: 0 !important;
     box-sizing: border-box;
+  }
+}
+
+/* Scripts Page Filter Bar */
+.scripts-filter-bar {
+  display: grid !important;
+  grid-template-columns: 1fr auto auto !important;
+  gap: 12px !important;
+  align-items: center !important;
+}
+
+@media (max-width: 400px) {
+  .scripts-filter-bar {
+    gap: 6px !important;
+    grid-template-columns: 1fr auto auto !important;
+  }
+  
+  .scripts-filter-bar input {
+    min-width: 0 !important;
+    font-size: 13px !important;
+  }
+  
+  .scripts-filter-bar button {
+    padding: 10px 12px !important;
+    font-size: 12px !important;
+    white-space: nowrap !important;
+  }
+  
+  .scripts-filter-bar > div:first-child {
+    min-width: 0 !important;
   }
 }

@@ -1109,11 +1109,7 @@ function VideosContent() {
             <div className="relative">
               <button
                 className={`filter-chip ${filters.outliersOnly ? 'active' : ''}`}
-                onClick={() =>
-                  setActiveDropdown(
-                    activeDropdown === 'outliers' ? null : 'outliers',
-                  )
-                }
+                onClick={(e) => handleDropdownToggle('outliers', e)}
               >
                 {OUTLIER_OPTIONS.find((o) => o.value === filters.outliersOnly)
                   ?.label || 'All Videos'}
@@ -1127,18 +1123,23 @@ function VideosContent() {
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: 'absolute',
-                    top: '100%',
-                    right: 0,
-                    zIndex: 50,
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 'auto',
+                    right: isMobile ? 'auto' : 0,
+                    zIndex: isMobile ? 10000 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '12px',
                     boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
                     minWidth: '150px',
-                    maxWidth: '150px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    width: isMobile ? 'auto' : 'auto',
                     padding: '8px',
-                    marginTop: '8px',
+                    marginTop: isMobile ? 0 : '8px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
                   }}
                 >
                   {OUTLIER_OPTIONS.map((o) => (

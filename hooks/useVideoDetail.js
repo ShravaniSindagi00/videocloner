@@ -160,6 +160,8 @@ export function useVideoDetail(videoId, userId) {
         if (creator) {
           mappedVideo.channelTitle = creator.name;
           mappedVideo.authorAvatar = creator.avatar;
+          mappedVideo.channelAvatar = creator.avatar;
+          mappedVideo.channelHandle = creator.handle;
         }
 
         setVideo(mappedVideo);
