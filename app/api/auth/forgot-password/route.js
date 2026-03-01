@@ -75,7 +75,7 @@ export async function POST(req) {
       return NextResponse.json({ message: 'If an account exists, a reset link was sent.' });
     }
 
-    const resetUrl = `${'http://localhost:3000'}/reset-password/${rawToken}`;
+    const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL}/reset-password/${rawToken}`;
 
     const html = `
 <!DOCTYPE html>
