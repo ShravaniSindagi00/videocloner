@@ -230,8 +230,10 @@ body {
 .nav-brand {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
   min-width: 0;
+  width: 100%;
 }
 
 .nav-logo-icon {
@@ -260,6 +262,14 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.nav-logo-image {
+  height: 28px;
+  width: auto;
+  max-width: 200px;
+  object-fit: contain;
+  display: block;
 }
 
 .sidebar-nav.collapsed .nav-header {
@@ -2185,6 +2195,10 @@ body {
     display: block;
   }
 
+  .sidebar-nav.mobile-open .nav-logo-image {
+    height: 24px;
+  }
+
   .sidebar-nav.mobile-open .nav-item {
     justify-content: flex-start;
     padding: var(--spacing-3) var(--spacing-4);
@@ -3114,6 +3128,10 @@ body {
   }
 
   .sidebar-nav .nav-logo {
+    display: none;
+  }
+
+  .sidebar-nav .nav-logo-image {
     display: none;
   }
 
