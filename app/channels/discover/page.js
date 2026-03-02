@@ -9,15 +9,16 @@ import { Instagram } from '@/lib/instagram';
 import { TikTok } from '@/lib/tiktok';
 import { Storage } from '@/lib/storage';
 import useAuth from '@/hooks/useAuth';
+import useCredits from '@/hooks/useCredits';
 
 import Header from '@/components/channels/discover/Header';
 import SearchForm from '@/components/channels/discover/SearchForm';
 import SearchResults from '@/components/channels/discover/SearchResults';
-import NewsjackingRadar from '@/components/channels/discover/NewsjackingRadar';
 
 export default function DiscoverChannelsPage() {
     const router = useRouter();
     const { user, loading: authLoading } = useAuth();
+    const { setBalance } = useCredits();
     const [query, setQuery] = useState('');
     const [hasSearched, setHasSearched] = useState(false);
     const [results, setResults] = useState([]);
@@ -93,11 +94,24 @@ export default function DiscoverChannelsPage() {
 
         try {
             // Use Perplexity AI-powered discovery (single system)
-            const data = await YouTube.unifiedSearch(query, 'perplexity');
+            const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&mode=perplexity`);
+            const data = await res.json();
 
-            console.log(data,
-                "data"
-            );
+            if (!res.ok) {
+                if (res.status === 402) {
+                    toast.warning(data.error || "Insufficient tokens. This search costs 5 tokens.");
+                } else if (res.status === 401) {
+                    toast.error("Please log in to use discovery.");
+                } else {
+                    toast.error(data.error || "Search failed");
+                }
+                setLoading(false);
+                return;
+            }
+
+            if (data.newBalance !== undefined) {
+                setBalance(data.newBalance);
+            }
 
             if (data && data.results) {
                 // Perplexity returns topics directly; fall back to extractTopics only if missing
@@ -283,68 +297,156 @@ export default function DiscoverChannelsPage() {
 
     return (
         <Layout currentView="channels" onNavigate={handleNavigation}>
+            <style jsx>{`
+                .discover-container {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 1.5rem;
+                    width: 100%;
+                    justify-content: center;
+                    max-width: 48rem;
+                    margin: 0 auto;
+                    padding-top: 5rem;
+                }
+
+                .sort-section {
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                    gap: 1rem;
+                    font-size: 0.875rem;
+                    color: #6b7280;
+                    margin-top: 2.5rem;
+                    animation: fadeIn 0.5s ease-in;
+                    flex-wrap: wrap;
+                }
+
+                .sort-label {
+                    font-weight: 600;
+                    color: #9ca3af;
+                    text-transform: uppercase;
+                    font-size: 0.75rem;
+                    letter-spacing: 0.05em;
+                }
+
+                .sort-option {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.5rem;
+                    cursor: pointer;
+                }
+
+                /* Tablet: 768px - 1023px */
+                @media (max-width: 1023px) and (min-width: 768px) {
+                    .sort-section {
+                        margin-top: 3rem;
+                        gap: 0.75rem;
+                        padding: 0 1rem;
+                    }
+                }
+
+                /* Mobile: 480px - 767px */
+                @media (max-width: 767px) and (min-width: 480px) {
+                    .discover-container {
+                        padding-top: 3rem;
+                        gap: 1.25rem;
+                    }
+
+                    .sort-section {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        margin-top: 2.5rem;
+                        gap: 0.75rem;
+                        padding: 1.25rem;
+                        background-color: #f9fafb;
+                        border-radius: 0.75rem;
+                    }
+
+                    .sort-label {
+                        width: 100%;
+                        margin-bottom: 0.25rem;
+                    }
+                }
+
+                /* Small Mobile: 361px - 479px */
+                @media (max-width: 479px) and (min-width: 361px) {
+                    .discover-container {
+                        padding-top: 2rem;
+                        gap: 1rem;
+                    }
+
+                    .sort-section {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        margin-top: 3rem;
+                        gap: 0.75rem;
+                        padding: 1rem;
+                        background-color: #f9fafb;
+                        border-radius: 0.75rem;
+                        font-size: 0.8125rem;
+                    }
+
+                    .sort-label {
+                        width: 100%;
+                        margin-bottom: 0.25rem;
+                    }
+
+                    .sort-option {
+                        font-size: 0.8125rem;
+                    }
+                }
+
+                /* Extra Small Mobile: ≤ 360px */
+                @media (max-width: 360px) {
+                    .discover-container {
+                        padding-top: 1.5rem;
+                        gap: 0.875rem;
+                    }
+
+                    .sort-section {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        margin-top: 3.5rem;
+                        gap: 0.75rem;
+                        padding: 1rem;
+                        background-color: #f9fafb;
+                        border-radius: 0.75rem;
+                        font-size: 0.8125rem;
+                    }
+
+                    .sort-label {
+                        width: 100%;
+                        margin-bottom: 0.25rem;
+                    }
+
+                    .sort-option {
+                        font-size: 0.8125rem;
+                    }
+                }
+            `}</style>
             <div
                 style={{ maxWidth: "1000px", margin: "0 auto" }}
             >
                 {!hasSearched ? (
-                    <div style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '1.5rem',
-                        width: '100%',
-                        justifyContent: 'center',
-                        maxWidth: '48rem',
-                        margin: '0 auto',
-                        paddingTop: '5rem'
-                    }}>
+                    <div className="discover-container">
                         <Header />
-                        <NewsjackingRadar onTopicClick={(topic) => { setQuery(topic); handleSearch(); }} />
                         <SearchForm
                             query={query}
                             setQuery={setQuery}
                             handleSearch={handleSearch}
                             loading={loading}
                         />
-                        <div style={{
-                            display: 'flex',
-                            justifyContent: 'center',
-                            gap: '1rem',
-                            fontSize: '0.875rem',
-                            color: '#6b7280',
-                            marginTop: '1.5rem',
-                            animation: 'fadeIn 0.5s ease-in'
-                        }}>
-                            <span style={{
-                                fontWeight: '600',
-                                color: '#9ca3af',
-                                textTransform: 'uppercase',
-                                fontSize: '0.75rem',
-                                letterSpacing: '0.05em'
-                            }}>Sort By:</span>
-                            <label style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                cursor: 'pointer'
-                            }}>
+                        <div className="sort-section">
+                            <span className="sort-label">Sort By:</span>
+                            <label className="sort-option">
                                 <input type="radio" name="sort" checked={sortOrder === 'relevance'} onChange={() => setSortOrder('relevance')} />
                                 <span>Relevance</span>
                             </label>
-                            <label style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                cursor: 'pointer'
-                            }}>
+                            <label className="sort-option">
                                 <input type="radio" name="sort" checked={sortOrder === 'viewCount'} onChange={() => setSortOrder('viewCount')} />
                                 <span><i className="fa-solid fa-fire" style={{ color: '#f59e0b' }}></i> Trending</span>
                             </label>
-                            <label style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem',
-                                cursor: 'pointer'
-                            }}>
+                            <label className="sort-option">
                                 <input type="radio" name="sort" checked={sortOrder === 'date'} onChange={() => setSortOrder('date')} />
                                 <span><i className="fa-solid fa-clock" style={{ color: '#3b82f6' }}></i> Newest</span>
                             </label>

@@ -152,7 +152,11 @@ export async function POST(request) {
       creatorPayload.handle = cleanHandle(body.handle);
     }
 
-    if (avatar_url) creatorPayload.avatar_url = avatar_url;
+    let final_avatar_url = avatar_url;
+    if (existing?.avatar_url?.includes("cdn.emulaince.com")) {
+      final_avatar_url = existing.avatar_url;
+    }
+    if (final_avatar_url) creatorPayload.avatar_url = final_avatar_url;
 
     const { error: creatorErr } = await supabase
       .from("creators")
@@ -172,6 +176,69 @@ export async function POST(request) {
     if (mapErr) {
       return NextResponse.json({ error: mapErr.message }, { status: 500 });
     }
+
+    // --- Token Deduction Logic ---
+    const ADD_CREATOR_COST = 5; // Hardcoded or import from costs
+
+    // Check balance first
+    const { data: tokenData, error: tokenErr } = await supabase
+      .from('user_tokens')
+      .select('balance')
+      .eq('user_id', user_id)
+      .single();
+
+    const currentBalance = tokenData?.balance || 0;
+
+    if (currentBalance < ADD_CREATOR_COST) {
+      // Rollback mapping if insufficient tokens
+      await supabase.from('user_creators').delete().eq('user_id', user_id).eq('creator_id', creatorId);
+      return NextResponse.json(
+        {
+          error: "Insufficient tokens",
+          required: ADD_CREATOR_COST,
+          available: currentBalance
+        },
+        { status: 402 }
+      );
+    }
+
+    // Deduct tokens via RPC
+    const { error: rpcError } = await supabase.rpc('increment_balance', {
+      uid: user_id,
+      amount: -ADD_CREATOR_COST
+    });
+
+    if (rpcError) {
+      // Rollback mapping if deduction fails
+      await supabase.from('user_creators').delete().eq('user_id', user_id).eq('creator_id', creatorId);
+      return NextResponse.json({ error: "Failed to deduct tokens: " + rpcError.message }, { status: 500 });
+    }
+
+    // Get new balance
+    const { data: updatedTokens } = await supabase
+      .from('user_tokens')
+      .select('balance')
+      .eq('user_id', user_id)
+      .single();
+
+    const newBalance = updatedTokens?.balance ?? (currentBalance - ADD_CREATOR_COST);
+
+    // Log transaction
+    await supabase.from('credit_transactions').insert({
+      user_id,
+      action: 'ADD_CREATOR',
+      amount: -ADD_CREATOR_COST,
+      description: `Channel Added: ${body.name || body.handle} (${platform.charAt(0).toUpperCase() + platform.slice(1)})`,
+      metadata: {
+        creator_id: creatorId,
+        platform: platform,
+        handle: body.handle,
+        name: body.name,
+        credits_used: ADD_CREATOR_COST
+      },
+      created_at: new Date().toISOString()
+    });
+    // --- End Token Deduction Logic ---
 
     // 3) mark queued
     await supabase
@@ -266,7 +333,7 @@ export async function POST(request) {
       });
 
       return NextResponse.json(
-        { success: true, creatorId, platform, jobId },
+        { success: true, creatorId, platform, jobId, newBalance, cost: ADD_CREATOR_COST },
         { status: 201 }
       );
     } catch (error) {
@@ -296,6 +363,27 @@ export async function POST(request) {
 
   } catch (err) {
     console.error(`[POST] /api/creators - Error: ${err.message}`, err);
+
+    // Reset creator status if possible (body may not be accessible here due to scoping)
+    // Try to extract creatorId from the error context or request
+    try {
+      const clonedBody = await request.clone().json().catch(() => null);
+      const creatorId = clonedBody?.creatorId || clonedBody?.creator_id;
+      if (creatorId) {
+        await supabase
+          .from("creators")
+          .update({
+            sync_status: "failed",
+            sync_in_progress: false,
+            sync_error: err.message,
+            last_sync_status: "failed",
+          })
+          .eq("id", creatorId);
+      }
+    } catch (resetErr) {
+      console.error(`[POST] /api/creators - Failed to reset status: ${resetErr.message}`);
+    }
+
     return NextResponse.json(
       { error: err.message || "Invalid request" },
       { status: 500 },

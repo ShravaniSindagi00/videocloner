@@ -20,16 +20,22 @@ export function useVideoDetail(videoId, userId) {
     }
   }
 
-  const fetchAnalysis = useCallback(async (videoData) => {
-    // ✅ Deduct tokens before running analysis
-    const deduction = await deductTokens('ANALYSE_VIDEO');
-    if (!deduction.success) {
-      if (deduction.required && deduction.available !== undefined) {
-        toast.warning(`Insufficient tokens. You need ${deduction.required} tokens but only have ${deduction.available}. Please purchase more credits.`);
-      } else {
-        toast.error(deduction.error || 'Failed to deduct tokens. Please try again.');
+  const fetchAnalysis = useCallback(async (videoData, skipDeduction = false) => {
+    console.log('[useVideoDetail] fetchAnalysis called', { videoId: videoData.id, skipDeduction });
+
+    // ✅ Check if we need to deduct tokens: 
+    // Do not deduct if server says it's already analyzed (skipDeduction), OR if we locally know it was already unlocked.
+    if (!skipDeduction && !videoData.has_unlocked_analysis && !videoData.is_analyzed) {
+      // ✅ Deduct tokens before running analysis
+      const deduction = await deductTokens('ANALYSE_VIDEO');
+      if (!deduction.success) {
+        if (deduction.required && deduction.available !== undefined) {
+          toast.warning(`Insufficient tokens. You need ${deduction.required} tokens but only have ${deduction.available}. Please purchase more credits.`);
+        } else {
+          toast.error(deduction.error || 'Failed to deduct tokens. Please try again.');
+        }
+        return;
       }
-      return;
     }
 
     setAnalysisLoading(true);
@@ -50,14 +56,18 @@ export function useVideoDetail(videoId, userId) {
         identifier = encodeURIComponent(videoUrl);
       }
 
+      console.log('[useVideoDetail] API Request:', { platform, identifier, userId });
       const res = await fetch(`/api/analyze/${platform}/${identifier}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           description: videoData.description || "",
           platform,
+          userId // Pass userId so the backend can unlock it
         }),
       });
+
+      console.log('[useVideoDetail] API Status:', res.status);
 
       if (!res.ok) {
         setAnalysis(null);
@@ -65,14 +75,20 @@ export function useVideoDetail(videoId, userId) {
       }
 
       const data = await res.json();
+      console.log('[useVideoDetail] API Response Data:', data);
       setAnalysis(data?.error ? null : data);
+
+      // If successful, locally mark it unlocked to prevent double-charges on repeat clicks before reload
+      if (data && !data.error) {
+        setVideo((prev) => prev ? { ...prev, has_unlocked_analysis: true } : prev);
+      }
     } catch (e) {
       console.error("Analysis error:", e);
       setAnalysis(null);
     } finally {
       setAnalysisLoading(false);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     async function fetchData() {
@@ -113,6 +129,8 @@ export function useVideoDetail(videoId, userId) {
         }
 
         const v = await videoRes.json();
+        console.log('[useVideoDetail] API Response:', v);
+
         const isShort = v.platform === 'youtube' ? await YouTube.isShort(v.id) : false;
 
         if (!v?.id) {
@@ -124,6 +142,7 @@ export function useVideoDetail(videoId, userId) {
         const mappedVideo = {
           ...v,
           isShort,
+          isAnalyzed: v.is_analyzed || false, // ✅ From server-side check
           embeddable: v.embeddable !== false, // Default to true if missing
           creatorId: v.creator_id,
           publishedAt: v.published_at,
@@ -134,17 +153,25 @@ export function useVideoDetail(videoId, userId) {
           },
           outlier: v.analysis_data?.outlier || {},
           has_content: Boolean(v.has_content),
+          has_unlocked_analysis: Boolean(v.has_unlocked_analysis),
         };
 
         const creator = formattedCreators.find((c) => c.id === mappedVideo.creatorId);
         if (creator) {
           mappedVideo.channelTitle = creator.name;
           mappedVideo.authorAvatar = creator.avatar;
+          mappedVideo.channelAvatar = creator.avatar;
+          mappedVideo.channelHandle = creator.handle;
         }
 
         setVideo(mappedVideo);
 
-        // fetchAnalysis(mappedVideo); // REMOVED auto-trigger
+        // ✅ Check if user has already analyzed this video (server-side result)
+        console.log('[useVideoDetail] is_analyzed flag:', mappedVideo.isAnalyzed);
+        if (mappedVideo.isAnalyzed) {
+          console.log('[useVideoDetail] Triggering auto-fetch (skipDeduction=true)');
+          fetchAnalysis(mappedVideo, true);
+        }
       } catch (error) {
         console.error("Error fetching video detail:", error);
         setVideo(null);

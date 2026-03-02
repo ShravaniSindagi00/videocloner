@@ -112,7 +112,9 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
         ) : useStandardImg ? (
           <>
             <img
-              src={`/api/image-proxy?url=${encodeURIComponent(thumbnail)}`}
+              src={video.thumbnail
+                ? (video.thumbnail.includes('cloudinary.com') || video.thumbnail.includes('r2.dev') || video.thumbnail.includes('cdn.emulaince.com') ? video.thumbnail : `/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}`)
+                : "https://placehold.co/600x400?text=No+Thumbnail"}
               alt=""
               aria-hidden="true"
               className="absolute inset-0 w-full h-full object-cover blur-xl opacity-50 scale-110"
@@ -120,7 +122,9 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
               onError={handleImageError}
             />
             <img
-              src={`/api/image-proxy?url=${encodeURIComponent(thumbnail)}`}
+              src={video.thumbnail
+                ? (video.thumbnail.includes('cloudinary.com') || video.thumbnail.includes('r2.dev') || video.thumbnail.includes('cdn.emulaince.com') ? video.thumbnail : `/api/image-proxy?url=${encodeURIComponent(video.thumbnail)}`)
+                : "https://placehold.co/600x400?text=No+Thumbnail"}
               alt={video.title}
               loading="lazy"
               className="relative w-full h-full object-contain z-10"
@@ -129,12 +133,11 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
             />
           </>
         ) : (
-          <Image
+          <img
             src={thumbnail}
             alt={video.title}
-            fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            style={{ objectFit: 'cover' }}
+            className="w-full h-full object-cover"
+            loading="lazy"
             onError={handleImageError}
           />
         )}
@@ -178,7 +181,7 @@ export default function VideoCard({ video, onClick, badge, onVisible }) {
           <img
             src={
               (video.platform === 'tiktok' || video.platform === 'instagram') && video.channelAvatar
-                ? `/api/image-proxy?url=${encodeURIComponent(video.channelAvatar)}`
+                ? (video.channelAvatar.includes('cloudinary.com') || video.channelAvatar.includes('r2.dev') || video.channelAvatar.includes('cdn.emulaince.com') ? video.channelAvatar : `/api/image-proxy?url=${encodeURIComponent(video.channelAvatar)}`)
                 : (video.channelAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(video.channelTitle)}&background=random`)
             }
             alt=""

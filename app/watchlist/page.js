@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import Layout from '@/components/Layout'
 import useAuth from '@/hooks/useAuth'
 import { Storage } from '@/lib/storage'
@@ -31,6 +32,7 @@ export default function WatchlistPage() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
   const [pendingCreators, setPendingCreators] = useState([])
+  const [confirmDialog, setConfirmDialog] = useState({ open: false, id: null, name: '' })
 
   const { handleAddChannel: addChannelLogic, loading: addingChannel } = useAddChannel(() => {
     setShowAddModal(false);
@@ -108,19 +110,14 @@ export default function WatchlistPage() {
 
   const handleRemove = (id) => {
     const creator = creators.find((c) => c.id === id)
-    toast(`Remove ${creator?.name || 'competitor'}?`, {
-      description: 'Remove this channel from your watchlist?',
-      action: {
-        label: 'Remove',
-        onClick: () => executeRemove(id),
-      },
-    })
+    setConfirmDialog({ open: true, id, name: creator?.name || 'competitor' })
   }
 
   const executeRemove = async (id) => {
     if (user?.id) {
       try {
-        const res = await fetch(`/api/watchlists?creator_id=${id}&all=true`, {
+        // Delete from user_creators and watchlists_data (both tables)
+        const res = await fetch(`/api/creators?id=${id}&userId=${user.id}`, {
           method: 'DELETE',
         })
         if (res.ok) {
@@ -199,48 +196,79 @@ export default function WatchlistPage() {
 
   return (
     <Layout currentView="watchlist" onNavigate={handleNavigation}>
-      <div
-        style={{ maxWidth: '1600px', margin: '0 auto', padding: '40px 32px' }}
-      >
+      {/* Only hover/pseudo-class effects — no layout here */}
+      <style>{`
+        .wl-btn { transition: all 0.2s ease; }
+        .wl-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+        .wl-btn-ghost:hover:not(:disabled) { background: #f5f5f5 !important; }
+        .wl-btn-primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(124, 58, 237, 0.45) !important; }
+        .wl-stat-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08) !important; }
+        tr:hover td { background-color: #f9fafb; }
+
+        .watchlist-table { width: 100%; border-collapse: collapse; min-width: 780px; }
+        .channel-cell  { min-width: 220px; }
+        .platform-cell { min-width: 120px; }
+        .followers-cell{ min-width: 120px; }
+        .velocity-cell, .engagement-cell { min-width: 130px; }
+        .alerts-cell   { min-width: 80px; }
+        .actions-cell  { min-width: 110px; }
+      `}</style>
+      <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '40px' }}>
         {/* Header */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            marginBottom: '32px',
-          }}
-        >
-          <div>
-            <h1
-              style={{
-                fontSize: '28px',
-                fontWeight: '700',
-                color: '#111827',
-                marginBottom: '8px',
-              }}
-            >
-              Competitor Watchlist
-            </h1>
-            <p style={{ fontSize: '15px', color: '#6b7280' }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          marginBottom: '32px',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}>
+          {/* Title — flex: 1 1 280px means it aggressively takes space and forces buttons to wrap when screen is narrow */}
+          <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
+              <div style={{
+                width: '38px', height: '38px', borderRadius: '10px',
+                background: 'linear-gradient(135deg, rgb(91, 33, 182) 0%, rgb(124, 58, 237) 100%)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                flexShrink: 0, boxShadow: '0 4px 12px rgba(124, 58, 237, 0.3)'
+              }}>
+                <i className="fa-solid fa-binoculars" style={{ color: 'white', fontSize: '16px' }}></i>
+              </div>
+              <h1 style={{ fontSize: '26px', fontWeight: '800', color: '#111827', letterSpacing: '-0.5px', margin: 0 }}>
+                Competitor Watchlist
+              </h1>
+            </div>
+            <p style={{ fontSize: '14px', color: '#6b7280', margin: 0, paddingLeft: '50px' }}>
               Track and compare performance against key competitors.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '12px' }}>
+          {/* Buttons — flex: 1 1 auto means when wrapping, it fills its own full row (never overflows) */}
+          <div style={{
+            flex: '1 1 auto',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '10px',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+          }}>
             <button
               onClick={() => setShowActivity(!showActivity)}
+              className="wl-btn wl-btn-ghost"
               style={{
-                padding: '12px 20px',
+                height: '42px',
+                padding: '0 18px',
                 fontSize: '14px',
                 fontWeight: '600',
-                color: showActivity ? '#2563eb' : '#374151',
-                background: showActivity ? '#eff6ff' : 'white',
-                border: '1px solid #e5e7eb',
-                borderRadius: '8px',
+                borderRadius: '10px',
                 cursor: 'pointer',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: '8px',
+                whiteSpace: 'nowrap',
+                boxSizing: 'border-box',
+                background: showActivity ? '#eff6ff' : 'white',
+                border: showActivity ? '1.5px solid #bfdbfe' : '1.5px solid #e5e7eb',
+                color: showActivity ? '#2563eb' : '#374151',
               }}
             >
               <i className="fa-solid fa-clock-rotate-left"></i>
@@ -249,45 +277,98 @@ export default function WatchlistPage() {
             <button
               onClick={handleCheckNow}
               disabled={checking}
+              className="wl-btn wl-btn-ghost"
               style={{
-                padding: '12px 20px',
+                height: '42px',
+                padding: '0 18px',
                 fontSize: '14px',
                 fontWeight: '600',
-                color: 'white',
-                background: checking ? '#9ca3af' : '#2563eb',
-                border: 'none',
-                borderRadius: '8px',
+                borderRadius: '10px',
                 cursor: checking ? 'not-allowed' : 'pointer',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: '8px',
+                whiteSpace: 'nowrap',
+                boxSizing: 'border-box',
+                background: 'white',
+                border: '1.5px solid #e5e7eb',
+                color: '#374151',
+                opacity: checking ? 0.7 : 1,
               }}
             >
-              <i
-                className={`fa-solid ${checking ? 'fa-circle-notch fa-spin' : 'fa-rotate'}`}
-              ></i>
+              <i className={`fa-solid ${checking ? 'fa-circle-notch fa-spin' : 'fa-rotate'}`}></i>
               {checking ? 'Checking...' : 'Check Now'}
             </button>
             <button
               onClick={() => setShowAddModal(true)}
+              className="wl-btn wl-btn-primary"
               style={{
-                padding: '12px 24px',
+                height: '42px',
+                padding: '0 20px',
                 fontSize: '14px',
-                fontWeight: '600',
-                color: 'white',
-                background: '#2563eb',
-                border: 'none',
-                borderRadius: '8px',
+                fontWeight: '700',
+                borderRadius: '10px',
                 cursor: 'pointer',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: '8px',
+                whiteSpace: 'nowrap',
+                boxSizing: 'border-box',
+                background: 'linear-gradient(135deg, rgb(91, 33, 182) 0%, rgb(124, 58, 237) 100%)',
+                color: 'white',
+                border: 'none',
+                boxShadow: '0 2px 8px rgba(124, 58, 237, 0.35)',
               }}
             >
-              <i className="fa-solid fa-plus"></i> Add Competitor
+              <i className="fa-solid fa-plus"></i>
+              Add Competitor
             </button>
           </div>
         </div>
+
+        {/* Stat bar — shown when there are creators */}
+        {!loading && creators.length > 0 && (
+          <div style={{
+            display: 'flex',
+            gap: '12px',
+            marginBottom: '28px',
+            flexWrap: 'wrap',
+          }}>
+            {[
+              { icon: 'fa-solid fa-users', iconColor: '#2563eb', bg: '#eff6ff', value: creators.length, label: 'Tracked' },
+              { icon: 'fa-brands fa-youtube', iconColor: '#dc2626', bg: '#fff0f0', value: creators.filter(c => c.platform === 'youtube').length, label: 'YouTube' },
+              { icon: 'fa-brands fa-instagram', iconColor: '#db2777', bg: '#fdf4ff', value: creators.filter(c => c.platform === 'instagram').length, label: 'Instagram' },
+              { icon: 'fa-brands fa-tiktok', iconColor: '#111827', bg: '#f3f4f6', value: creators.filter(c => c.platform === 'tiktok').length, label: 'TikTok' },
+            ].map(({ icon, iconColor, bg, value, label }) => (
+              <div key={label} className="wl-stat-card" style={{
+                background: 'white',
+                border: '1px solid #e5e7eb',
+                borderRadius: '12px',
+                padding: '14px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                flex: '1 1 120px',
+                boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+                transition: 'box-shadow 0.2s',
+              }}>
+                <div style={{
+                  width: '36px', height: '36px', borderRadius: '9px',
+                  background: label === 'Tracked' ? '#f3e8ff' : bg, display: 'flex', alignItems: 'center',
+                  justifyContent: 'center', fontSize: '15px', flexShrink: 0,
+                }}>
+                  <i className={icon} style={{ color: label === 'Tracked' ? '#7c3aed' : iconColor }}></i>
+                </div>
+                <div>
+                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#111827', lineHeight: 1 }}>{value}</div>
+                  <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>{label}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Activity Timeline */}
         {showActivity && activity.length > 0 && (
@@ -318,6 +399,7 @@ export default function WatchlistPage() {
                   key={item.id}
                   style={{
                     display: 'flex',
+                    alignItems: 'center',
                     gap: '12px',
                     padding: '12px',
                     borderRadius: '8px',
@@ -325,16 +407,25 @@ export default function WatchlistPage() {
                     border: '1px solid #f3f4f6',
                   }}
                 >
-                  <img
-                    src={item.creatorAvatar}
-                    alt={item.creatorName}
+                  <div
                     style={{
-                      width: '48px',
-                      height: '48px',
-                      borderRadius: '50%',
-                      objectFit: 'cover',
+                      width: '40px',
+                      height: '40px',
+                      flexShrink: 0,
                     }}
-                  />
+                  >
+                    <img
+                      src={item.creatorAvatar}
+                      alt={item.creatorName}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        borderRadius: '50%',
+                        objectFit: 'cover',
+                        display: 'block',
+                      }}
+                    />
+                  </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div
                       style={{
@@ -402,7 +493,7 @@ export default function WatchlistPage() {
                       padding: '8px 16px',
                       fontSize: '13px',
                       fontWeight: '600',
-                      color: '#2563eb',
+                      color: '#6d28d9',
                       background: 'white',
                       border: '1px solid #e5e7eb',
                       borderRadius: '6px',
@@ -437,60 +528,94 @@ export default function WatchlistPage() {
             style={{
               textAlign: 'center',
               padding: '80px 40px',
-              background: '#f9fafb',
-              borderRadius: '12px',
-              border: '2px dashed #e5e7eb',
+              background: 'white',
+              borderRadius: '16px',
+              border: '1.5px dashed #e5e7eb',
+              boxShadow: '0 2px 12px rgba(0,0,0,0.04)',
             }}
           >
             <div
               style={{
-                width: '64px',
-                height: '64px',
-                background: '#f3f4f6',
+                width: '80px',
+                height: '80px',
+                background: 'linear-gradient(135deg, #f3e8ff, #faf5ff)',
                 borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                margin: '0 auto 16px',
+                margin: '0 auto 20px',
+                boxShadow: '0 4px 16px rgba(124, 58, 237, 0.12)',
               }}
             >
               <i
-                className="fa-solid fa-users-viewfinder"
-                style={{ fontSize: '28px', color: '#9ca3af' }}
+                className="fa-solid fa-binoculars"
+                style={{ fontSize: '32px', color: '#7c3aed' }}
               ></i>
             </div>
             <h3
               style={{
-                fontSize: '18px',
-                fontWeight: '600',
+                fontSize: '20px',
+                fontWeight: '700',
                 color: '#111827',
                 marginBottom: '8px',
+                letterSpacing: '-0.3px',
               }}
             >
-              No competitors tracked
+              No competitors tracked yet
             </h3>
             <p
               style={{
-                fontSize: '14px',
+                fontSize: '15px',
                 color: '#6b7280',
-                marginBottom: '24px',
+                marginBottom: '28px',
+                maxWidth: '360px',
+                margin: '0 auto 28px',
+                lineHeight: '1.6',
               }}
             >
-              Add channels to your watchlist to start comparing.
+              Add channels to your watchlist to start comparing performance against key competitors.
             </p>
-            <button
-              onClick={() => router.push('/channels/discover')}
-              style={{
-                fontSize: '14px',
-                fontWeight: '600',
-                color: '#2563eb',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              Find Competitors
-            </button>
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => setShowAddModal(true)}
+                style={{
+                  padding: '11px 24px',
+                  fontSize: '14px',
+                  fontWeight: '700',
+                  color: 'white',
+                  background: 'linear-gradient(135deg, rgb(91, 33, 182) 0%, rgb(124, 58, 237) 100%)',
+                  border: 'none',
+                  borderRadius: '10px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  boxShadow: '0 4px 12px rgba(124, 58, 237, 0.35)',
+                }}
+              >
+                <i className="fa-solid fa-plus"></i>
+                Add Competitor
+              </button>
+              <button
+                onClick={() => router.push('/channels/discover')}
+                style={{
+                  padding: '11px 24px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  background: 'white',
+                  border: '1.5px solid #e5e7eb',
+                  borderRadius: '10px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <i className="fa-solid fa-magnifying-glass"></i>
+                Discover Channels
+              </button>
+            </div>
           </div>
         ) : (
           <div
@@ -511,106 +636,32 @@ export default function WatchlistPage() {
             >
               <table
                 className="watchlist-table"
-                style={{ width: '100%', borderCollapse: 'collapse', minWidth: '900px' }}
+                style={{ borderCollapse: 'separate', borderSpacing: 0 }}
               >
                 <thead>
                   <tr
                     style={{
-                      background: '#f9fafb',
+                      background: 'linear-gradient(to right, #f9fafb, #f5f7fa)',
                       borderBottom: '1px solid #e5e7eb',
                     }}
                   >
-                    <th
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'left',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Channel
-                    </th>
-                    <th
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'left',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Platform
-                    </th>
-                    <th
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'left',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Followers
-                    </th>
-                    <th
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'left',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Velocity (48h)
-                    </th>
-                    <th
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'left',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Engagement
-                    </th>
-                    <th
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'center',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Alerts
-                    </th>
-                    <th
-                      style={{
-                        padding: '16px 24px',
-                        textAlign: 'right',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        color: '#6b7280',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      Actions
-                    </th>
+                    {[['channel-cell', 'left', 'Channel'], ['platform-cell', 'left', 'Platform'], ['followers-cell', 'left', 'Followers'], ['velocity-cell', 'left', 'Velocity (48h)'], ['engagement-cell', 'left', 'Engagement'], ['alerts-cell', 'center', 'Alerts'], ['actions-cell', 'right', 'Actions']].map(([cls, align, label]) => (
+                      <th
+                        key={cls}
+                        className={cls}
+                        style={{
+                          padding: '14px 24px',
+                          textAlign: align,
+                          fontSize: '11px',
+                          fontWeight: '700',
+                          color: '#9ca3af',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.07em',
+                        }}
+                      >
+                        {label}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
@@ -643,29 +694,38 @@ export default function WatchlistPage() {
                           (e.currentTarget.style.backgroundColor = 'transparent')
                         }
                       >
-                        <td style={{ padding: '20px 24px' }}>
+                        <td className="channel-cell" style={{ padding: '20px 24px' }}>
                           <div
                             style={{
                               display: 'flex',
                               alignItems: 'center',
                               gap: '12px',
+                              minWidth: 0,
                             }}
                           >
-                            <img
-                              src={creator.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name || 'C')}&background=random&color=fff&size=88`}
-                              alt={creator.name}
-                              onError={(e) => {
-                                e.target.onerror = null;
-                                e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name || 'C')}&background=random&color=fff&size=88`;
-                              }}
+                            <div
                               style={{
-                                width: '44px',
-                                height: '44px',
-                                borderRadius: '50%',
-                                objectFit: 'cover',
-                                border: '2px solid #f3f4f6',
+                                width: '40px',
+                                height: '40px',
+                                flexShrink: 0,
                               }}
-                            />
+                            >
+                              <img
+                                src={creator.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name || 'C')}&background=random&color=fff&size=88`}
+                                alt={creator.name}
+                                onError={(e) => {
+                                  e.target.onerror = null;
+                                  e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(creator.name || 'C')}&background=random&color=fff&size=88`;
+                                }}
+                                style={{
+                                  width: '100%',
+                                  height: '100%',
+                                  borderRadius: '50%',
+                                  objectFit: 'cover',
+                                  display: 'block',
+                                }}
+                              />
+                            </div>
                             <div>
                               <div
                                 style={{
@@ -673,6 +733,12 @@ export default function WatchlistPage() {
                                   fontWeight: '600',
                                   color: '#111827',
                                   marginBottom: '2px',
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical',
+                                  overflow: 'hidden',
+                                  wordBreak: 'break-word',
+                                  lineHeight: '1.3',
                                 }}
                               >
                                 {creator.name}
@@ -681,7 +747,6 @@ export default function WatchlistPage() {
                                 style={{
                                   fontSize: '13px',
                                   color: '#6b7280',
-                                  maxWidth: '200px',
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis',
                                   whiteSpace: 'nowrap',
@@ -692,7 +757,7 @@ export default function WatchlistPage() {
                             </div>
                           </div>
                         </td>
-                        <td style={{ padding: '20px 24px' }}>
+                        <td className="platform-cell" style={{ padding: '20px 24px' }}>
                           <span
                             style={{
                               display: 'inline-flex',
@@ -712,6 +777,7 @@ export default function WatchlistPage() {
                           </span>
                         </td>
                         <td
+                          className="followers-cell"
                           style={{
                             padding: '20px 24px',
                             fontSize: '14px',
@@ -721,7 +787,7 @@ export default function WatchlistPage() {
                         >
                           {formatNumber(creator.subscriberCount)}
                         </td>
-                        <td style={{ padding: '20px 24px' }}>
+                        <td className="velocity-cell" style={{ padding: '20px 24px' }}>
                           <span
                             title="Coming Soon — requires historical data collection"
                             style={{
@@ -738,7 +804,7 @@ export default function WatchlistPage() {
                             Coming Soon
                           </span>
                         </td>
-                        <td style={{ padding: '20px 24px' }}>
+                        <td className="engagement-cell" style={{ padding: '20px 24px' }}>
                           <span
                             title="Coming Soon — requires video data sync"
                             style={{
@@ -755,7 +821,7 @@ export default function WatchlistPage() {
                             Coming Soon
                           </span>
                         </td>
-                        <td style={{ padding: '20px 24px', textAlign: 'center' }}>
+                        <td className="alerts-cell" style={{ padding: '20px 24px', textAlign: 'center' }}>
                           <button
                             disabled
                             style={{
@@ -778,7 +844,7 @@ export default function WatchlistPage() {
                             <i className="fa-solid fa-bell-slash"></i>
                           </button>
                         </td>
-                        <td style={{ padding: '20px 24px', textAlign: 'right' }}>
+                        <td className="actions-cell" style={{ padding: '20px 24px', textAlign: 'right' }}>
                           <div
                             style={{
                               display: 'flex',
@@ -868,6 +934,18 @@ export default function WatchlistPage() {
         onClose={() => setShowAddModal(false)}
         onAddChannel={handleAddChannel}
         isAdding={addingChannel}
+      />
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        title={`Remove "${confirmDialog.name}" from watchlist?`}
+        description="Remove this channel from your watchlist?"
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+        confirmColor="#ef4444"
+        icon="fa-trash"
+        onConfirm={() => { setConfirmDialog({ open: false, id: null, name: '' }); executeRemove(confirmDialog.id); }}
+        onCancel={() => setConfirmDialog({ open: false, id: null, name: '' })}
       />
     </Layout>
   )

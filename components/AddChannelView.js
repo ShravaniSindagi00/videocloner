@@ -1,7 +1,7 @@
-'use client'
-
 import { useState } from 'react'
 import posthog from 'posthog-js'
+import { toast } from 'sonner'
+import useCredits from '@/hooks/useCredits'
 
 export default function AddChannelView({
   onAddChannel,
@@ -10,7 +10,9 @@ export default function AddChannelView({
   statusMessage,
   minimal = false,
 }) {
-  const [activeTab, setActiveTab] = useState('direct') // 'direct' | 'discover'
+  const { setBalance } = useCredits()
+  // Discover Niche tab disabled - only Direct Link tab is active
+  const [activeTab, setActiveTab] = useState('direct') // 'direct' | 'discover' (discover disabled)
   const [platform, setPlatform] = useState('youtube')
   const [handle, setHandle] = useState('')
   const [loadingLocal, setLoadingLocal] = useState(false) // local loading state
@@ -31,6 +33,7 @@ export default function AddChannelView({
   const [discoverTabHover, setDiscoverTabHover] = useState(false)
   const [platformHovers, setPlatformHovers] = useState({})
   const [inputFocus, setInputFocus] = useState(false)
+  const [submitButtonHover, setSubmitButtonHover] = useState(false)
   const [newSearchHover, setNewSearchHover] = useState(false)
   const [clearFilterHover, setClearFilterHover] = useState(false)
   const [platformFilterHovers, setPlatformFilterHovers] = useState({})
@@ -47,7 +50,23 @@ export default function AddChannelView({
         `/api/search?q=${encodeURIComponent(query)}&mode=smart`,
       )
       const data = await res.json()
+
+      if (!res.ok) {
+        if (res.status === 402) {
+          toast.warning(data.error || 'Insufficient tokens for search.')
+        } else if (res.status === 401) {
+          toast.error('Please log in to search.')
+        } else {
+          toast.error(data.error || 'Search failed')
+        }
+        setDiscoverLoading(false)
+        return
+      }
+
       setResults(data.results || [])
+      if (data.newBalance !== undefined) {
+        setBalance(data.newBalance)
+      }
 
       // Track channel discovery search event
       posthog.capture('channel_discovery_search', {
@@ -179,7 +198,8 @@ export default function AddChannelView({
           >
             Direct Link
           </button>
-          <button
+          {/* DISCOVER NICHE TAB - COMMENTED OUT */}
+          {/* <button
             className="add-channel-tab"
             onMouseEnter={() => setDiscoverTabHover(true)}
             onMouseLeave={() => setDiscoverTabHover(false)}
@@ -208,7 +228,7 @@ export default function AddChannelView({
               style={{ marginRight: '8px' }}
             ></i>{' '}
             Discover Niche
-          </button>
+          </button> */}
         </div>
 
         {activeTab === 'direct' ? (
@@ -292,21 +312,21 @@ export default function AddChannelView({
                       style={{
                         border:
                           platform === p.id
-                            ? '2px solid #2563eb'
+                            ? '2px solid #7c3aed'
                             : '2px solid #e5e7eb',
                         cursor: 'pointer',
                         transition: 'all 0.2s',
                         background:
                           platform === p.id
-                            ? '#eff6ff'
+                            ? 'rgba(109, 40, 217, 0.08)'
                             : platformHovers[p.id]
-                              ? '#f9fafb'
+                              ? 'rgba(109, 40, 217, 0.04)'
                               : 'white',
                         borderColor:
                           platform === p.id
-                            ? '#2563eb'
+                            ? '#7c3aed'
                             : platformHovers[p.id]
-                              ? '#d1d5db'
+                              ? '#7c3aed'
                               : '#e5e7eb',
                       }}
                       onClick={() => setPlatform(p.id)}
@@ -362,13 +382,13 @@ export default function AddChannelView({
                       width: '100%',
                       padding: '12px 16px 12px 44px',
                       border: inputFocus
-                        ? '1px solid #2563eb'
+                        ? '1px solid #7c3aed'
                         : '1px solid #d1d5db',
                       borderRadius: '8px',
                       fontSize: '16px',
                       outline: 'none',
                       boxShadow: inputFocus
-                        ? '0 0 0 2px rgba(37,99,235,0.1)'
+                        ? '0 0 0 3px rgba(124, 58, 237, 0.1)'
                         : 'none',
                       transition: 'all 0.2s',
                       background: effectiveLoading ? '#f3f4f6' : 'white',
@@ -394,6 +414,8 @@ export default function AddChannelView({
               <button
                 type="submit"
                 disabled={effectiveLoading || !handle.trim()}
+                onMouseEnter={() => setSubmitButtonHover(true)}
+                onMouseLeave={() => setSubmitButtonHover(false)}
                 style={{
                   width: '100%',
                   padding: '14px',
@@ -403,7 +425,11 @@ export default function AddChannelView({
                   justifyContent: 'center',
                   gap: '8px',
                   background:
-                    effectiveLoading || !handle.trim() ? '#9ca3af' : '#2563eb',
+                    effectiveLoading || !handle.trim()
+                      ? '#9ca3af'
+                      : submitButtonHover
+                        ? '#6d28d9'
+                        : '#5b21b6',
                   color: 'white',
                   border: 'none',
                   borderRadius: '8px',
@@ -412,7 +438,13 @@ export default function AddChannelView({
                       ? 'not-allowed'
                       : 'pointer',
                   fontWeight: '600',
-                  transition: 'background 0.2s',
+                  transition: 'all 0.2s',
+                  boxShadow: effectiveLoading || !handle.trim()
+                    ? 'none'
+                    : submitButtonHover
+                      ? '0 8px 20px rgba(124, 58, 237, 0.35)'
+                      : '0 8px 20px rgba(124, 58, 237, 0.25)',
+                  transform: submitButtonHover && !effectiveLoading && handle.trim() ? 'translateY(-2px)' : 'none',
                 }}
               >
                 {effectiveLoading ? (
@@ -427,7 +459,6 @@ export default function AddChannelView({
           </form>
         ) : (
           <div style={{ animation: 'fadeIn 0.3s' }}>
-            {/* Smart Discovery UI */}
             {!hasSearched ? (
               <div style={{ textAlign: 'center', padding: '2rem 0' }}>
                 <div

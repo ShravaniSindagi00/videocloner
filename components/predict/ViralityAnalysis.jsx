@@ -1,9 +1,104 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
-export default function ViralityAnalysis({ result, onRunAnalysis }) {
-    if (!result) {
+export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platform, userId }) {
+    const [expandedSections, setExpandedSections] = useState({
+        hook: true,
+        structure: true,
+        style: true
+    });
+
+    const [cachedResult, setCachedResult] = useState(null);
+    const [checkingCache, setCheckingCache] = useState(false);
+    const [cacheChecked, setCacheChecked] = useState(false);
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const analyzingRef = useRef(false);
+
+    // Reset cache + analyzing state whenever the video changes
+    useEffect(() => {
+        setCachedResult(null);
+        setCacheChecked(false);
+        setCheckingCache(false);
+        setIsAnalyzing(false);
+        analyzingRef.current = false;
+    }, [videoId]);
+
+    // When a result arrives (analysis done), release the lock
+    useEffect(() => {
+        if (result) {
+            setIsAnalyzing(false);
+            analyzingRef.current = false;
+        }
+    }, [result]);
+
+    // If no result passed in, check the DB for existing cached analysis
+    useEffect(() => {
+        if (result || cacheChecked || !videoId || !userId) return;
+
+        async function checkCache() {
+            setCheckingCache(true);
+            try {
+                const params = new URLSearchParams({ videoId, userId: String(userId), platform: platform || 'youtube' });
+                console.log("params", params.toString());
+                const res = await fetch(`/api/video/analysis?${params.toString()}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    console.log("data", data);
+                    if (data?.exists && data?.analysis?.hook) {
+                        setCachedResult(data);
+                    }
+                }
+                // 404 means no cached analysis for this user — fall through to showing the button
+            } catch (e) {
+                // Network error — fall through to showing the button
+            } finally {
+                setCheckingCache(false);
+                setCacheChecked(true);
+            }
+        }
+
+        checkCache();
+    }, [videoId, userId, result, cacheChecked]);
+
+    const activeResult = result || cachedResult;
+
+    // While we're checking the DB cache, show a subtle loading state
+    if (checkingCache) {
+        return (
+            <div style={{
+                padding: '40px',
+                textAlign: 'center',
+                background: 'white',
+                border: '1px solid #e5e7eb',
+                borderRadius: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '16px'
+            }}>
+                <div style={{
+                    width: '48px',
+                    height: '48px',
+                    borderRadius: '50%',
+                    background: 'linear-gradient(135deg, #ede9fe, #f5f3ff)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '20px',
+                    color: '#8b5cf6'
+                }}>
+                    <i className="fa-solid fa-circle-notch fa-spin"></i>
+                </div>
+                <div>
+                    <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '4px' }}>Checking for existing analysis…</h3>
+                    <p style={{ fontSize: '13px', color: '#9ca3af' }}>This will only take a moment.</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (!activeResult) {
         return (
             <div style={{
                 padding: '40px',
@@ -16,61 +111,58 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
                 alignItems: 'center',
                 gap: 'var(--spacing-4)'
             }}>
-                {/* Brain icon temporarily removed */}
-                {/*
-                <div style={{
-                    width: '64px',
-                    height: '64px',
-                    borderRadius: '50%',
-                    background: '#f3f4f6',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '24px',
-                    color: '#6366f1'
-                }}>
-                    <i className="fa-solid fa-brain"></i>
-                </div>
-                */}
                 <div>
                     <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#111827', marginBottom: '8px' }}>Deep Virality Analysis</h3>
                     <p style={{ fontSize: '14px', color: '#6b7280', maxWidth: '320px', margin: '0 auto' }}>
                         Run our advanced AI engine to break down the hook, structure, and style of this video.
                     </p>
                 </div>
-                
+
                 <div style={{ width: '100%', maxWidth: '320px' }}>
                     <button
-                        onClick={onRunAnalysis}
+                        disabled={isAnalyzing}
+                        onClick={() => {
+                            if (analyzingRef.current) return;
+                            analyzingRef.current = true;
+                            setIsAnalyzing(true);
+                            onRunAnalysis();
+                        }}
                         style={{
                             width: '100%',
                             padding: '14px 24px',
-                            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                            background: isAnalyzing
+                                ? 'linear-gradient(135deg, #a5b4fc 0%, #c4b5fd 100%)'
+                                : 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
                             color: 'white',
                             border: 'none',
                             borderRadius: '12px',
                             fontSize: '15px',
                             fontWeight: '700',
-                            cursor: 'pointer',
+                            cursor: isAnalyzing ? 'not-allowed' : 'pointer',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             gap: '10px',
-                            boxShadow: '0 4px 6px -1px rgba(99, 102, 241, 0.2)'
+                            boxShadow: '0 4px 6px -1px rgba(99, 102, 241, 0.2)',
+                            opacity: isAnalyzing ? 0.8 : 1,
+                            transition: 'all 0.2s'
                         }}
                     >
-                        <i className="fa-solid fa-bolt"></i> Start Deep Analysis
+                        {isAnalyzing
+                            ? <><i className="fa-solid fa-circle-notch fa-spin"></i> Analyzing…</>
+                            : <><i className="fa-solid fa-bolt"></i> Start Deep Analysis</>
+                        }
                     </button>
-                    <p style={{ 
-                        marginTop: '12px', 
-                        fontSize: '12px', 
+                    <p style={{
+                        marginTop: '12px',
+                        fontSize: '12px',
                         color: '#9ca3af',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: '6px'
                     }}>
-                        <i className="fa-solid fa-clock"></i> 
+                        <i className="fa-solid fa-clock"></i>
                         Takes 2-5 minutes to complete
                     </p>
                 </div>
@@ -79,13 +171,7 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
     }
 
     // Use analysis object if it's nested (from API) or direct
-    const data = result.analysis || result;
-
-    const [expandedSections, setExpandedSections] = useState({
-        hook: true,
-        structure: true,
-        style: true
-    });
+    const data = activeResult.analysis || activeResult;
 
     const toggleSection = (section) => {
         setExpandedSections(prev => ({
@@ -114,13 +200,13 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
                     gap: '16px'
                 }}>
                     <div style={{ display: 'flex', gap: '12px' }}>
-                        <div style={{ 
-                            minWidth: '32px', 
-                            height: '32px', 
-                            borderRadius: '8px', 
-                            background: '#fef3c7', 
-                            display: 'flex', 
-                            alignItems: 'center', 
+                        <div style={{
+                            minWidth: '32px',
+                            height: '32px',
+                            borderRadius: '8px',
+                            background: '#fef3c7',
+                            display: 'flex',
+                            alignItems: 'center',
                             justifyContent: 'center',
                             color: '#d97706'
                         }}>
@@ -222,7 +308,7 @@ export default function ViralityAnalysis({ result, onRunAnalysis }) {
                 >
                     <div className="flex flex-col gap-6">
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: '12px', background: '#eff6ff', color: '#2563eb', padding: '6px 14px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>
+                            <span style={{ fontSize: '12px', background: 'rgba(109, 40, 217, 0.08)', color: '#7c3aed', padding: '6px 14px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>
                                 Tone: {data.style?.tone}
                             </span>
                             <span style={{ fontSize: '12px', background: '#fffbeb', color: '#b45309', padding: '6px 14px', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>

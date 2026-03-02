@@ -34,6 +34,7 @@ function CompetitorAnalyticsContent() {
     const [blogPosts, setBlogPosts] = useState([]);
     const [watchlists, setWatchlists] = useState({});
     const [activeWatchlist, setActiveWatchlist] = useState('');
+    const [watchlistDropdownOpen, setWatchlistDropdownOpen] = useState(false);
 
     const fetchVideos = async (compData, platformName) => {
         setVideosLoading(true);
@@ -254,6 +255,20 @@ function CompetitorAnalyticsContent() {
         fetchData();
     }, [id, platform, user, authLoading]);
 
+    // Close watchlist dropdown when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (watchlistDropdownOpen && !e.target.closest('.watchlist-dropdown-container')) {
+                setWatchlistDropdownOpen(false);
+            }
+        };
+        
+        if (watchlistDropdownOpen) {
+            document.addEventListener('mousedown', handleClickOutside);
+            return () => document.removeEventListener('mousedown', handleClickOutside);
+        }
+    }, [watchlistDropdownOpen]);
+
     // ... skip to remove console logs in click handler ...
     // No, I need to use a separate replace_file_content for that since it's non-contiguous with the start.
     // I'll handle the useEffect insertion first.
@@ -436,20 +451,328 @@ function CompetitorAnalyticsContent() {
             platform === 'tiktok';
 
         if (needsProxy) {
-            return `/api/image-proxy?url=${encodeURIComponent(url)}`;
+            return url?.includes('cloudinary.com') || url?.includes('r2.dev') || url?.includes('cdn.emulaince.com') ? url : `/api/image-proxy?url=${encodeURIComponent(url)}`;
         }
         return url;
     };
 
     return (
-        <div style={{ padding: '0px' }}>
-            <div style={{
-                maxWidth: '1200px',
-                margin: '0 auto',
-                padding: '32px 24px',
-                minHeight: '100vh',
-                background: '#f9fafb'
-            }}>
+        <>
+            <style jsx>{`
+                * {
+                    box-sizing: border-box;
+                }
+                
+                .app-container {
+                    padding: 0;
+                    overflow-x: hidden;
+                    width: 100%;
+                }
+                
+                .main-wrapper {
+                    max-width: 1200px;
+                    margin: 0 auto;
+                    padding: 32px 24px;
+                    min-height: 100vh;
+                    background: #f9fafb;
+                    overflow-x: hidden;
+                }
+                
+                .analytics-grid {
+                    display: grid;
+                    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+                    gap: 32px;
+                    width: 100%;
+                    align-items: start;
+                }
+                
+                .analytics-grid > div {
+                    min-width: 0;
+                    overflow-x: hidden;
+                }
+                
+                .kpi-grid {
+                    display: grid;
+                    grid-template-columns: repeat(3, 1fr);
+                    gap: 20px;
+                    margin-bottom: 24px;
+                    width: 100%;
+                }
+                
+                .engagement-grid {
+                    display: grid;
+                    grid-template-columns: 1fr 1fr;
+                    gap: 20px;
+                    margin-bottom: 24px;
+                    width: 100%;
+                }
+                
+                .content-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+                    gap: 20px;
+                    margin-bottom: 40px;
+                    width: 100%;
+                }
+                
+                .header-flex {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    width: 100%;
+                }
+                
+                .platform-toggle {
+                    background: white;
+                    padding: 4px;
+                    border-radius: 10px;
+                    border: 1px solid #e5e7eb;
+                    display: flex;
+                    gap: 4px;
+                    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+                    flex-wrap: wrap;
+                }
+                
+                .profile-card {
+                    background: white;
+                    border: 1px solid #e5e7eb;
+                    border-radius: 16px;
+                    padding: 32px;
+                    margin-bottom: 24px;
+                    display: flex;
+                    align-items: center;
+                    gap: 24px;
+                    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+                    width: 100%;
+                    overflow-wrap: break-word;
+                    word-wrap: break-word;
+                    min-width: 0;
+                }
+                
+                .profile-card img {
+                    flex-shrink: 0;
+                }
+                
+                .profile-card > div {
+                    min-width: 0;
+                    overflow-wrap: break-word;
+                    width: 100%;
+                    text-align: left;
+                }
+                
+                /* Card containers */
+                .kpi-grid > div,
+                .engagement-grid > div,
+                .content-grid > div {
+                    min-width: 0;
+                    max-width: 100%;
+                }
+                
+                /* Desktop (≥1200px) - Keep as is */
+                @media (min-width: 1200px) {
+                    .analytics-grid {
+                        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+                    }
+                }
+                
+                /* Medium-Large Screens (930px - 999px) */
+                @media (max-width: 999px) and (min-width: 930px) {
+                    .analytics-grid {
+                        grid-template-columns: 1.5fr 1fr;
+                        gap: 24px;
+                    }
+                    
+                    .kpi-grid {
+                        grid-template-columns: repeat(2, 1fr);
+                    }
+                    
+                    .content-grid {
+                        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+                    }
+                }
+                
+                /* Tablet & Medium Screens (769px - 929px) - FIX RANGE */
+                @media (max-width: 929px) and (min-width: 769px) {
+                    .analytics-grid {
+                        grid-template-columns: 1.8fr 1fr;
+                        gap: 20px;
+                    }
+                    
+                    .kpi-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .engagement-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .content-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .profile-card {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        padding: 20px;
+                        gap: 16px;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
+                    }
+                    
+                    .header-flex {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        gap: 16px;
+                    }
+                    
+                    .platform-toggle {
+                        width: auto;
+                        flex-wrap: wrap;
+                    }
+                }
+                
+                /* Small Tablets & Large Mobile (481px - 768px) */
+                @media (max-width: 768px) {
+                    .main-wrapper {
+                        padding: 24px 16px;
+                    }
+                    
+                    .header-flex {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        gap: 16px;
+                    }
+                    
+                    .platform-toggle {
+                        width: 100%;
+                        justify-content: center;
+                    }
+                    
+                    .profile-card {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        padding: 24px;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
+                    }
+                    
+                    .analytics-grid {
+                        grid-template-columns: 1fr;
+                        gap: 24px;
+                    }
+                    
+                    .kpi-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .engagement-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .content-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                }
+                
+                /* Very Small Screens (≤480px) */
+                @media (max-width: 480px) {
+                    .main-wrapper {
+                        padding: 16px 12px;
+                    }
+                    
+                    .header-flex {
+                        flex-direction: column;
+                        align-items: flex-start;
+                        gap: 12px;
+                    }
+                    
+                    .platform-toggle {
+                        width: 100%;
+                        justify-content: flex-start;
+                    }
+                    
+                    .profile-card {
+                        padding: 20px;
+                        gap: 16px;
+                        flex-direction: column;
+                        align-items: flex-start;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
+                    }
+                    
+                    .analytics-grid {
+                        grid-template-columns: 1fr;
+                        gap: 16px;
+                    }
+                    
+                    .kpi-grid {
+                        grid-template-columns: 1fr;
+                        gap: 12px;
+                    }
+                    
+                    .engagement-grid {
+                        grid-template-columns: 1fr;
+                        gap: 12px;
+                    }
+                    
+                    .content-grid {
+                        grid-template-columns: 1fr;
+                        gap: 12px;
+                    }
+                }
+                
+                /* Extra Small Screens (≤360px / 344px devices) */
+                @media (max-width: 360px) {
+                    .main-wrapper {
+                        padding: 12px 8px;
+                    }
+                    
+                    .header-flex {
+                        flex-direction: column;
+                        align-items: stretch;
+                        gap: 12px;
+                    }
+                    
+                    .platform-toggle {
+                        width: 100%;
+                        flex-direction: column;
+                        padding: 8px;
+                    }
+                    
+                    .profile-card {
+                        padding: 16px;
+                        gap: 12px;
+                        flex-direction: column;
+                        align-items: flex-start;
+                    }
+                    
+                    .profile-card img {
+                        align-self: flex-start;
+                    }
+                    
+                    .analytics-grid,
+                    .kpi-grid,
+                    .engagement-grid,
+                    .content-grid {
+                        grid-template-columns: 1fr;
+                        gap: 12px;
+                    }
+                }
+            `}</style>
+            <div className="app-container">
+                <div className="main-wrapper">
                 {/* Header Section */}
                 <div style={{ marginBottom: '32px' }}>
                     <button
@@ -471,7 +794,7 @@ function CompetitorAnalyticsContent() {
                         Back to Watchlist
                     </button>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div className="header-flex">
                         <div>
                             <h1 style={{
                                 fontSize: '28px',
@@ -488,15 +811,7 @@ function CompetitorAnalyticsContent() {
                         </div>
 
                         {/* Platform Toggle */}
-                        <div style={{
-                            background: 'white',
-                            padding: '4px',
-                            borderRadius: '10px',
-                            border: '1px solid #e5e7eb',
-                            display: 'flex',
-                            gap: '4px',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                        }}>
+                        <div className="platform-toggle">
                             <button
                                 onClick={refreshData}
                                 title="Refresh Data"
@@ -585,7 +900,7 @@ function CompetitorAnalyticsContent() {
 
                 {loading ? (
                     <div style={{ textAlign: 'center', padding: '120px 0', color: '#6b7280' }}>
-                        <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '40px', marginBottom: '20px', color: '#3b82f6' }}></i>
+                        <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '40px', marginBottom: '20px', color: '#7c3aed' }}></i>
                         <p style={{ fontSize: '16px', fontWeight: '500' }}>Analyzing competitor data...</p>
                     </div>
                 ) : error ? (
@@ -626,21 +941,11 @@ function CompetitorAnalyticsContent() {
                         </button>
                     </div>
                 ) : stats && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '32px' }}>
+                    <div className="analytics-grid">
                         {/* Main Column */}
                         <div>
                             {/* Profile Stats Card */}
-                            <div style={{
-                                background: 'white',
-                                border: '1px solid #e5e7eb',
-                                borderRadius: '16px',
-                                padding: '32px',
-                                marginBottom: '24px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '24px',
-                                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
-                            }}>
+                            <div className="profile-card">
                                 <img
                                     src={(typeof stats.avatar === 'string' && stats.avatar) ? getProxyUrl(stats.avatar) : `https://ui-avatars.com/api/?name=${encodeURIComponent(stats.displayName)}&background=random&color=fff&size=200`}
                                     alt={stats.displayName}
@@ -662,7 +967,7 @@ function CompetitorAnalyticsContent() {
                                 <div>
                                     <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                         {stats.displayName}
-                                        {stats.verified && <i className="fa-solid fa-circle-check" style={{ color: '#2563eb', fontSize: '18px' }}></i>}
+                                        {stats.verified && <i className="fa-solid fa-circle-check" style={{ color: '#7c3aed', fontSize: '18px' }}></i>}
                                     </h2>
                                     <p style={{ color: '#6b7280', fontSize: '15px', marginBottom: '12px' }}>@{stats.username?.replace('@', '') || ''}</p>
                                     <p style={{ fontSize: '15px', color: '#374151', maxWidth: '600px', lineHeight: '1.5' }}>{stats.bio}</p>
@@ -670,11 +975,11 @@ function CompetitorAnalyticsContent() {
                             </div>
 
                             {/* KPIs Grid */}
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '24px' }}>
+                            <div className="kpi-grid">
                                 {[
                                     { label: 'Followers', value: stats.followers, icon: 'fa-users' },
                                     { label: platform === 'youtube' ? 'Videos' : 'Posts', value: stats.posts, icon: 'fa-video' },
-                                    { label: platform === 'youtube' ? 'Views' : 'Likes', value: stats.likes || stats.views || stats.following, icon: 'fa-chart-simple' }
+                                    { label: platform === 'youtube' ? 'Views' : 'Following', value: stats.following || stats.likes || stats.views, icon: platform === 'youtube' ? 'fa-chart-simple' : 'fa-user-plus' }
                                 ].map((metric, i) => (
                                     <div key={i} style={{
                                         background: 'white',
@@ -686,7 +991,7 @@ function CompetitorAnalyticsContent() {
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
                                             <div style={{
                                                 width: '32px', height: '32px', borderRadius: '8px',
-                                                background: '#eff6ff', color: '#3b82f6',
+                                                background: 'rgba(109, 40, 217, 0.08)', color: '#7c3aed',
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center'
                                             }}>
                                                 <i className={`fa-solid ${metric.icon}`}></i>
@@ -707,7 +1012,7 @@ function CompetitorAnalyticsContent() {
                             </div>
 
                             {/* Engagement & Posting */}
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '24px' }}>
+                            <div className="engagement-grid">
                                 {[
                                     {
                                         label: 'Avg. Engagement',
@@ -770,7 +1075,7 @@ function CompetitorAnalyticsContent() {
                                     <p style={{ color: '#6b7280' }}>No top performing content found.</p>
                                 </div>
                             ) : (
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px', marginBottom: '40px' }}>
+                                <div className="content-grid">
                                     {metrics.topVideos.slice(0, 6).map(video => (
                                         <div key={video.id} style={{
                                             background: 'white',
@@ -842,7 +1147,7 @@ function CompetitorAnalyticsContent() {
                                     <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#111827', marginBottom: '16px' }}>
                                         📰 Recent Blog Posts
                                     </h3>
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px', marginBottom: '40px' }}>
+                                    <div className="content-grid">
                                         {blogPosts.map((post, i) => (
                                             <div key={i} style={{
                                                 background: 'white',
@@ -854,7 +1159,7 @@ function CompetitorAnalyticsContent() {
                                                 height: '100%'
                                             }}>
                                                 <div style={{ marginBottom: '12px' }}>
-                                                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#2563eb', background: '#eff6ff', padding: '4px 8px', borderRadius: '4px' }}>
+                                                    <span style={{ fontSize: '11px', fontWeight: '600', color: '#7c3aed', background: 'rgba(109, 40, 217, 0.08)', padding: '4px 8px', borderRadius: '4px' }}>
                                                         BLOG
                                                     </span>
                                                 </div>
@@ -871,7 +1176,7 @@ function CompetitorAnalyticsContent() {
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     style={{
-                                                        color: '#2563eb',
+                                                        color: '#6d28d9',
                                                         fontSize: '13px',
                                                         fontWeight: '600',
                                                         textDecoration: 'none',
@@ -898,29 +1203,83 @@ function CompetitorAnalyticsContent() {
                                 padding: '24px',
                                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
                                 position: 'sticky',
-                                top: '24px'
+                                top: '0'
                             }}>
                                 <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#111827', marginBottom: '16px' }}>
                                     Your Watchlists
                                 </h3>
-                                <div style={{ marginBottom: '20px' }}>
-                                    <select
-                                        value={activeWatchlist}
-                                        onChange={(e) => setActiveWatchlist(e.target.value)}
+                                <div className="watchlist-dropdown-container" style={{ marginBottom: '20px', position: 'relative' }}>
+                                    <button
+                                        onClick={() => setWatchlistDropdownOpen(!watchlistDropdownOpen)}
                                         style={{
                                             width: '100%',
-                                            padding: '8px 12px',
+                                            padding: '10px 12px',
                                             borderRadius: '8px',
-                                            border: '1px solid #e5e7eb',
+                                            border: watchlistDropdownOpen ? '2px solid #7c3aed' : '1px solid #e5e7eb',
                                             fontSize: '14px',
                                             color: '#374151',
-                                            outline: 'none'
+                                            background: 'white',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            transition: 'all 0.2s ease',
+                                            fontWeight: '500'
                                         }}
                                     >
-                                        {Object.keys(watchlists).map(name => (
-                                            <option key={name} value={name}>{name}</option>
-                                        ))}
-                                    </select>
+                                        <span>{activeWatchlist || 'Select watchlist'}</span>
+                                        <i className="fa-solid fa-chevron-down" style={{ fontSize: '12px', transition: 'transform 0.2s', transform: watchlistDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}></i>
+                                    </button>
+                                    
+                                    {watchlistDropdownOpen && (
+                                        <div style={{
+                                            position: 'absolute',
+                                            top: '100%',
+                                            left: 0,
+                                            right: 0,
+                                            marginTop: '4px',
+                                            background: 'white',
+                                            border: '1px solid #e5e7eb',
+                                            borderRadius: '8px',
+                                            boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                                            zIndex: 100,
+                                            maxHeight: '200px',
+                                            overflowY: 'auto'
+                                        }}>
+                                            {Object.keys(watchlists).map(name => (
+                                                <div
+                                                    key={name}
+                                                    onClick={() => {
+                                                        setActiveWatchlist(name);
+                                                        setWatchlistDropdownOpen(false);
+                                                    }}
+                                                    style={{
+                                                        padding: '10px 12px',
+                                                        fontSize: '14px',
+                                                        color: activeWatchlist === name ? '#6d28d9' : '#374151',
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.2s ease',
+                                                        background: activeWatchlist === name ? 'rgba(109, 40, 217, 0.15)' : 'transparent',
+                                                        fontWeight: activeWatchlist === name ? '600' : '400'
+                                                    }}
+                                                    onMouseEnter={(e) => {
+                                                        if (activeWatchlist !== name) {
+                                                            e.currentTarget.style.background = 'rgba(109, 40, 217, 0.08)';
+                                                            e.currentTarget.style.color = '#6d28d9';
+                                                        }
+                                                    }}
+                                                    onMouseLeave={(e) => {
+                                                        if (activeWatchlist !== name) {
+                                                            e.currentTarget.style.background = 'transparent';
+                                                            e.currentTarget.style.color = '#374151';
+                                                        }
+                                                    }}
+                                                >
+                                                    {name}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
 
                                 {activeWatchlist && watchlists[activeWatchlist] && (
@@ -936,8 +1295,8 @@ function CompetitorAnalyticsContent() {
                                                     padding: '8px',
                                                     borderRadius: '8px',
                                                     cursor: 'pointer',
-                                                    background: String(c.id) === String(id) ? '#eff6ff' : 'transparent',
-                                                    border: String(c.id) === String(id) ? '1px solid #bfdbfe' : '1px solid transparent',
+                                                    background: String(c.id) === String(id) ? 'rgba(109, 40, 217, 0.08)' : 'transparent',
+                                                    border: String(c.id) === String(id) ? '1px solid #e9d5ff' : '1px solid transparent',
                                                     transition: 'all 0.2s'
                                                 }}
                                             >
@@ -1009,6 +1368,7 @@ function CompetitorAnalyticsContent() {
                 )}
             </div>
         </div>
+        </>
     );
 }
 

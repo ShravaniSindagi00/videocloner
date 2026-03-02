@@ -8,12 +8,14 @@ import { toast } from 'sonner'
 import CreatorModal from './channels/CreatorModal'
 import { Storage } from '@/lib/storage'
 import useAuth from '@/hooks/useAuth'
+import Skeleton from '@/components/ui/Skeleton'
 
 export default function Channels({
   creators,
   pendingCreators = [],
   onAddChannel,
   onRemoveChannel,
+  isLoading = false,
 }) {
   const router = useRouter()
   const [selectedGenre, setSelectedGenre] = useState('All')
@@ -92,13 +94,13 @@ export default function Channels({
     if (activeDropdown) {
       // Listen to window scroll
       window.addEventListener('scroll', handleScroll, { passive: true })
-      
+
       // Also listen to scroll on the channels header container
       const channelsHeader = document.querySelector('.channels-header-actions')
       if (channelsHeader) {
         channelsHeader.addEventListener('scroll', handleScroll, { passive: true })
       }
-      
+
       return () => {
         window.removeEventListener('scroll', handleScroll)
         if (channelsHeader) {
@@ -116,7 +118,7 @@ export default function Channels({
       // Check if click is on the dropdown button or inside the dropdown menu
       const isDropdownButton = event.target.closest('.channels-filter-select')
       const isDropdownMenu = event.target.closest('.dropdown-menu')
-      
+
       // If click is outside both button and menu, close dropdown
       if (!isDropdownButton && !isDropdownMenu) {
         setActiveDropdown(null)
@@ -128,7 +130,7 @@ export default function Channels({
       setTimeout(() => {
         document.addEventListener('click', handleClickOutside, true)
       }, 0)
-      
+
       return () => {
         document.removeEventListener('click', handleClickOutside, true)
       }
@@ -137,9 +139,9 @@ export default function Channels({
 
   const calculateDropdownPosition = (buttonElement) => {
     if (!buttonElement || !isMobile) return { top: 0, left: 0, width: 0 }
-    
+
     const rect = buttonElement.getBoundingClientRect()
-    
+
     // On mobile, match the button's exact position and width
     return {
       top: rect.bottom + 4,
@@ -214,23 +216,33 @@ export default function Channels({
     creators
       .slice(0, 4)
       .map((c, i) => (
-        <img
+        <div
           key={c.id}
-          src={
-            c.platform === 'instagram' || c.platform === 'tiktok'
-              ? `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`
-              : c.avatar
-          }
-          alt=""
-          className="watchlist-avatar-mini"
           style={{
             width: '24px',
             height: '24px',
-            borderRadius: '50%',
-            border: '2px solid white',
-            marginLeft: '-8px',
+            flexShrink: 0,
+            marginLeft: i > 0 ? '-8px' : '0',
           }}
-        />
+        >
+          <img
+            src={
+              (c.platform === 'instagram' || c.platform === 'tiktok')
+                ? (c.avatar?.includes('cloudinary.com') ? c.avatar : `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`)
+                : c.avatar
+            }
+            alt=""
+            className="watchlist-avatar-mini"
+            style={{
+              width: '100%',
+              height: '100%',
+              borderRadius: '50%',
+              objectFit: 'cover',
+              display: 'block',
+              border: '2px solid white',
+            }}
+          />
+        </div>
       ))
 
   // Extract watchlist names for the modal - ONLY user created ones
@@ -302,11 +314,11 @@ export default function Channels({
           <div className="relative channels-filter-wrapper">
             <button
               onClick={handleDropdownToggle}
-              className="channels-filter-select"
+              className={`channels-filter-select ${activeDropdown === 'genre' ? 'active' : ''}`}
             >
               {selectedGenre}
-              <i 
-                className="fa-solid fa-chevron-down" 
+              <i
+                className="fa-solid fa-chevron-down"
                 style={{ fontSize: '10px' }}
               />
             </button>
@@ -320,15 +332,7 @@ export default function Channels({
                   left: isMobile ? `${dropdownPosition.left}px` : 0,
                   right: isMobile ? `${window.innerWidth - dropdownPosition.left - dropdownPosition.width}px` : 'auto',
                   zIndex: isMobile ? 10000 : 50,
-                  background: 'white',
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '8px',
-                  boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
-                  minWidth: isMobile ? 'auto' : '100px',
-                  maxWidth: isMobile ? 'none' : '130px',
-                  width: isMobile ? 'auto' : 'auto',
-                  padding: '4px 0',
-                  marginTop: isMobile ? 0 : '4px',
+                  width: isMobile ? `${dropdownPosition.width}px` : '100%',
                   boxSizing: 'border-box',
                   WebkitTransform: 'translateZ(0)',
                   transform: 'translateZ(0)',
@@ -343,7 +347,9 @@ export default function Channels({
                       setActiveDropdown(null)
                     }}
                     style={{
-                      backgroundColor: selectedGenre === g ? '#f3f4f6' : 'transparent'
+                      backgroundColor: selectedGenre === g ? 'rgba(109, 40, 217, 0.15)' : 'transparent',
+                      color: selectedGenre === g ? '#6d28d9' : '#374151',
+                      fontWeight: selectedGenre === g ? '600' : '400'
                     }}
                   >
                     {g}
@@ -362,7 +368,19 @@ export default function Channels({
       <div className="channels-layout">
         <div className="channels-main">
           <div className="grid-channels-pills">
-            {filteredCreators.length === 0 ? (
+            {isLoading ? (
+              Array.from({ length: 9 }).map((_, i) => (
+                <div key={`skeleton-${i}`} className="card-channel-pill" style={{ opacity: 0.7, pointerEvents: 'none' }}>
+                  <div className="channel-avatar-wrapper" style={{ flexShrink: 0 }}>
+                    <Skeleton variant="avatar" width="40px" height="40px" />
+                  </div>
+                  <div className="channel-info" style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
+                    <Skeleton variant="text" width="60%" height="14px" />
+                    <Skeleton variant="text" width="40%" height="10px" />
+                  </div>
+                </div>
+              ))
+            ) : filteredCreators.length === 0 ? (
               <div
                 style={{
                   gridColumn: '1/-1',
@@ -420,11 +438,9 @@ export default function Channels({
                       style={{ flexShrink: 0 }}
                     >
                       <img
-                        src={
-                          c.platform === 'instagram' || c.platform === 'tiktok'
-                            ? `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`
-                            : c.avatar
-                        }
+                        src={c.avatar
+                          ? (c.avatar.includes('cloudinary.com') || c.avatar.includes('r2.dev') || c.avatar.includes('cdn.emulaince.com') ? c.avatar : `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`)
+                          : `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`}
                         className="channel-avatar"
                         alt={c.name}
                         referrerPolicy="no-referrer"
@@ -439,7 +455,17 @@ export default function Channels({
                         {c.platform === 'tiktok' ? (
                           <i className="fa-brands fa-tiktok"></i>
                         ) : c.platform === 'instagram' ? (
-                          <i className="fa-brands fa-instagram"></i>
+                          <div style={{
+                            width: '100%',
+                            height: '100%',
+                            borderRadius: '50%',
+                            background: 'radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center'
+                          }}>
+                            <i className="fa-brands fa-instagram" style={{ color: 'white', fontSize: '10px' }}></i>
+                          </div>
                         ) : (
                           <i className="fa-brands fa-youtube"></i>
                         )}

@@ -18,15 +18,23 @@ const DASHBOARD_VIEWS = [
   'audience-insights',
 ]
 
+const SHOW_CHANNELS_NAV = true
+const SHOW_KEYWORDS_NAV = false
+const SHOW_AUDIT_NAV = false
+const SHOW_MORE_TOOLS_NAV = false
+const SHOW_MY_SOCIAL_NAV = false
+
 // Navigation item configuration - ALL items now have colors for consistency
 const CORE_NAV_ITEMS = [
   { id: 'dashboard', icon: 'fa-house', label: 'Home', color: '#6366f1' },
-  {
-    id: 'channels',
-    icon: 'fa-user-group',
-    label: 'Channels',
-    color: '#3b82f6',
-  },
+  SHOW_CHANNELS_NAV
+    ? {
+      id: 'channels',
+      icon: 'fa-user-group',
+      label: 'Channels',
+      color: '#3b82f6',
+    }
+    : null,
   { id: 'videos', icon: 'fa-video', label: 'Videos', color: '#22c55e' },
   {
     id: 'watchlist',
@@ -34,8 +42,11 @@ const CORE_NAV_ITEMS = [
     label: 'Watchlist',
     color: '#f59e0b',
   },
-  { id: 'keywords', icon: 'fa-key', label: 'Keywords', color: '#8b5cf6' },
-]
+  { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
+  SHOW_KEYWORDS_NAV
+    ? { id: 'keywords', icon: 'fa-key', label: 'Keywords', color: '#8b5cf6' }
+    : null,
+].filter(Boolean)
 
 // Channel Audit with nested Optimize
 const AUDIT_SECTION = {
@@ -111,12 +122,18 @@ const MORE_TOOLS_ITEMS = [
   { id: 'brand-kit', icon: 'fa-palette', label: 'Brand Kit', color: '#ec4899' },
 ]
 
+const MORE_TOOLS_VISIBLE_ITEMS = MORE_TOOLS_ITEMS.filter(
+  (item) => item.id === 'scripts' || SHOW_MORE_TOOLS_NAV
+)
+
 const PROFILE_ITEMS = [
-  { id: 'my-social', icon: 'fa-link', label: 'My Social', color: '#3b82f6' },
+  SHOW_MY_SOCIAL_NAV
+    ? { id: 'my-social', icon: 'fa-link', label: 'My Social', color: '#3b82f6' }
+    : null,
   { id: 'my-style', icon: 'fa-pen-nib', label: 'My Style', color: '#8b5cf6' },
   { id: 'referrals', icon: 'fa-gift', label: 'Referrals', color: '#f59e0b' },
   { id: 'billing', icon: 'fa-credit-card', label: 'Billing', color: '#eab308' },
-]
+].filter(Boolean)
 
 function NavigationContent({
   currentView,
@@ -218,12 +235,14 @@ function NavigationContent({
       watchlist: '/watchlist',
       'my-social': '/my-social',
       'my-style': '/my-style',
+      referrals: '/referrals',
       calendar: '/calendar',
       predict: '/predict',
       drafts: '/drafts',
       feeds: '/feeds',
       'brand-kit': '/brand-kit',
       'blueprint-studio': '/blueprint-studio',
+      transcripts: '/transcripts',
       billing: '/billing',
     }
 
@@ -344,10 +363,12 @@ function NavigationContent({
         {/* Header */}
         <div className="nav-header">
           <div className="nav-brand">
-            <div className="nav-logo-icon" aria-hidden="true">
-              <img src="/favicon.ico" alt="" />
-            </div>
-            <span className="nav-logo-text nav-logo">Emulaince</span>
+            <img 
+              src="/logos/1x/Asset 2.png" 
+              srcSet="/logos/1x/Asset 2.png 1x, /logos/2x/Asset 2@2x.png 2x, /logos/3x/Asset 2@3x.png 3x"
+              alt="Emulaince" 
+              className="nav-logo-text nav-logo nav-logo-image"
+            />
           </div>
           <button
             className="nav-toggle-btn"
@@ -366,39 +387,43 @@ function NavigationContent({
           ))}
 
           {/* Channel Audit with nested Optimize */}
-          <AccordionTrigger
-            label={AUDIT_SECTION.parent.label}
-            icon={AUDIT_SECTION.parent.icon}
-            color={AUDIT_SECTION.parent.color}
-            isOpen={auditOpen}
-            onClick={() => {
-              if (!auditOpen) {
-                handleNavigation('audit') // Navigate to audit when opening
-              }
-              setAuditOpen(!auditOpen)
-            }}
-          />
-          <AnimatePresence>
-            {auditOpen && (
-              <motion.div
-                className="nav-accordion-content"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2, ease: 'easeInOut' }}
-              >
-                {AUDIT_SECTION.children.map((item) => (
-                  <NavItem key={item.id} item={item} nested />
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {SHOW_AUDIT_NAV && (
+            <>
+              <AccordionTrigger
+                label={AUDIT_SECTION.parent.label}
+                icon={AUDIT_SECTION.parent.icon}
+                color={AUDIT_SECTION.parent.color}
+                isOpen={auditOpen}
+                onClick={() => {
+                  if (!auditOpen) {
+                    handleNavigation('audit') // Navigate to audit when opening
+                  }
+                  setAuditOpen(!auditOpen)
+                }}
+              />
+              <AnimatePresence>
+                {auditOpen && (
+                  <motion.div
+                    className="nav-accordion-content"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2, ease: 'easeInOut' }}
+                  >
+                    {AUDIT_SECTION.children.map((item) => (
+                      <NavItem key={item.id} item={item} nested />
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </>
+          )}
 
           {/* Divider */}
-          <div className="nav-divider" />
+          {/* <div className="nav-divider" /> */}
 
           {/* More Tools Accordion */}
-          <AccordionTrigger
+          {/* <AccordionTrigger
             label="More Tools"
             icon="fa-toolbox"
             color="#6b7280"
@@ -414,15 +439,15 @@ function NavigationContent({
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: 0.2, ease: 'easeInOut' }}
               >
-                {MORE_TOOLS_ITEMS.map((item) => (
+                {MORE_TOOLS_VISIBLE_ITEMS.map((item) => (
                   <NavItem key={item.id} item={item} nested />
                 ))}
               </motion.div>
             )}
-          </AnimatePresence>
+          </AnimatePresence> */}
 
           {/* Divider */}
-          <div className="nav-divider" />
+          {/* <div className="nav-divider" /> */}
 
           {/* Profile Items */}
           {PROFILE_ITEMS.map((item) => (

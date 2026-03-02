@@ -67,6 +67,7 @@ export async function GET(request) {
     const search = searchParams.get("search");
     const channel = searchParams.get("channel");
     const outliersOnly = searchParams.get("outliersOnly");
+    const watchlist = searchParams.get("watchlist");
     const sort = searchParams.get("sort") || "date";
     const sortDirection = searchParams.get("sortDirection") || "desc";
     const isAsc = sortDirection === "asc";
@@ -75,6 +76,7 @@ export async function GET(request) {
     const cursorPublishedAt = searchParams.get("cursorPublishedAt");
     const cursorVideoId = searchParams.get("cursorVideoId");
     const cursorViews = searchParams.get("cursorViews"); // only used for sort=views
+    const cursorEngagement = searchParams.get("cursorEngagement"); // only used for sort=engagement
 
     // Get user's creators
     const { data: mapping, error: mapErr } = await supabase
@@ -88,6 +90,26 @@ export async function GET(request) {
     }
 
     let creatorIds = (mapping || []).map((m) => String(m.creator_id)).filter(Boolean);
+
+    // Watchlist filter - filter creators by watchlist
+    if (watchlist) {
+      const { data: watchlistData, error: watchlistErr } = await supabase
+        .from("watchlists_data")
+        .select("creator_id")
+        .eq("user_id", userId)
+        .eq("watchlist_name", watchlist);
+
+      if (watchlistErr) {
+        return NextResponse.json({ error: watchlistErr.message }, { status: 500 });
+      }
+
+      const watchlistCreatorIds = (watchlistData || [])
+        .map((w) => String(w.creator_id))
+        .filter(Boolean);
+
+      // Filter user's creators to only include those in the watchlist
+      creatorIds = creatorIds.filter((id) => watchlistCreatorIds.includes(id));
+    }
 
     // Channel filter
     if (channel) {
@@ -126,7 +148,7 @@ export async function GET(request) {
           return NextResponse.json({
             data: [],
             limit,
-            cursor: cursorPublishedAt ? { cursorPublishedAt, cursorVideoId, cursorViews } : null,
+            cursor: cursorPublishedAt ? { cursorPublishedAt, cursorVideoId, cursorViews, cursorEngagement } : null,
             nextCursor: null,
             hasMore: false,
           });
@@ -155,7 +177,10 @@ export async function GET(request) {
     }
 
     // Overfetch to mitigate starvation during syncs
-    const overfetchLimit = Math.min(limit * 3, 150);
+    // For engagement sorting, fetch a much larger dataset since we need to sort in-memory
+    const overfetchLimit = sort === "engagement" 
+      ? 1000  // Fetch up to 1000 videos for engagement sorting
+      : Math.min(limit * 3, 150);
     let hasContentFilter = false;
 
     if (Array.isArray(contentMatchedVideoIds)) {
@@ -187,6 +212,13 @@ export async function GET(request) {
 
         metricsQuery = metricsQuery.or(orExpr);
       }
+    } else if (sort === "engagement") {
+      // For engagement, we need to fetch ALL data and sort in-memory
+      // since engagement rate is a computed value: (likes + comments) / views
+      // Don't apply cursor at database level - we'll do it after sorting
+      metricsQuery = metricsQuery
+        .order("published_at", { ascending: false })
+        .order("id", { ascending: false });
     } else {
       // Default sort = date
       metricsQuery = metricsQuery
@@ -226,7 +258,7 @@ export async function GET(request) {
         limit,
         cursor:
           cursorPublishedAt
-            ? { cursorPublishedAt, cursorVideoId, cursorViews }
+            ? { cursorPublishedAt, cursorVideoId, cursorViews, cursorEngagement }
             : null,
         nextCursor: null,
         hasMore: false,
@@ -253,6 +285,12 @@ export async function GET(request) {
 
     const merged = rows.map((m) => {
       const content = contentMap.get(m.id);
+      const views = m.views || 0;
+      const likes = m.likes || 0;
+      const comments = m.comments || 0;
+      
+      // Calculate engagement rate: (likes + comments) / views
+      const engagementRate = views > 0 ? (likes + comments) / views : 0;
 
       return {
         id: m.id,
@@ -260,9 +298,10 @@ export async function GET(request) {
         platform: m.platform,
         published_at: m.published_at,
 
-        views: m.views || 0,
-        likes: m.likes || 0,
-        comments: m.comments || 0,
+        views: views,
+        likes: likes,
+        comments: comments,
+        _engagementRate: engagementRate, // Internal use only for sorting (not sent to frontend)
 
         title: content?.title || null,
         description: content?.description || null,
@@ -284,7 +323,55 @@ export async function GET(request) {
         return cls === desired;
       });
     }
+
+    // Sort by engagement rate if requested
+    if (sort === "engagement") {
+      filtered.sort((a, b) => {
+        const diff = isAsc 
+          ? a._engagementRate - b._engagementRate 
+          : b._engagementRate - a._engagementRate;
+        
+        // If engagement rates are equal, sort by published_at as tiebreaker
+        if (diff === 0) {
+          const dateA = new Date(a.published_at).getTime();
+          const dateB = new Date(b.published_at).getTime();
+          return isAsc ? dateA - dateB : dateB - dateA;
+        }
+        return diff;
+      });
+
+      // Apply cursor filtering for engagement sorting
+      if (cursorEngagement && cursorPublishedAt && cursorVideoId) {
+        const cursorEngNum = parseFloat(cursorEngagement);
+        filtered = filtered.filter((video) => {
+          if (isAsc) {
+            // For ascending: show videos with engagement > cursor, or same engagement but later date/id
+            if (video._engagementRate > cursorEngNum) return true;
+            if (video._engagementRate === cursorEngNum) {
+              if (new Date(video.published_at) > new Date(cursorPublishedAt)) return true;
+              if (video.published_at === cursorPublishedAt && video.id > cursorVideoId) return true;
+            }
+            return false;
+          } else {
+            // For descending: show videos with engagement < cursor, or same engagement but earlier date/id
+            if (video._engagementRate < cursorEngNum) return true;
+            if (video._engagementRate === cursorEngNum) {
+              if (new Date(video.published_at) < new Date(cursorPublishedAt)) return true;
+              if (video.published_at === cursorPublishedAt && video.id < cursorVideoId) return true;
+            }
+            return false;
+          }
+        });
+      }
+    }
+
     const dataPage = filtered.slice(0, limit);
+
+    // Remove internal _engagementRate field before sending to frontend
+    const cleanedDataPage = dataPage.map(video => {
+      const { _engagementRate, ...rest } = video;
+      return rest;
+    });
 
     /**
      * 6) Next cursor
@@ -295,18 +382,21 @@ export async function GET(request) {
         cursorPublishedAt: last.published_at,
         cursorVideoId: last.id,
         cursorViews: sort === "views" ? String(last.views || 0) : undefined,
+        cursorEngagement: sort === "engagement" ? String(last._engagementRate) : undefined,
       }
       : null;
 
     return NextResponse.json({
-      data: dataPage,
+      data: cleanedDataPage,
       limit,
       cursor:
         cursorPublishedAt
-          ? { cursorPublishedAt, cursorVideoId, cursorViews }
+          ? { cursorPublishedAt, cursorVideoId, cursorViews, cursorEngagement }
           : null,
       nextCursor,
-      hasMore: filtered.length > limit || rows.length === overfetchLimit,
+      hasMore: sort === "engagement" 
+        ? filtered.length > limit  // For engagement, check if there are more filtered items
+        : filtered.length > limit || rows.length === overfetchLimit,
     });
   } catch (err) {
     console.error("API Error:", err);

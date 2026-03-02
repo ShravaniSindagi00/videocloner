@@ -4,18 +4,22 @@ import { verifyToken } from '@/lib/auth';
 export async function middleware(request) {
   const { pathname } = request.nextUrl;
 
-  const publicPages = ['/sign-in', '/register'];
+  const publicPages = ['/sign-in', '/register', '/forgot-password'];
 
   const publicApiRoutes = [
     '/api/auth/login',
     '/api/auth/signup',
     '/api/auth/logout',
     '/api/auth/me',
+    '/api/auth/send-otp',
+    '/api/auth/verify-otp',
     '/api/health',
-    '/api/webhooks/stripe'
+    '/api/webhooks/stripe',
+    '/api/auth/forgot-password',
+    '/api/auth/reset-password'
   ];
 
-  const isPublicPage = publicPages.includes(pathname);
+  const isPublicPage = publicPages.includes(pathname) || pathname.startsWith('/reset-password');
   // const isPublicApi = publicApiRoutes.includes(pathname);
   const isPublicApi = publicApiRoutes.some(route =>
     pathname.startsWith(route)
@@ -33,8 +37,7 @@ export async function middleware(request) {
   if (isPublicApi || pathname.startsWith('/api/internal/logs/')) return NextResponse.next();
 
   const token = request.cookies.get('session')?.value;
-  // const payload = token ? await verifyToken(token) : null;
-  const payload = token ? { user: true } : null;
+  const payload = token ? await verifyToken(token) : null;
   const isAuthenticated = !!payload;
 
   if (isPublicPage && isAuthenticated) {

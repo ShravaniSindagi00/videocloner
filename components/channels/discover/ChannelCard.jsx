@@ -1,7 +1,6 @@
 'use client';
 import { useState } from 'react';
 import { formatNumber } from '@/lib/utils';
-import BrandSafetyCard from '@/components/BrandSafetyCard';
 
 export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFindSimilar }) {
     const [isCardHovered, setIsCardHovered] = useState(false);
@@ -46,11 +45,14 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
             justifyContent: 'space-between',
             alignItems: 'flex-start',
             marginBottom: '1rem',
+            gap: '1rem',
         },
         avatarSection: {
             display: 'flex',
             gap: '1rem',
             alignItems: 'flex-start',
+            flex: 1,
+            minWidth: 0,
         },
         avatarWrapper: {
             position: 'relative',
@@ -78,18 +80,18 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
         },
         infoSection: {
             minWidth: 0,
+            flex: 1,
         },
         title: {
             fontWeight: 700,
             color: '#111827',
             fontSize: '1rem',
             marginBottom: '0.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
             overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
+            wordBreak: 'break-word',
         },
         verifiedIcon: {
             color: '#3b82f6',
@@ -153,9 +155,6 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
             color: isSimilarHovered ? '#2563eb' : '#6b7280',
             cursor: 'pointer',
         },
-        brandSafetyWrapper: {
-            marginBottom: '1rem',
-        },
         bio: {
             color: '#4b5563',
             fontSize: '0.875rem',
@@ -175,9 +174,8 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
             padding: '0.75rem',
             borderRadius: '0.75rem',
             gap: '0.75rem',
-            alignItems: 'center',
-            overflowX: 'auto',
-            scrollbarWidth: 'none',
+            alignItems: 'flex-start',
+            flexWrap: 'wrap',
         },
         topicsLabel: {
             fontSize: '0.75rem',
@@ -191,10 +189,11 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
         topicsList: {
             display: 'flex',
             gap: '0.5rem',
+            flexWrap: 'wrap',
         },
         topicTag: (index) => ({
-            backgroundColor: hoveredTopicIndex === index ? '#dbeafe' : '#eff6ff',
-            color: '#2563eb',
+            backgroundColor: hoveredTopicIndex === index ? '#e9d5ff' : '#f3e8ff',
+            color: '#9333ea',
             fontSize: '0.75rem',
             padding: '0.375rem 0.625rem',
             borderRadius: '0.5rem',
@@ -253,10 +252,14 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
                     </div>
 
                     <div style={styles.infoSection}>
-                        <h3 style={styles.title}>
-                            {channel.name || channel.title}
-                            {channel.isVerified && <i className="fa-solid fa-circle-check" style={styles.verifiedIcon}></i>}
-                        </h3>
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                            <h3 style={styles.title}>
+                                {channel.name || channel.title}
+                            </h3>
+                            {channel.isVerified && (
+                                <i className="fa-solid fa-circle-check" style={{ ...styles.verifiedIcon, flexShrink: 0, marginTop: '0.25rem' }}></i>
+                            )}
+                        </div>
 
                         <div style={styles.statsRow}>
                             <span style={styles.statValue}>{formatNumber(channel.followers || channel.subscriberCount)}</span> {platform === 'youtube' ? 'subscribers' : 'followers'}
@@ -297,10 +300,6 @@ export default function ChannelCard({ channel, onAdd, isAdded, syncStatus, onFin
                         <i className="fa-solid fa-magnifying-glass-chart" style={{ marginRight: '0.25rem' }}></i> Lookalikes
                     </button>
                 </div>
-            </div>
-
-            <div style={styles.brandSafetyWrapper}>
-                <BrandSafetyCard channel={channel} />
             </div>
 
             <p style={styles.bio}>

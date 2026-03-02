@@ -7,6 +7,9 @@ import IdeaInbox from './IdeaInbox'
 import ContentIdeaWidget from './ContentIdeaWidget'
 import { OnboardingWizard, useOnboarding } from './onboarding'
 
+const SHOW_IDEA_INBOX = false
+const SHOW_CONTENT_IDEAS = false
+
 export default function Layout({ children, currentView, onNavigate }) {
   const { shouldShow: showOnboarding, resetOnboarding } = useOnboarding()
   // Use lazy initializer to read from localStorage
@@ -65,11 +68,13 @@ export default function Layout({ children, currentView, onNavigate }) {
         {children}
       </div>
 
-      <IdeaInbox
-        isOpen={showIdeaInbox}
-        onToggle={() => setShowIdeaInbox(!showIdeaInbox)}
-      />
-      <ContentIdeaWidget niche="social media" />
+      {SHOW_IDEA_INBOX && (
+        <IdeaInbox
+          isOpen={showIdeaInbox}
+          onToggle={() => setShowIdeaInbox(!showIdeaInbox)}
+        />
+      )}
+      {SHOW_CONTENT_IDEAS && <ContentIdeaWidget niche="social media" />}
 
       {/* Onboarding for first-time users */}
       {showOnboarding && (

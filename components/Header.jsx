@@ -21,14 +21,36 @@ export default function Header({ video }) {
         fontSize: '14px',
     };
 
+    const channelInfoStyle = {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+    };
+
+    const channelDetailsStyle = {
+        display: 'flex',
+        flexDirection: 'column',
+        minWidth: 0,
+    };
+
     const channelNameStyle = {
-        fontWeight: '500',
+        fontWeight: '600',
+        fontSize: '13px',
         color: '#111827',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+    };
+
+    const channelHandleStyle = {
+        fontSize: '11px',
+        color: '#6b7280',
+        marginTop: '-2px',
     };
 
     const linkStyle = {
         marginLeft: 'auto',
-        color: '#2563eb',
+        color: '#7c3aed',
         fontSize: '14px',
         fontWeight: '500',
         textDecoration: 'none',
@@ -47,12 +69,33 @@ export default function Header({ video }) {
             : video.title}
         </h1>
         <div style={metaStyle}>
-          <span style={channelNameStyle}>@{video.channelTitle}</span>
+          <div style={channelInfoStyle}>
+            <img
+              src={
+                video.channelAvatar && (video.platform === 'tiktok' || video.platform === 'instagram')
+                  ? `/api/image-proxy?url=${encodeURIComponent(video.channelAvatar)}`
+                  : (video.channelAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(video.channelTitle)}&background=random`)
+              }
+              alt=""
+              style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }}
+              referrerPolicy="no-referrer"
+            />
+            <div style={channelDetailsStyle}>
+              <span style={channelNameStyle}>
+                {video.channelTitle}
+              </span>
+              {video.channelHandle && (
+                <span style={channelHandleStyle}>
+                  @{video.channelHandle.replace('@', '')}
+                </span>
+              )}
+            </div>
+          </div>
                 {video.platform === 'tiktok' ? <i className="fa-brands fa-tiktok"></i> :
                     video.platform === 'instagram' ? <i className="fa-brands fa-instagram"></i> :
                         <i className="fa-brands fa-youtube" style={{ color: 'red' }}></i>}
           <span>{formatDate(video.publishedAt)}</span>
-          <Link href="/" style={linkStyle}>
+          <Link href="/video" style={linkStyle}>
             <i className="fa-solid fa-arrow-left"></i> Back
           </Link>
         </div>

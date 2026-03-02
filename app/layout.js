@@ -10,7 +10,7 @@ const inter = Inter({
 });
 
 export const metadata = {
-  title: "Emulaince",
+  title: "EMULAINCE",
   description: "Social Media Channel Analytics and Video Insights",
 };
 

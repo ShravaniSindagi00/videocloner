@@ -124,55 +124,9 @@ export async function POST(req) {
             return NextResponse.json({ error: 'Failed to update subscription' }, { status: 500 });
         }
 
-        // Add credits — ensure user_tokens row exists first, then increment atomically
-        // The RPC does UPDATE (not INSERT), so it silently does nothing for new users without a row
-        await supabase
-            .from('user_tokens')
-            .upsert(
-                { user_id: userId, balance: 0, updated_at: new Date().toISOString() },
-                { onConflict: 'user_id', ignoreDuplicates: true }
-            );
-
-        const { error: rpcError } = await supabase.rpc('increment_balance', {
-            uid: userId,
-            amount: allowance
-        });
-
-        if (rpcError) {
-            console.warn('[Checkout Sync] RPC failed, using direct upsert:', rpcError.message);
-            const { data: tokenData } = await supabase
-                .from('user_tokens')
-                .select('balance')
-                .eq('user_id', userId)
-                .single();
-
-            const newBalance = (tokenData?.balance || 0) + allowance;
-            await supabase
-                .from('user_tokens')
-                .upsert({ user_id: userId, balance: newBalance, updated_at: new Date().toISOString() });
-        }
-
-        // Verify credits were actually added
-        const { data: verifyData } = await supabase
-            .from('user_tokens')
-            .select('balance')
-            .eq('user_id', userId)
-            .single();
-        console.log(`[Checkout Sync] Credits verification: user=${userId}, balance=${verifyData?.balance ?? 'NO ROW'}, expected +${allowance}`);
-
-        // Log transaction
-        const action = isPlanChange ? 'plan_upgrade' : 'subscription_upgrade';
-        const description = isPlanChange
-            ? `Upgraded from ${existingSub.tier} to ${planName} plan`
-            : `Subscribed to ${planName} plan`;
-
-        await supabase.from('token_transactions').insert({
-            user_id: userId,
-            action,
-            amount: allowance,
-            description: `${description} (+${allowance} credits)`,
-            created_at: new Date().toISOString()
-        });
+        // Note: Credit addition and transaction logging are now handled EXCLUSIVELY by the Stripe webhook
+        // (app/api/webhooks/stripe/route.js) to prevent double-crediting if this sync and the webhook run simultaneously.
+        console.log(`[Checkout Sync] ✅ Subscriptions table updated for user ${userId}: ${planName} plan. Credits will be added by webhook.`);
 
         console.log(`[Checkout Sync] ✅ Synced user ${userId}: ${planName} plan, +${allowance} credits, customer=${stripeCustomerId}`);
 

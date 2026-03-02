@@ -43,7 +43,7 @@ export default function Description({ video, analysis }) {
         <h3 style={headerStyle}>
           <i
             className='fa-regular fa-file-lines'
-            style={{ color: '#2563eb' }}
+            style={{ color: '#7c3aed' }}
           ></i>{' '}
           Description
         </h3>

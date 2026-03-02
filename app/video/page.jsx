@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState, useEffect, useCallback, useRef } from 'react'
+import { Suspense, useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import Layout from '@/components/Layout'
 import VideoCard from '@/components/VideoCard'
@@ -54,7 +54,7 @@ function VideosContent() {
     channel: searchParams.get('channel') || null,
     dateRange: searchParams.get('dateRange') || null,
     sortDirection: searchParams.get('sortDirection') || 'desc',
-    savedFilter: searchParams.get('savedFilter') || null,
+    // savedFilter: searchParams.get('savedFilter') || null, // Commented out for now
     watchlist: searchParams.get('watchlist') || null,
   })
 
@@ -62,6 +62,10 @@ function VideosContent() {
     viralThreshold: 3.0,
     viralMinViews: 2000,
   })
+
+  // Watchlists state
+  const [customWatchlists, setCustomWatchlists] = useState({})
+  const [loadingWatchlists, setLoadingWatchlists] = useState(false)
 
   const GENRES = ['All', 'Tech', 'Food', 'Lifestyle', 'Gaming']
   const DATE_RANGES = [
@@ -77,11 +81,12 @@ function VideosContent() {
     { label: '🟡 Potentially Boosted', value: 'boosted' },
     { label: '🟠 Engagement Bait', value: 'engagement_bait' },
   ]
-  const SAVED_FILTERS = [
-    { id: 'viral', label: 'Viral Candidates' },
-    { id: 'underrated', label: 'Underrated Gems' },
-    { id: 'recent-hits', label: 'Recent Hits (7d)' },
-  ]
+  // SAVED_FILTERS - Commented out for now
+  // const SAVED_FILTERS = [
+  //   { id: 'viral', label: 'Viral Candidates' },
+  //   { id: 'underrated', label: 'Underrated Gems' },
+  //   { id: 'recent-hits', label: 'Recent Hits (7d)' },
+  // ]
   const WATCHLISTS = [
     { id: 'favorites', label: 'Favorites' },
     { id: 'competitors', label: 'Direct Competitors' },
@@ -89,6 +94,39 @@ function VideosContent() {
   ]
 
   const { user, loading: authLoading } = useAuth()
+
+  // Fetch watchlists from database
+  const fetchWatchlists = useCallback(async () => {
+    if (!user?.id) return
+
+    setLoadingWatchlists(true)
+    try {
+      const res = await fetch('/api/watchlists')
+      if (!res.ok) {
+        return
+      }
+
+      const data = await res.json()
+      if (data && data.length > 0) {
+        const dbWatchlists = {}
+        data.forEach((item) => {
+          if (!dbWatchlists[item.watchlist_name]) {
+            dbWatchlists[item.watchlist_name] = []
+          }
+          if (!dbWatchlists[item.watchlist_name].includes(item.creator_id)) {
+            dbWatchlists[item.watchlist_name].push(item.creator_id)
+          }
+        })
+        setCustomWatchlists(dbWatchlists)
+      } else {
+        setCustomWatchlists({})
+      }
+    } catch (err) {
+      // Error fetching watchlists
+    } finally {
+      setLoadingWatchlists(false)
+    }
+  }, [user?.id])
 
   const loadCreators = useCallback(async (userId) => {
     const res = await fetch(`/api/creators?userId=${userId}`)
@@ -103,7 +141,7 @@ function VideosContent() {
       avatar: c.avatar_url,
       handle: c.handle,
       description: c.description,
-      isSyncing: (!c.last_sync_completed_at && c.sync_status !== 'failed') || c.sync_in_progress,
+      isSyncing: (c.sync_in_progress === true && c.sync_status === 'syncing') || c.sync_status === 'queued',
     }))
   }, [])
 
@@ -155,6 +193,7 @@ function VideosContent() {
           params.set('sortDirection', filters.sortDirection)
         if (filters.outliersOnly)
           params.set('outliersOnly', String(filters.outliersOnly))
+        if (filters.watchlist) params.set('watchlist', filters.watchlist)
 
         const cursor = nextCursorRef.current
         if (!reset && cursor?.cursorPublishedAt && cursor?.cursorVideoId) {
@@ -163,6 +202,9 @@ function VideosContent() {
 
           if (cursor.cursorViews) {
             params.set('cursorViews', String(cursor.cursorViews))
+          }
+          if (cursor.cursorEngagement) {
+            params.set('cursorEngagement', String(cursor.cursorEngagement))
           }
         }
 
@@ -201,7 +243,7 @@ function VideosContent() {
         hasMoreRef.current = hm
       } catch (err) {
         if (err.name === 'AbortError') return
-        console.error('fetchVideosPage error:', err)
+        // Error fetching videos page
       } finally {
         if (reset && abortControllerRef.current !== controller) return
 
@@ -266,7 +308,7 @@ function VideosContent() {
       )
     } catch (err) {
       requestedContentIdsRef.current.delete(videoId)
-      console.error('fetchVideoContent error:', err)
+      // Error fetching video content
     }
   }, [])
 
@@ -284,7 +326,7 @@ function VideosContent() {
       channel: searchParams.get('channel') || null,
       dateRange: searchParams.get('dateRange') || 'All',
       sortDirection: searchParams.get('sortDirection') || 'desc',
-      savedFilter: searchParams.get('savedFilter') || null,
+      // savedFilter: searchParams.get('savedFilter') || null, // Commented out for now
       watchlist: searchParams.get('watchlist') || null,
     }
     setFilters(newFilters)
@@ -311,14 +353,31 @@ function VideosContent() {
 
         const creatorList = await loadCreators(user.id)
         setCreators(creatorList)
+
+        // Fetch watchlists
+        await fetchWatchlists()
       } catch (error) {
-        console.error('Error loading data:', error)
+        // Error loading data
         setLoading(false)
       }
     }
 
     init()
-  }, [user, authLoading, loadCreators])
+  }, [user, authLoading, loadCreators, fetchWatchlists])
+
+  // Generate dynamic watchlist options (only custom watchlists)
+  const watchlistOptions = useMemo(() => {
+    const options = []
+
+    // Custom watchlists from database
+    Object.entries(customWatchlists).forEach(([name, creatorIds]) => {
+      if (name && name !== 'null' && name !== 'undefined' && creatorIds.length > 0) {
+        options.push({ id: name, label: name, type: 'custom' })
+      }
+    })
+
+    return options
+  }, [customWatchlists])
 
   // Handle re-fetch when filters change (including initial fetch)
   useEffect(() => {
@@ -333,6 +392,7 @@ function VideosContent() {
     filters.sortDirection,
     filters.outliersOnly,
     filters.search, // Search is now included here, debouncing is handled by user typing -> URL update
+    filters.watchlist, // Re-fetch when watchlist changes
   ])
 
   // Handle re-fetch when mapping data is loaded
@@ -350,6 +410,11 @@ function VideosContent() {
   const updateFilterRoutes = (newFilters) => {
     const params = new URLSearchParams()
     Object.entries(newFilters).forEach(([key, value]) => {
+      // Skip default values to keep URL clean
+      if (key === 'sort' && value === 'date') return;
+      if (key === 'sortDirection' && value === 'desc') return;
+      if (key === 'dateRange' && value === 'All') return;
+
       if (value !== null && value !== '' && value !== false) {
         params.set(key, value)
       }
@@ -403,13 +468,13 @@ function VideosContent() {
     if (activeDropdown) {
       // Listen to window scroll
       window.addEventListener('scroll', handleScroll, { passive: true })
-      
+
       // Also listen to scroll on the filters container (for horizontal scroll)
       const filtersContainer = document.querySelector('.filters-scroll-row')
       if (filtersContainer) {
         filtersContainer.addEventListener('scroll', handleScroll, { passive: true })
       }
-      
+
       return () => {
         window.removeEventListener('scroll', handleScroll)
         if (filtersContainer) {
@@ -427,7 +492,7 @@ function VideosContent() {
       // Check if click is on a dropdown button or inside a dropdown menu
       const isDropdownButton = event.target.closest('.filter-chip')
       const isDropdownMenu = event.target.closest('.dropdown-menu')
-      
+
       // If click is outside both button and menu, close dropdown
       if (!isDropdownButton && !isDropdownMenu) {
         setActiveDropdown(null)
@@ -439,7 +504,7 @@ function VideosContent() {
       setTimeout(() => {
         document.addEventListener('click', handleClickOutside, true)
       }, 0)
-      
+
       return () => {
         document.removeEventListener('click', handleClickOutside, true)
       }
@@ -458,20 +523,20 @@ function VideosContent() {
 
     const rect = buttonElement.getBoundingClientRect()
     const viewportWidth = window.innerWidth
-    
+
     // Get the actual left position from the button
     let left = rect.left
-    
+
     // Ensure dropdown doesn't go off screen on the right
     // Use a max width estimate based on content type
     const estimatedWidth = 160
     if (left + estimatedWidth > viewportWidth - 16) {
       left = Math.max(16, viewportWidth - estimatedWidth - 16)
     }
-    
+
     // Ensure minimum 16px from left edge
     left = Math.max(16, left)
-    
+
     return {
       top: rect.bottom + window.scrollY + 4,
       left: left,
@@ -492,6 +557,16 @@ function VideosContent() {
 
   const updateFilter = (key, value) => {
     const newFilters = { ...filters, [key]: value }
+
+    // When selecting a watchlist, clear channel filter to fetch all videos
+    if (key === 'watchlist' && value !== null) {
+      newFilters.channel = null
+    }
+    // When selecting a channel, clear watchlist filter
+    if (key === 'channel' && value !== null) {
+      newFilters.watchlist = null
+    }
+
     setFilters(newFilters)
     updateFilterRoutes(newFilters)
     setActiveDropdown(null)
@@ -533,6 +608,36 @@ function VideosContent() {
         if (!creator) return false
         const genre = determineGenre(creator.name, creator.description)
         return genre === filters.genre
+      })
+    }
+
+    // Watchlist filtering (custom watchlists only)
+    if (filters.watchlist && customWatchlists[filters.watchlist]) {
+      const watchlistCreatorIds = customWatchlists[filters.watchlist].map(id => String(id))
+      vids = vids.filter((v) => watchlistCreatorIds.includes(String(v.creatorId)))
+    }
+
+    if (filters.sort) {
+      vids.sort((a, b) => {
+        let valA = 0
+        let valB = 0
+
+        if (filters.sort === 'views') {
+          valA = a.views || 0
+          valB = b.views || 0
+        } else if (filters.sort === 'engagement') {
+          // Calculate engagement rate: (likes + comments) / views
+          const engA = a.views ? ((a.likes || 0) + (a.comments || 0)) / a.views : 0
+          const engB = b.views ? ((b.likes || 0) + (b.comments || 0)) / b.views : 0
+          valA = engA
+          valB = engB
+        }
+
+        if (filters.sortDirection === 'asc') {
+          return valA - valB
+        } else {
+          return valB - valA
+        }
       })
     }
 
@@ -609,7 +714,8 @@ function VideosContent() {
           </div>
 
           <div className="filters-scroll-row">
-            <div className="relative">
+            {/* Saved Filters - Commented out for now */}
+            {/* <div className="relative">
               <button
                 className={`filter-chip ${filters.savedFilter ? 'active' : ''}`}
                 onClick={(e) => handleDropdownToggle('saved', e)}
@@ -663,7 +769,7 @@ function VideosContent() {
                   ))}
                 </div>
               )}
-            </div>
+            </div> */}
 
             <div className="relative">
               <button
@@ -671,7 +777,7 @@ function VideosContent() {
                 onClick={(e) => handleDropdownToggle('watchlist', e)}
               >
                 {filters.watchlist
-                  ? WATCHLISTS.find((w) => w.id === filters.watchlist)?.label
+                  ? watchlistOptions.find((w) => w.id === filters.watchlist)?.label || filters.watchlist
                   : 'Watchlist'}
                 <i
                   className="fa-solid fa-chevron-down"
@@ -692,7 +798,7 @@ function VideosContent() {
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
                     minWidth: '110px',
-                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '170px',
                     width: isMobile ? 'auto' : 'auto',
                     padding: '4px 0',
                     marginTop: isMobile ? 0 : '4px',
@@ -707,7 +813,7 @@ function VideosContent() {
                   >
                     All
                   </div>
-                  {WATCHLISTS.map((w) => (
+                  {watchlistOptions.map((w) => (
                     <div
                       key={w.id}
                       className="dropdown-item"
@@ -794,7 +900,7 @@ function VideosContent() {
                             (c.platform === 'tiktok' ||
                               c.platform === 'instagram') &&
                               c.avatar
-                              ? `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`
+                              ? (c.avatar.includes('cloudinary.com') || c.avatar.includes('r2.dev') || c.avatar.includes('cdn.emulaince.com') ? c.avatar : `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`)
                               : c.avatar ||
                               `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`
                           }
@@ -1003,22 +1109,7 @@ function VideosContent() {
             <div className="relative">
               <button
                 className={`filter-chip ${filters.outliersOnly ? 'active' : ''}`}
-                onClick={() =>
-                  setActiveDropdown(
-                    activeDropdown === 'outliers' ? null : 'outliers',
-                  )
-                }
-                style={{
-                  border: filters.outliersOnly
-                    ? '2px solid #2563eb'
-                    : '1px solid #d1d5db',
-                  borderRadius: '20px',
-                  padding: '8px 16px',
-                  background: filters.outliersOnly ? '#eff6ff' : 'white',
-                  color: filters.outliersOnly ? '#2563eb' : '#6b7280',
-                  fontWeight: filters.outliersOnly ? '600' : '500',
-                  fontSize: '14px',
-                }}
+                onClick={(e) => handleDropdownToggle('outliers', e)}
               >
                 {OUTLIER_OPTIONS.find((o) => o.value === filters.outliersOnly)
                   ?.label || 'All Videos'}
@@ -1032,17 +1123,23 @@ function VideosContent() {
                 <div
                   className="dropdown-menu"
                   style={{
-                    position: 'absolute',
-                    top: '100%',
-                    right: 0,
-                    zIndex: 50,
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 'auto',
+                    right: isMobile ? 'auto' : 0,
+                    zIndex: isMobile ? 10000 : 50,
                     background: 'white',
                     border: '1px solid #e5e7eb',
                     borderRadius: '12px',
                     boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
-                    minWidth: '180px',
+                    minWidth: '150px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    width: isMobile ? 'auto' : 'auto',
                     padding: '8px',
-                    marginTop: '8px',
+                    marginTop: isMobile ? 0 : '8px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
                   }}
                 >
                   {OUTLIER_OPTIONS.map((o) => (
@@ -1055,16 +1152,19 @@ function VideosContent() {
                         color: '#111827',
                         cursor: 'pointer',
                         borderRadius: '6px',
-                        transition: 'background 0.15s',
+                        transition: 'all 0.2s ease',
                         fontWeight:
                           filters.outliersOnly === o.value ? '600' : '400',
+                        background: filters.outliersOnly === o.value ? 'rgba(109, 40, 217, 0.15)' : 'transparent',
                       }}
-                      onMouseEnter={(e) =>
-                        (e.currentTarget.style.background = '#f3f4f6')
-                      }
-                      onMouseLeave={(e) =>
-                        (e.currentTarget.style.background = 'transparent')
-                      }
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = filters.outliersOnly === o.value ? 'rgba(109, 40, 217, 0.15)' : 'rgba(109, 40, 217, 0.08)';
+                        e.currentTarget.style.color = '#6d28d9';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = filters.outliersOnly === o.value ? 'rgba(109, 40, 217, 0.15)' : 'transparent';
+                        e.currentTarget.style.color = '#111827';
+                      }}
                     >
                       {o.label}
                     </div>
@@ -1073,27 +1173,139 @@ function VideosContent() {
               )}
             </div>
 
-            <button
-              className={`filter-chip ${filters.sort === 'views' ? 'active' : ''}`}
-              onClick={() => handleSort('views')}
-            >
-              Views
-              <i
-                className="fa-solid fa-chevron-down"
-                style={{ fontSize: '10px', marginLeft: '6px' }}
-              ></i>
-            </button>
+            <div className="relative">
+              <button
+                className={`filter-chip ${filters.sort === 'views' ? 'active' : ''}`}
+                onClick={(e) => handleDropdownToggle('views', e)}
+              >
+                {filters.sort === 'views'
+                  ? filters.sortDirection === 'asc' ? 'Ascending' : 'Descending'
+                  : 'Views'}
+                <i
+                  className="fa-solid fa-chevron-down"
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
+                ></i>
+              </button>
 
-            <button
-              className={`filter-chip ${filters.sort === 'engagement' ? 'active' : ''}`}
-              onClick={() => handleSort('engagement')}
-            >
-              Engagement rate
-              <i
-                className="fa-solid fa-chevron-down"
-                style={{ fontSize: '10px', marginLeft: '6px' }}
-              ></i>
-            </button>
+              {activeDropdown === 'views' && (
+                <div
+                  className="dropdown-menu"
+                  style={{
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 0,
+                    zIndex: isMobile ? 10000 : 50,
+                    background: 'white',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    minWidth: '130px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    width: isMobile ? 'auto' : 'auto',
+                    padding: '4px 0',
+                    marginTop: isMobile ? 0 : '4px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
+                  }}
+                >
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'date', sortDirection: 'desc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    All
+                  </div>
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'views', sortDirection: 'asc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    Ascending
+                  </div>
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'views', sortDirection: 'desc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    Descending
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="relative">
+              <button
+                className={`filter-chip ${filters.sort === 'engagement' ? 'active' : ''}`}
+                onClick={(e) => handleDropdownToggle('engagement', e)}
+              >
+                {filters.sort === 'engagement'
+                  ? filters.sortDirection === 'asc' ? 'Lowest' : 'Highest'
+                  : 'Engagement rate'}
+                <i
+                  className="fa-solid fa-chevron-down"
+                  style={{ fontSize: '10px', marginLeft: '6px' }}
+                ></i>
+              </button>
+
+              {activeDropdown === 'engagement' && (
+                <div
+                  className="dropdown-menu"
+                  style={{
+                    position: isMobile ? 'fixed' : 'absolute',
+                    top: isMobile ? dropdownPosition.top : '100%',
+                    left: isMobile ? dropdownPosition.left : 0,
+                    zIndex: isMobile ? 10000 : 50,
+                    background: 'white',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)',
+                    minWidth: '130px',
+                    maxWidth: isMobile ? 'calc(100vw - 32px)' : '150px',
+                    width: isMobile ? 'auto' : 'auto',
+                    padding: '4px 0',
+                    marginTop: isMobile ? 0 : '4px',
+                    boxSizing: 'border-box',
+                    WebkitTransform: 'translateZ(0)',
+                    transform: 'translateZ(0)',
+                  }}
+                >
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'date', sortDirection: 'desc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    All
+                  </div>
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'engagement', sortDirection: 'asc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    Lowest
+                  </div>
+                  <div
+                    className="dropdown-item"
+                    onClick={() => {
+                      handleFilterChange({ ...filters, sort: 'engagement', sortDirection: 'desc' })
+                      setActiveDropdown(null)
+                    }}
+                  >
+                    Highest
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -1153,9 +1365,16 @@ function VideosContent() {
             font-size: 13px;
             color: #374151;
             cursor: pointer;
+            transition: all 0.2s ease;
           }
           .dropdown-item:hover {
-            background-color: #f3f4f6;
+            background-color: rgba(109, 40, 217, 0.08);
+            color: #6d28d9;
+          }
+          .dropdown-item:active {
+            background-color: rgba(109, 40, 217, 0.15);
+            color: #6d28d9;
+            font-weight: 600;
           }
         `}</style>
       </div>
