@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import Layout from '@/components/Layout'
 import useAuth from '@/hooks/useAuth'
+import Skeleton from '@mui/material/Skeleton'
 
 export default function MyStylePage() {
   const router = useRouter()
@@ -181,11 +182,88 @@ export default function MyStylePage() {
   if (loading) {
     return (
       <Layout currentView="my-style">
-        <div style={{ padding: '40px', textAlign: 'center' }}>
-          <i
-            className="fa-solid fa-circle-notch fa-spin"
-            style={{ fontSize: '24px', color: '#7c3aed' }}
-          ></i>
+        <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '40px 32px' }}>
+          {/* Header - Always visible */}
+          <div className="my-style-header" style={{ marginBottom: '48px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '16px',
+                marginBottom: '12px',
+              }}
+            >
+              <div
+                style={{
+                  width: '48px',
+                  height: '48px',
+                  background: 'linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%)',
+                  borderRadius: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'white',
+                  fontSize: '20px',
+                }}
+              >
+                <i className="fa-solid fa-pen-nib"></i>
+              </div>
+              <h1
+                style={{
+                  fontSize: '32px',
+                  fontWeight: '700',
+                  color: '#111827',
+                  margin: 0,
+                }}
+              >
+                My Style
+              </h1>
+            </div>
+            <p style={{ fontSize: '16px', color: '#6b7280', margin: 0 }}>
+              Define your unique brand voice for content generation.
+            </p>
+          </div>
+          
+          {/* Create New Style Button - Always visible */}
+          <div
+            style={{
+              marginBottom: '24px',
+              display: 'flex',
+              justifyContent: 'flex-end',
+            }}
+          >
+            <button
+              onClick={() => {
+                setIsEditing(true)
+                setCurrentStyle({ name: '', prompt: '', samples: '' })
+              }}
+              style={{
+                padding: '12px 24px',
+                fontSize: '14px',
+                fontWeight: '600',
+                color: 'white',
+                background: '#5b21b6',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <i className="fa-solid fa-plus"></i> Create New Style
+            </button>
+          </div>
+          
+          {/* Cards Grid Skeleton */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
+            {[1, 2, 3].map(i => (
+              <div key={i} style={{ background: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '24px' }}>
+                <Skeleton variant="text" width="70%" height={28} sx={{ marginBottom: '16px' }} />
+                <Skeleton variant="rectangular" width="100%" height={120} sx={{ borderRadius: '8px' }} />
+              </div>
+            ))}
+          </div>
         </div>
       </Layout>
     )

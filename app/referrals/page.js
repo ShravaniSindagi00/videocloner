@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Layout from '@/components/Layout';
+import Skeleton from '@mui/material/Skeleton';
 
 export default function ReferralsPage() {
     const [data, setData] = useState(null);
@@ -43,9 +44,30 @@ export default function ReferralsPage() {
     if (loading) {
         return (
             <Layout currentView="referrals">
-                <div style={{ padding: '2rem', textAlign: 'center', color: '#6b7280' }}>
-                    <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '24px' }}></i>
-                    <p style={{ marginTop: '12px' }}>Loading referral data...</p>
+                <div style={{ maxWidth: '800px', margin: '0 auto', padding: '2rem' }}>
+                    {/* Header - Always Show */}
+                    <div style={{ marginBottom: '2rem' }}>
+                        <h1 style={{ fontSize: '28px', fontWeight: '700', color: '#111827', marginBottom: '8px' }}>
+                            <i className="fa-solid fa-gift" style={{ color: '#f59e0b', marginRight: '12px' }}></i>
+                            Referral Program
+                        </h1>
+                        <p style={{ color: '#6b7280', fontSize: '15px' }}>
+                            Share your link and earn <strong>25 credits</strong> for every friend who joins.
+                        </p>
+                    </div>
+                    
+                    {/* Referral Card Skeleton */}
+                    <Skeleton variant="rounded" width="100%" height={200} sx={{ marginBottom: '1.5rem', borderRadius: '1rem' }} />
+                    
+                    {/* Stats Grid Skeleton */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
+                        <Skeleton variant="rounded" width="100%" height={120} sx={{ borderRadius: '12px' }} />
+                        <Skeleton variant="rounded" width="100%" height={120} sx={{ borderRadius: '12px' }} />
+                        <Skeleton variant="rounded" width="100%" height={120} sx={{ borderRadius: '12px' }} />
+                    </div>
+                    
+                    {/* How it works Skeleton */}
+                    <Skeleton variant="rounded" width="100%" height={220} sx={{ borderRadius: '12px' }} />
                 </div>
             </Layout>
         );

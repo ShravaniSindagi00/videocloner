@@ -20,6 +20,7 @@ import {
 import { Analytics } from '@/lib/analytics'
 import useAddChannel from '@/hooks/useAddChannel'
 import AddChannelModal from '@/components/channels/AddChannelModal'
+import Skeleton from '@mui/material/Skeleton'
 
 export default function WatchlistPage() {
   const router = useRouter()
@@ -214,7 +215,7 @@ export default function WatchlistPage() {
         .actions-cell  { min-width: 110px; }
       `}</style>
       <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '40px' }}>
-        {/* Header */}
+        {/* Header - Always visible */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
@@ -222,7 +223,6 @@ export default function WatchlistPage() {
           gap: '12px',
           flexWrap: 'wrap',
         }}>
-          {/* Title — flex: 1 1 280px means it aggressively takes space and forces buttons to wrap when screen is narrow */}
           <div style={{ flex: '1 1 280px', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
               <div style={{
@@ -241,7 +241,8 @@ export default function WatchlistPage() {
               Track and compare performance against key competitors.
             </p>
           </div>
-          {/* Buttons — flex: 1 1 auto means when wrapping, it fills its own full row (never overflows) */}
+          
+          {/* Buttons - Always visible */}
           <div style={{
             flex: '1 1 auto',
             display: 'flex',
@@ -328,8 +329,27 @@ export default function WatchlistPage() {
           </div>
         </div>
 
+        {loading ? (
+          <>
+            {/* Stats Skeleton */}
+            <div style={{ display: 'flex', gap: '12px', marginBottom: '28px', flexWrap: 'wrap' }}>
+              {[1, 2, 3, 4].map(i => (
+                <Skeleton key={i} variant="rounded" width={150} height={66} sx={{ flex: '1 1 120px', borderRadius: '12px' }} />
+              ))}
+            </div>
+            
+            {/* Table Skeleton */}
+            <div style={{ background: 'white', borderRadius: '12px', border: '1px solid #e5e7eb', overflow: 'hidden' }}>
+              <Skeleton variant="rectangular" width="100%" height={48} />
+              {[1, 2, 3, 4].map(i => (
+                <Skeleton key={i} variant="rectangular" width="100%" height={72} sx={{ marginTop: '1px' }} />
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
         {/* Stat bar — shown when there are creators */}
-        {!loading && creators.length > 0 && (
+        {creators.length > 0 && (
           <div style={{
             display: 'flex',
             gap: '12px',
@@ -513,17 +533,7 @@ export default function WatchlistPage() {
           </div>
         )}
 
-        {loading ? (
-          <div
-            style={{ textAlign: 'center', padding: '80px 0', color: '#6b7280' }}
-          >
-            <i
-              className="fa-solid fa-circle-notch fa-spin"
-              style={{ fontSize: '32px', marginBottom: '16px' }}
-            ></i>
-            <p>Syncing competitor data...</p>
-          </div>
-        ) : creators.length === 0 ? (
+        {creators.length === 0 ? (
           <div
             style={{
               textAlign: 'center',
@@ -926,6 +936,8 @@ export default function WatchlistPage() {
               </table>
             </div>
           </div>
+        )}
+        </>
         )}
       </div>
 
