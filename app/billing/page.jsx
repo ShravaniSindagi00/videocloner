@@ -186,12 +186,30 @@ export default function BillingPage() {
             <Layout currentView="billing">
                 <div className="view-container">
                     <div className="dashboard-container">
-                        <div className="skeleton-pulse" style={{ height: '40px', width: '200px', marginBottom: '24px', background: '#e5e7eb', borderRadius: '8px' }} />
-                        <div className="grid-channels-pills">
-                            {[1, 2, 3].map(i => (
-                                <div key={i} className="skeleton-pulse" style={{ height: '120px', background: '#e5e7eb', borderRadius: '12px' }} />
+                        {/* Header - Always visible */}
+                        <header className="welcome-header">
+                            <h1 className="dashboard-title">
+                                Billing & Usage
+                            </h1>
+                            <p className="dashboard-subtitle">Manage your subscription and credits</p>
+                        </header>
+
+                        {/* Balance Cards Skeleton */}
+                        <div className="action-cards-row" style={{ marginBottom: '48px' }}>
+                            {[1, 2].map(i => (
+                                <div key={i} className="skeleton-pulse" style={{ height: '160px', background: '#e5e7eb', borderRadius: '16px' }} />
                             ))}
                         </div>
+
+                        {/* Plan Cards Skeleton */}
+                        <section style={{ marginBottom: '64px' }}>
+                            <div className="skeleton-pulse" style={{ height: '32px', width: '200px', marginBottom: '24px', background: '#e5e7eb', borderRadius: '8px' }} />
+                            <div className="action-cards-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+                                {[1, 2, 3, 4].map(i => (
+                                    <div key={i} className="skeleton-pulse" style={{ height: '400px', background: '#e5e7eb', borderRadius: '16px' }} />
+                                ))}
+                            </div>
+                        </section>
                     </div>
                 </div>
             </Layout>
@@ -283,13 +301,9 @@ export default function BillingPage() {
             <div className="view-container">
                 <div className="dashboard-container">
                     <header className="welcome-header">
-                        <motion.h1
-                            className="dashboard-title"
-                            initial={{ opacity: 0, y: -20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                        >
+                        <h1 className="dashboard-title">
                             Billing & Usage
-                        </motion.h1>
+                        </h1>
                         <p className="dashboard-subtitle">Manage your subscription and credits</p>
                     </header>
 

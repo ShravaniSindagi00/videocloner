@@ -10,6 +10,7 @@ import { Instagram } from '@/lib/instagram';
 import { TikTok } from '@/lib/tiktok';
 import { Analytics } from '@/lib/analytics';
 import { fetchAllFeeds, getFeedItems, getFeeds } from '@/lib/rss-feed';
+import Skeleton from '@mui/material/Skeleton';
 
 function CompetitorAnalyticsContent() {
     const searchParams = useSearchParams();
@@ -899,9 +900,125 @@ function CompetitorAnalyticsContent() {
                 </div>
 
                 {loading ? (
-                    <div style={{ textAlign: 'center', padding: '120px 0', color: '#6b7280' }}>
-                        <i className="fa-solid fa-circle-notch fa-spin" style={{ fontSize: '40px', marginBottom: '20px', color: '#7c3aed' }}></i>
-                        <p style={{ fontSize: '16px', fontWeight: '500' }}>Analyzing competitor data...</p>
+                    <div className="analytics-grid">
+                        {/* Main Column Skeleton */}
+                        <div>
+                            {/* Profile Card Skeleton */}
+                            <div className="profile-card">
+                                <Skeleton variant="circular" width={100} height={100} />
+                                <div style={{ flex: 1 }}>
+                                    <Skeleton variant="text" width="60%" height={32} style={{ marginBottom: '8px' }} />
+                                    <Skeleton variant="text" width="40%" height={20} style={{ marginBottom: '12px' }} />
+                                    <Skeleton variant="text" width="100%" height={16} />
+                                    <Skeleton variant="text" width="80%" height={16} />
+                                </div>
+                            </div>
+
+                            {/* KPI Grid Skeleton */}
+                            <div className="kpi-grid">
+                                {[1, 2, 3].map((i) => (
+                                    <div key={i} style={{
+                                        background: 'white',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '16px',
+                                        padding: '24px',
+                                        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+                                    }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+                                            <Skeleton variant="rectangular" width={32} height={32} style={{ borderRadius: '8px' }} />
+                                            <Skeleton variant="text" width={80} height={16} />
+                                        </div>
+                                        <Skeleton variant="text" width="60%" height={40} />
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Engagement Grid Skeleton */}
+                            <div className="engagement-grid">
+                                {[1, 2].map((i) => (
+                                    <div key={i} style={{
+                                        background: 'linear-gradient(135deg, #e5e7eb, #d1d5db)',
+                                        borderRadius: '16px',
+                                        padding: '24px',
+                                        position: 'relative',
+                                        overflow: 'hidden',
+                                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                                    }}>
+                                        <Skeleton variant="text" width="50%" height={16} style={{ marginBottom: '8px', backgroundColor: 'rgba(255,255,255,0.3)' }} />
+                                        <Skeleton variant="text" width="70%" height={40} style={{ marginBottom: '4px', backgroundColor: 'rgba(255,255,255,0.3)' }} />
+                                        <Skeleton variant="text" width="40%" height={16} style={{ backgroundColor: 'rgba(255,255,255,0.3)' }} />
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Top Performing Content Skeleton */}
+                            <Skeleton variant="text" width={240} height={28} style={{ marginBottom: '16px' }} />
+                            <div className="content-grid">
+                                {[1, 2, 3, 4, 5, 6].map((i) => (
+                                    <div key={i} style={{
+                                        background: 'white',
+                                        borderRadius: '12px',
+                                        border: '1px solid #e5e7eb',
+                                        overflow: 'hidden',
+                                        boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
+                                    }}>
+                                        <Skeleton variant="rectangular" width="100%" height={0} style={{ paddingTop: '56.25%' }} />
+                                        <div style={{ padding: '16px' }}>
+                                            <Skeleton variant="text" width="100%" height={20} />
+                                            <Skeleton variant="text" width="80%" height={20} style={{ marginBottom: '8px' }} />
+                                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                                <Skeleton variant="text" width="40%" height={16} />
+                                                <Skeleton variant="text" width="35%" height={16} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Sidebar Skeleton */}
+                        <div>
+                            <div style={{
+                                background: 'white',
+                                border: '1px solid #e5e7eb',
+                                borderRadius: '16px',
+                                padding: '24px',
+                                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
+                            }}>
+                                {/* Your Watchlists Skeleton */}
+                                <Skeleton variant="text" width={140} height={24} style={{ marginBottom: '16px' }} />
+                                <Skeleton variant="rectangular" width="100%" height={42} style={{ borderRadius: '8px', marginBottom: '20px' }} />
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '24px' }}>
+                                    {[1, 2, 3].map((i) => (
+                                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px' }}>
+                                            <Skeleton variant="circular" width={32} height={32} />
+                                            <div style={{ flex: 1 }}>
+                                                <Skeleton variant="text" width="70%" height={16} />
+                                                <Skeleton variant="text" width="50%" height={14} />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* Details Skeleton */}
+                                <Skeleton variant="text" width={80} height={24} style={{ marginBottom: '20px', paddingTop: '16px', borderTop: '1px solid #f3f4f6' }} />
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                                    {[1, 2, 3].map((i) => (
+                                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                            <Skeleton variant="rectangular" width={40} height={40} style={{ borderRadius: '10px' }} />
+                                            <div style={{ flex: 1 }}>
+                                                <Skeleton variant="text" width="50%" height={14} />
+                                                <Skeleton variant="text" width="70%" height={18} />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid #e5e7eb' }}>
+                                    <Skeleton variant="rectangular" width="100%" height={44} style={{ borderRadius: '8px' }} />
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 ) : error ? (
                     <div style={{
