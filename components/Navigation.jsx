@@ -505,10 +505,12 @@ function NavigationSkeleton({ isCollapsed, onToggle, onOpenSettings }) {
     <nav className={`sidebar-nav ${isCollapsed ? 'collapsed' : ''}`}>
       <div className="nav-header">
         <div className="nav-brand">
-          <div className="nav-logo-icon" aria-hidden="true">
-            <img src="/favicon.ico" alt="" />
-          </div>
-          <span className="nav-logo-text nav-logo">Sandcastles</span>
+          <img
+            src="/logos/1x/Asset 2.png"
+            srcSet="/logos/1x/Asset 2.png 1x, /logos/2x/Asset 2@2x.png 2x, /logos/3x/Asset 2@3x.png 3x"
+            alt="Emulaince"
+            className="nav-logo-text nav-logo nav-logo-image"
+          />
         </div>
         <button className="nav-toggle-btn" onClick={onToggle}>
           <i className="fa-solid fa-chevron-left" />
