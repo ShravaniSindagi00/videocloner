@@ -239,12 +239,12 @@ export default function AddChannelView({
             <div
               style={{
                 border: effectiveLoading
-                  ? '2px solid #f59e0b'
+                  ? '2px solid #7c3aed'
                   : '2px solid transparent',
                 borderRadius: '16px',
                 padding: effectiveLoading ? '20px' : '0',
                 margin: effectiveLoading ? '0 0 10px 0' : '0', // Remove negative margin
-                background: effectiveLoading ? '#fffbeb' : 'transparent',
+                background: effectiveLoading ? 'rgba(245, 243, 255, 0.5)' : 'transparent',
                 position: 'relative',
                 transition: 'all 0.3s',
                 width: '100%',
@@ -258,8 +258,8 @@ export default function AddChannelView({
                     position: 'absolute',
                     top: '12px',
                     right: '12px',
-                    background: '#fef3c7',
-                    color: '#d97706',
+                    background: '#ede9fe',
+                    color: '#7c3aed',
                     padding: '4px 12px',
                     borderRadius: '999px',
                     fontSize: '11px',
@@ -318,9 +318,9 @@ export default function AddChannelView({
                         transition: 'all 0.2s',
                         background:
                           platform === p.id
-                            ? 'rgba(109, 40, 217, 0.08)'
+                            ? '#f5f3ff'
                             : platformHovers[p.id]
-                              ? 'rgba(109, 40, 217, 0.04)'
+                              ? '#fafafa'
                               : 'white',
                         borderColor:
                           platform === p.id
@@ -381,15 +381,11 @@ export default function AddChannelView({
                     style={{
                       width: '100%',
                       padding: '12px 16px 12px 44px',
-                      border: inputFocus
-                        ? '1px solid #7c3aed'
-                        : '1px solid #d1d5db',
+                      border: '1px solid #e5e7eb',
                       borderRadius: '8px',
                       fontSize: '16px',
                       outline: 'none',
-                      boxShadow: inputFocus
-                        ? '0 0 0 3px rgba(124, 58, 237, 0.1)'
-                        : 'none',
+                      boxShadow: 'none',
                       transition: 'all 0.2s',
                       background: effectiveLoading ? '#f3f4f6' : 'white',
                       color: effectiveLoading ? '#6b7280' : '#111827',
@@ -410,6 +406,81 @@ export default function AddChannelView({
               </div>
             </div>
 
+            {effectiveLoading && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '14px',
+                  background: 'linear-gradient(135deg, #f3f0ff 0%, #ede9fe 100%)',
+                  border: '1px solid #c4b5fd',
+                  borderRadius: '14px',
+                  padding: '14px 18px',
+                  marginBottom: '16px',
+                  boxShadow: '0 2px 12px rgba(124,58,237,0.12)',
+                  animation: 'fadeIn 0.3s ease',
+                }}
+              >
+                <div
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '50%',
+                    background: 'linear-gradient(135deg, #7c3aed, #5b21b6)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                    boxShadow: '0 4px 12px rgba(124,58,237,0.35)',
+                  }}
+                >
+                  <i
+                    className="fa-solid fa-circle-notch fa-spin"
+                    style={{ color: 'white', fontSize: '16px' }}
+                  ></i>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <p
+                    style={{
+                      fontSize: '14px',
+                      fontWeight: '700',
+                      color: '#4c1d95',
+                      margin: '0 0 3px',
+                      letterSpacing: '0.01em',
+                    }}
+                  >
+                    Fetching creator details.
+                  </p>
+                  <p
+                    style={{
+                      fontSize: '12px',
+                      color: '#6d28d9',
+                      margin: 0,
+                      opacity: 0.8,
+                    }}
+                  >
+                    Hang tight — looking up channel info&hellip;
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: '5px', alignItems: 'center', flexShrink: 0 }}>
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      style={{
+                        width: '7px',
+                        height: '7px',
+                        borderRadius: '50%',
+                        background: '#7c3aed',
+                        opacity: 0.3 + i * 0.3,
+                        animation: `fa-fade 1.4s ${i * 0.22}s infinite`,
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {!effectiveLoading && (
             <div>
               <button
                 type="submit"
@@ -456,6 +527,7 @@ export default function AddChannelView({
                 )}
               </button>
             </div>
+            )}
           </form>
         ) : (
           <div style={{ animation: 'fadeIn 0.3s' }}>
