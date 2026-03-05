@@ -123,7 +123,7 @@ export function useVideoDetail(videoId, userId) {
         );
 
         if (!videoRes.ok) {
-          console.error("Video detail fetch failed:", await videoRes.text());
+          console.warn("Video detail fetch failed:", await videoRes.text());
           setVideo(null);
           return;
         }
@@ -134,7 +134,7 @@ export function useVideoDetail(videoId, userId) {
         const isShort = v.platform === 'youtube' ? await YouTube.isShort(v.id) : false;
 
         if (!v?.id) {
-          console.error("Video not found:", videoId);
+          console.warn("Video not found:", videoId);
           setVideo(null);
           return;
         }

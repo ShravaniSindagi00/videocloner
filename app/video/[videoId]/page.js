@@ -203,15 +203,18 @@ export default function VideoDetailPage({ params }) {
             href="/"
             style={{
               padding: '12px 24px',
-              backgroundColor: '#111827',
+              background: 'linear-gradient(135deg, #5b21b6, #7c3aed)',
               color: 'white',
               borderRadius: '8px',
               fontWeight: '600',
               textDecoration: 'none',
-              transition: 'background-color 0.2s'
+              transition: 'opacity 0.2s',
+              boxShadow: '0 4px 14px rgba(124, 58, 237, 0.4)',
+              display: 'inline-flex',
+              alignItems: 'center'
             }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#374151'}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#111827'}
+            onMouseEnter={(e) => e.currentTarget.style.opacity = '0.88'}
+            onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
           >
             <i className="fa-solid fa-home" style={{ marginRight: '8px' }}></i>
             Return to Dashboard
