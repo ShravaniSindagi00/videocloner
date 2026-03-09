@@ -422,10 +422,10 @@ function NavigationContent({
           )}
 
           {/* Divider */}
-          {/* <div className="nav-divider" /> */}
+          <div className="nav-divider" />
 
           {/* More Tools Accordion */}
-          {/* <AccordionTrigger
+          <AccordionTrigger
             label="More Tools"
             icon="fa-toolbox"
             color="#6b7280"
@@ -446,10 +446,10 @@ function NavigationContent({
                 ))}
               </motion.div>
             )}
-          </AnimatePresence> */}
+          </AnimatePresence>
 
           {/* Divider */}
-          {/* <div className="nav-divider" /> */}
+          <div className="nav-divider" />
 
           {/* Profile Items */}
           {PROFILE_ITEMS.map((item) => (
