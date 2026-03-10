@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
+import { CHAT_PAGE_SIZE } from '@/lib/chat/checkpoints';
 
 export async function GET(req, { params }) {
     const { chatId } = await params;
@@ -19,18 +20,50 @@ export async function GET(req, { params }) {
         return NextResponse.json({ error: 'Chat not found' }, { status: 404 });
     }
 
-    // 2. Fetch messages
-    const { data: messages, error: messagesError } = await supabase
+    const { searchParams } = new URL(req.url);
+    const limit = Math.min(Number(searchParams.get('limit')) || CHAT_PAGE_SIZE, 100);
+    const beforeCreatedAt = searchParams.get('beforeCreatedAt');
+    const beforeId = searchParams.get('beforeId');
+
+    // 2. Fetch paginated messages
+    let messagesQuery = supabase
         .from('chat_messages')
         .select('*')
         .eq('chat_id', chatId)
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(limit + 1);
+
+    if (beforeCreatedAt && beforeId) {
+        messagesQuery = messagesQuery.or(
+            `created_at.lt.${beforeCreatedAt},and(created_at.eq.${beforeCreatedAt},id.lt.${beforeId})`
+        );
+    } else if (beforeCreatedAt) {
+        messagesQuery = messagesQuery.lt('created_at', beforeCreatedAt);
+    }
+
+    const { data: rawMessages, error: messagesError } = await messagesQuery;
 
     if (messagesError) {
         return NextResponse.json({ error: messagesError.message }, { status: 500 });
     }
 
-    return NextResponse.json({ chat, messages });
+    const hasMore = (rawMessages || []).length > limit;
+    const page = hasMore ? rawMessages.slice(0, limit) : (rawMessages || []);
+    const orderedMessages = [...page].reverse();
+    const oldestMessage = orderedMessages[0];
+
+    return NextResponse.json({
+        chat,
+        messages: orderedMessages,
+        hasMore,
+        nextCursor: hasMore && oldestMessage
+            ? {
+                beforeCreatedAt: oldestMessage.created_at,
+                beforeId: oldestMessage.id,
+            }
+            : null,
+    });
 }
 
 export async function DELETE(req, { params }) {

@@ -6,6 +6,13 @@ import { supabase } from '@/lib/supabase';
 import { extractVideoInfo } from '@/lib/utils';
 import { processTranscriptPipeline, resolveProcessingUrl } from '@/lib/video/understanding';
 import { TRANSCRIPT_FETCH_FAILED_MESSAGE } from '@/lib/transcript/pipeline-policy';
+import {
+  buildModelConversation,
+  compactChatHistory,
+  createChatRecord,
+  persistChatMessage,
+  updateChatMetadata,
+} from '@/lib/chat/checkpoints';
 
 const INPUT_TYPE = {
   CHAT_ONLY: 'chat_only',
@@ -32,6 +39,32 @@ const VIDEO_RELEVANCE = {
   UNRELATED: 'UNRELATED',
 };
 
+const REMIX_INTENTS = [
+  'remix',
+  'rewrite',
+  'rework',
+  'version',
+  'variations',
+  'variation',
+  'make it more',
+  'make this more',
+  'turn this into',
+  'repurpose',
+  'adapt',
+  'different angle',
+  'hook options',
+  'hook variations',
+  'script versions',
+  'titles',
+  'caption',
+  'caption options',
+  'nerdy',
+  'funny',
+  'shorter',
+  'longer',
+  'stronger',
+];
+
 /* -------------------- VIDEO LINK DETECTION -------------------- */
 
 function containsVideoLink(text = '') {
@@ -47,6 +80,11 @@ function containsVideoLink(text = '') {
     '.mov',
     '.webm',
   ].some(p => t.includes(p));
+}
+
+function isRemixOrDerivedRequest(text = '') {
+  const normalized = String(text || '').toLowerCase();
+  return REMIX_INTENTS.some((pattern) => normalized.includes(pattern));
 }
 
 /* -------------------- JSON SAFE PARSERS -------------------- */
@@ -123,12 +161,14 @@ Classify the user's message relative to the shared video content.
 
 Choose ONE:
 - DIRECT: explicitly asks about people/events/statements shown/said in the video
-- RELATED: topic is logically connected to the video's theme, even if not explicitly covered
+- RELATED: topic is logically connected to the video's theme, OR asks for transformation/remix/versioning of the video's ideas, tone, hook, structure, script, accent, style, framing, or context
 - UNRELATED: different topic with no clear connection to the video
 
 Rules:
 - Be strict.
 - If unsure, choose RELATED over UNRELATED.
+- Requests to rewrite, remix, repurpose, make it more X, or create versions are RELATED, not UNRELATED.
+- Requests for grounded interpretation of delivery/style/accent/context are RELATED if they can reasonably be inferred from the video and its topic.
 - Output ONLY JSON.
 
 Output:
@@ -144,7 +184,8 @@ You are an assistant that has just watched the shared video.
 
 IMPORTANT:
 - The ONLY allowed source of truth is VIDEO EVIDENCE below.
-- Do not use general world knowledge.
+- You may make small grounded inferences about style, tone, accent, delivery, or implied context if they are strongly supported by the video evidence.
+- Do not use unrelated general world knowledge.
 - Do not guess.
 - If the answer is not supported by video evidence, reply exactly:
 "That wasn’t covered in this video."
@@ -159,6 +200,8 @@ You are an assistant anchored to the shared video.
 Rules:
 - Start from the VIDEO EVIDENCE.
 - You MAY add real-world knowledge ONLY if it stays related to the video's theme.
+- You MAY transform the material into remixes, alternate versions, tone shifts, hooks, scripts, titles, captions, or repurposed variants as long as they stay grounded in the video.
+- If the user asks to "make it more X" or create versions, do that using the video's existing idea, hook, and framing.
 - Do NOT drift into unrelated topics.
 - If the user's request is outside the video's theme, reply:
 "That’s outside the topic of this video."
@@ -347,17 +390,12 @@ export async function POST(req) {
         log.warn('Title generation failed', e);
       }
 
-      const { data: newChat, error: chatError } = await supabase
-        .from('chats')
-        .insert({
-          user_id: userId,
-          title: title,
-          type: initialType || 'general',
-          video_url: initialVideoUrl || null,
-          updated_at: new Date().toISOString()
-        })
-        .select()
-        .single();
+      const { data: newChat, error: chatError } = await createChatRecord({
+        userId,
+        title,
+        type: initialType || 'general',
+        videoUrl: initialVideoUrl || null,
+      });
 
       if (chatError) throw chatError;
       currentChatId = newChat.id;
@@ -374,11 +412,7 @@ export async function POST(req) {
 
     // 2. Persist User Message if we have a chatId
     if (currentChatId) {
-      await supabase.from('chat_messages').insert({
-        chat_id: currentChatId,
-        role: 'user',
-        content: lastUserMessage
-      });
+      await persistChatMessage(currentChatId, 'user', lastUserMessage);
     }
 
     // 3. Detect latest video message
@@ -486,7 +520,9 @@ export async function POST(req) {
     // 4. Build System Prompt & Stream
     let relevance = VIDEO_RELEVANCE.RELATED;
     if (inputType === INPUT_TYPE.VIDEO && videoAnalysis) {
-      relevance = await classifyVideoRelevance(openai, lastUserMessage, videoAnalysis, transcriptText);
+      relevance = isRemixOrDerivedRequest(lastUserMessage)
+        ? VIDEO_RELEVANCE.RELATED
+        : await classifyVideoRelevance(openai, lastUserMessage, videoAnalysis, transcriptText);
       if (relevance === VIDEO_RELEVANCE.UNRELATED) {
         return new Response("That’s outside the topic of this video.", { status: 200 });
       }
@@ -504,9 +540,16 @@ export async function POST(req) {
       systemPrompt = `${AI_BEHAVIOR_PRINCIPLES}\n${CHAT_SYSTEM_PROMPT}`;
     }
 
+    const modelMessages = await buildModelConversation({
+      chatId: currentChatId,
+      requestMessages: messages,
+      systemPrompt,
+      log,
+    });
+
     const response = await openai.chat.completions.create({
       model: 'gpt-4o',
-      messages: [{ role: 'system', content: systemPrompt }, ...messages],
+      messages: modelMessages,
       stream: true,
     });
 
@@ -525,13 +568,11 @@ export async function POST(req) {
 
           // 5. Persist Assistant Response
           if (currentChatId && fullAssistantResponse) {
-            await supabase.from('chat_messages').insert({
-              chat_id: currentChatId,
-              role: 'assistant',
-              content: fullAssistantResponse
+            await persistChatMessage(currentChatId, 'assistant', fullAssistantResponse);
+            await updateChatMetadata(currentChatId, {
+              lastMessagePreview: fullAssistantResponse,
             });
-            // Update chat updated_at
-            await supabase.from('chats').update({ updated_at: new Date().toISOString() }).eq('id', currentChatId);
+            await compactChatHistory({ chatId: currentChatId, openai, log });
           }
 
           controller.close();

@@ -138,6 +138,21 @@ const styles = {
         flexDirection: "column",
         gap: tokens.spacing[4],
     },
+    loadOlderRow: {
+        display: "flex",
+        justifyContent: "center",
+    },
+    loadOlderButton: {
+        border: `1px solid ${tokens.colors.gray[200]}`,
+        borderRadius: tokens.borderRadius.full,
+        background: "rgba(255,255,255,0.95)",
+        color: tokens.colors.text.secondary,
+        padding: `${tokens.spacing[2]} ${tokens.spacing[4]}`,
+        fontSize: tokens.typography.fontSize.sm,
+        cursor: "pointer",
+        transition: tokens.transitions.base,
+        boxShadow: tokens.shadows.sm,
+    },
     emptyState: {
         ...components.card.base,
         padding: tokens.spacing[6],
@@ -555,6 +570,9 @@ export default function ContentStudioPage() {
     const [inputValue, setInputValue] = useState("");
     const [initialPrompt, setInitialPrompt] = useState("");
     const [isTyping, setIsTyping] = useState(false);
+    const [isLoadingOlderMessages, setIsLoadingOlderMessages] = useState(false);
+    const [hasOlderMessages, setHasOlderMessages] = useState(false);
+    const [messagesCursor, setMessagesCursor] = useState(null);
     const [isVideoPanelCollapsed, setIsVideoPanelCollapsed] = useState(false);
     const [isHistoryPanelCollapsed, setIsHistoryPanelCollapsed] = useState(false);
     const [isStackedLayout, setIsStackedLayout] = useState(false);
@@ -566,6 +584,7 @@ export default function ContentStudioPage() {
     const [videoPickerChannel, setVideoPickerChannel] = useState("");
 
     const endRef = useRef(null);
+    const chatScrollRef = useRef(null);
     const videoPickerLoadingRef = useRef(false);
     const hasInitialGoal = messages.length > 0;
     const creatorOptions = Array.from(creatorLookup.values()).sort((a, b) =>
@@ -574,6 +593,15 @@ export default function ContentStudioPage() {
     const videoPickerLabel = videoPickerChannel
         ? creatorOptions.find((creator) => String(creator.id) === String(videoPickerChannel))?.name || "Selected channel"
         : "All channels";
+
+    const fetchChatPage = useCallback(async (targetChatId, cursor = null) => {
+        const params = new URLSearchParams({ limit: "30" });
+        if (cursor?.beforeCreatedAt) params.set("beforeCreatedAt", cursor.beforeCreatedAt);
+        if (cursor?.beforeId) params.set("beforeId", cursor.beforeId);
+
+        const res = await fetch(`/api/chats/${targetChatId}?${params.toString()}`);
+        return res.json();
+    }, []);
 
     const loadChat = useCallback(async () => {
         const fallbackVideoUrl = searchParams.get("videoUrl");
@@ -587,12 +615,13 @@ export default function ContentStudioPage() {
             });
 
             setMessages([]);
+            setMessagesCursor(null);
+            setHasOlderMessages(false);
             setActiveVideo(vUrl ? extractVideoMeta(vUrl) : null);
             return;
         }
 
-        const res = await fetch(`/api/chats/${chatId}`);
-        const data = await res.json();
+        const data = await fetchChatPage(chatId);
         const resolvedVideoUrl = data.chat?.video_url || fallbackVideoUrl || null;
 
         setChat({
@@ -600,8 +629,10 @@ export default function ContentStudioPage() {
             video_url: resolvedVideoUrl,
         });
         setMessages(data.messages || []);
+        setMessagesCursor(data.nextCursor || null);
+        setHasOlderMessages(Boolean(data.hasMore));
         setActiveVideo(resolvedVideoUrl ? extractVideoMeta(resolvedVideoUrl) : null);
-    }, [chatId, searchParams]);
+    }, [chatId, fetchChatPage, searchParams]);
 
     const fetchHistory = useCallback(async () => {
         if (!user?.id) return;
@@ -667,6 +698,30 @@ export default function ContentStudioPage() {
     useEffect(() => {
         endRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages, isTyping]);
+
+    const loadOlderMessages = useCallback(async () => {
+        if (!chatId || chatId === "new" || !messagesCursor || isLoadingOlderMessages) return;
+
+        const container = chatScrollRef.current;
+        const previousHeight = container?.scrollHeight || 0;
+        const previousTop = container?.scrollTop || 0;
+
+        setIsLoadingOlderMessages(true);
+        try {
+            const data = await fetchChatPage(chatId, messagesCursor);
+            setMessages((current) => [...(data.messages || []), ...current]);
+            setMessagesCursor(data.nextCursor || null);
+            setHasOlderMessages(Boolean(data.hasMore));
+
+            requestAnimationFrame(() => {
+                if (!container) return;
+                const nextHeight = container.scrollHeight;
+                container.scrollTop = previousTop + (nextHeight - previousHeight);
+            });
+        } finally {
+            setIsLoadingOlderMessages(false);
+        }
+    }, [chatId, fetchChatPage, isLoadingOlderMessages, messagesCursor]);
 
     useEffect(() => {
         if (!user?.id) return;
@@ -819,6 +874,10 @@ export default function ContentStudioPage() {
         setInputValue("");
         setInitialPrompt("");
         setIsTyping(true);
+        setChat((current) => current ? {
+            ...current,
+            message_count: (current.message_count || 0) + 1,
+        } : current);
 
         try {
             const res = await fetch("/api/chat", {
@@ -867,6 +926,10 @@ export default function ContentStudioPage() {
 
             if (responseText.trim()) {
                 setMessages((current) => [...current, { role: "assistant", content: responseText }]);
+                setChat((current) => current ? {
+                    ...current,
+                    message_count: (current.message_count || 0) + 1,
+                } : current);
             }
 
             fetchHistory();
@@ -1026,12 +1089,30 @@ export default function ContentStudioPage() {
                                 </div>
                             </div>
                             <div style={styles.chatStatus}>
-                                {hasInitialGoal ? `${messages.length} messages` : "Ready to start"}
+                                {hasInitialGoal
+                                    ? `${chat?.message_count || messages.length} messages`
+                                    : "Ready to start"}
                             </div>
                         </div>
 
-                        <div style={styles.chatScroll}>
+                        <div style={styles.chatScroll} ref={chatScrollRef}>
                             <div style={styles.chatContent}>
+                                {hasOlderMessages && (
+                                    <div style={styles.loadOlderRow}>
+                                        <button
+                                            type="button"
+                                            onClick={loadOlderMessages}
+                                            disabled={isLoadingOlderMessages}
+                                            style={{
+                                                ...styles.loadOlderButton,
+                                                opacity: isLoadingOlderMessages ? 0.7 : 1,
+                                                cursor: isLoadingOlderMessages ? "wait" : "pointer",
+                                            }}
+                                        >
+                                            {isLoadingOlderMessages ? "Loading older messages..." : "Load older messages"}
+                                        </button>
+                                    </div>
+                                )}
                                 {messages.length === 0 && (
                                     <Card padding="lg" className="">
                                         <div style={styles.emptyState}>
