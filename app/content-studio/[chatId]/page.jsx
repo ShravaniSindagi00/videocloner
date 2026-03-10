@@ -125,6 +125,11 @@ const styles = {
         fontWeight: tokens.typography.fontWeight.medium,
         whiteSpace: "nowrap",
     },
+    chatHeaderActions: {
+        display: "flex",
+        alignItems: "center",
+        gap: tokens.spacing[2],
+    },
     chatScroll: {
         flex: 1,
         minHeight: 0,
@@ -317,6 +322,16 @@ const styles = {
     historyMeta: {
         fontSize: tokens.typography.fontSize.sm,
         color: tokens.colors.text.secondary,
+    },
+    historyRow: {
+        display: "flex",
+        alignItems: "flex-start",
+        justifyContent: "space-between",
+        gap: tokens.spacing[3],
+    },
+    historyText: {
+        minWidth: 0,
+        flex: 1,
     },
     mutedBox: {
         border: `1px dashed ${tokens.colors.gray[300]}`,
@@ -863,6 +878,28 @@ export default function ContentStudioPage() {
         event.currentTarget.style.boxShadow = "none";
     };
 
+    const softDeleteChat = useCallback(async (targetChatId) => {
+        if (!targetChatId || targetChatId === "new") return;
+
+        const confirmed = window.confirm("Delete this chat?");
+        if (!confirmed) return;
+
+        const res = await fetch(`/api/chats/${targetChatId}`, {
+            method: "DELETE",
+        });
+
+        if (!res.ok) return;
+
+        setHistory((current) => current.filter((item) => item.id !== targetChatId));
+
+        if (targetChatId === chatId) {
+            router.push("/content-studio/new");
+            return;
+        }
+
+        fetchHistory();
+    }, [chatId, fetchHistory, router]);
+
     const send = async (content = inputValue) => {
         const text = content.trim();
         if (!text || isTyping || !user?.id) return;
@@ -1056,9 +1093,25 @@ export default function ContentStudioPage() {
                             event.currentTarget.style.boxShadow = "none";
                         }}
                     >
-                        <div style={styles.historyTitle}>{item.title || "Untitled session"}</div>
-                        <div style={styles.historyMeta}>
-                            Updated {formatDistanceToNow(new Date(item.updated_at))} ago
+                        <div style={styles.historyRow}>
+                            <div style={styles.historyText}>
+                                <div style={styles.historyTitle}>{item.title || "Untitled session"}</div>
+                                <div style={styles.historyMeta}>
+                                    Updated {formatDistanceToNow(new Date(item.updated_at))} ago
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    softDeleteChat(item.id);
+                                }}
+                                style={styles.panelIconButton}
+                                title="Delete chat"
+                                aria-label="Delete chat"
+                            >
+                                <i className="fa-regular fa-trash-can" />
+                            </button>
                         </div>
                     </div>
                 )) : (
@@ -1093,6 +1146,19 @@ export default function ContentStudioPage() {
                                     ? `${chat?.message_count || messages.length} messages`
                                     : "Ready to start"}
                             </div>
+                            {chatId !== "new" && (
+                                <div style={styles.chatHeaderActions}>
+                                    <button
+                                        type="button"
+                                        onClick={() => softDeleteChat(chatId)}
+                                        style={styles.iconButton}
+                                        title="Delete chat"
+                                        aria-label="Delete chat"
+                                    >
+                                        <i className="fa-regular fa-trash-can" />
+                                    </button>
+                                </div>
+                            )}
                         </div>
 
                         <div style={styles.chatScroll} ref={chatScrollRef}>
