@@ -198,7 +198,7 @@ function NavigationContent({
     }
 
     const routes = {
-      chat: '/content-studio',
+      chat: '/content-studio/new',
       videos: '/video',
       scripts: '/scripts',
       watchlist: '/watchlist',
