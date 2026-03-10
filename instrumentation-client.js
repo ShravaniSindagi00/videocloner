@@ -5,6 +5,8 @@ posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY, {
   defaults: '2025-11-30',
   // Enable exception capture for error tracking
   capture_exceptions: true,
-  // Enable debug mode in development
-  debug: process.env.NODE_ENV === 'development',
+  // Disable debug mode to prevent internal fetch errors from cluttering console
+  debug: false,
+  // Suppress errors caused by ad-blockers to keep console clean
+  on_xhr_error: () => { },
 });

@@ -18,11 +18,11 @@ const DASHBOARD_VIEWS = [
   'audience-insights',
 ]
 
-const SHOW_CHANNELS_NAV = true
-const SHOW_KEYWORDS_NAV = false
-const SHOW_AUDIT_NAV = false
-const SHOW_MORE_TOOLS_NAV = false
-const SHOW_MY_SOCIAL_NAV = false
+const SHOW_CHANNELS_NAV = process.env.NEXT_PUBLIC_SHOW_CHANNELS_NAV === 'true'
+const SHOW_KEYWORDS_NAV = process.env.NEXT_PUBLIC_SHOW_KEYWORDS_NAV === 'true'
+const SHOW_AUDIT_NAV = process.env.NEXT_PUBLIC_SHOW_AUDIT_NAV === 'true'
+const SHOW_MORE_TOOLS_NAV = process.env.NEXT_PUBLIC_SHOW_MORE_TOOLS_NAV === 'true'
+const SHOW_MY_SOCIAL_NAV = process.env.NEXT_PUBLIC_SHOW_MY_SOCIAL_NAV === 'true'
 
 // Navigation item configuration - ALL items now have colors for consistency
 const CORE_NAV_ITEMS = [
@@ -365,10 +365,10 @@ function NavigationContent({
         {/* Header */}
         <div className="nav-header">
           <div className="nav-brand">
-            <img 
-              src="/logos/1x/Asset 2.png" 
+            <img
+              src="/logos/1x/Asset 2.png"
               srcSet="/logos/1x/Asset 2.png 1x, /logos/2x/Asset 2@2x.png 2x, /logos/3x/Asset 2@3x.png 3x"
-              alt="Emulaince" 
+              alt="Emulaince"
               className="nav-logo-text nav-logo nav-logo-image"
             />
           </div>
@@ -422,10 +422,10 @@ function NavigationContent({
           )}
 
           {/* Divider */}
-          {/* <div className="nav-divider" /> */}
+          <div className="nav-divider" />
 
           {/* More Tools Accordion */}
-          {/* <AccordionTrigger
+          <AccordionTrigger
             label="More Tools"
             icon="fa-toolbox"
             color="#6b7280"
@@ -446,10 +446,10 @@ function NavigationContent({
                 ))}
               </motion.div>
             )}
-          </AnimatePresence> */}
+          </AnimatePresence>
 
           {/* Divider */}
-          {/* <div className="nav-divider" /> */}
+          <div className="nav-divider" />
 
           {/* Profile Items */}
           {PROFILE_ITEMS.map((item) => (
