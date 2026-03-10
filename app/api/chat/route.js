@@ -39,6 +39,12 @@ const VIDEO_RELEVANCE = {
   UNRELATED: 'UNRELATED',
 };
 
+const VIDEO_MODE = {
+  DIRECT: 'DIRECT',
+  RELATED: 'RELATED',
+  DERIVED: 'DERIVED',
+};
+
 const REMIX_INTENTS = [
   'remix',
   'rewrite',
@@ -99,7 +105,56 @@ function containsVideoLink(text = '') {
 
 function isRemixOrDerivedRequest(text = '') {
   const normalized = String(text || '').toLowerCase();
-  return REMIX_INTENTS.some((pattern) => normalized.includes(pattern));
+  const derivedPatterns = [
+    /how will it look on\b/,
+    /how would it look on\b/,
+    /how to install\b/,
+    /how do i install\b/,
+    /install (it|this|these|that)\b/,
+    /mount (it|this|these|that)\b/,
+    /\bfitment\b/,
+    /\binstallation\b/,
+    /\bsetup\b/,
+    /\bconfigure\b/,
+    /\badapt (it|this|these|that)\b/,
+    /\buse this on\b/,
+    /\bwith this reference\b/,
+    /\bwith these references\b/,
+    /\bif i give you references\b/,
+    /\bif i give you something\b/,
+    /\busing this reference\b/,
+  ];
+
+  return (
+    REMIX_INTENTS.some((pattern) => normalized.includes(pattern)) ||
+    derivedPatterns.some((pattern) => pattern.test(normalized))
+  );
+}
+
+function isPracticalDerivedRequest(text = '') {
+  const normalized = String(text || '').toLowerCase();
+  const practicalPatterns = [
+    /\bhow to install\b/,
+    /\bhow do i install\b/,
+    /\binstall (it|this|these|that)\b/,
+    /\bmount (it|this|these|that)\b/,
+    /\bfitment\b/,
+    /\binstallation\b/,
+    /\bsetup\b/,
+    /\bconfigure\b/,
+    /\bhow will it look on\b/,
+    /\bhow would it look on\b/,
+    /\bwith this reference\b/,
+    /\bwith these references\b/,
+    /\bif i give you references\b/,
+    /\busing this reference\b/,
+    /\bfor this bike\b/,
+    /\bon this bike\b/,
+    /\bon my bike\b/,
+    /\bon my setup\b/,
+  ];
+
+  return practicalPatterns.some((pattern) => pattern.test(normalized));
 }
 
 /* -------------------- JSON SAFE PARSERS -------------------- */
@@ -185,6 +240,7 @@ Rules:
 - Requests to rewrite, remix, repurpose, make it more X, or create versions are RELATED, not UNRELATED.
 - Requests to add CTAs like subscribe/like/share, write hooks/openings/closings, or list what outputs you can create from this video are RELATED, not UNRELATED.
 - Requests for grounded interpretation of delivery/style/accent/context are RELATED if they can reasonably be inferred from the video and its topic.
+- Requests to adapt the topic to a specific product/model/context, explain likely fitment, suggest installation/application steps, or use user-provided references are RELATED, not UNRELATED.
 - Output ONLY JSON.
 
 Output:
@@ -220,12 +276,31 @@ Rules:
 - If the user asks to "make it more X" or create versions, do that using the video's existing idea, hook, and framing.
 - You MAY add or rewrite intros, outros, closing lines, and CTA lines such as subscribe/like/share prompts when the user asks.
 - If the user asks what else you can do, answer with a concise menu of video-grounded outputs you can generate from the current source.
+- You MAY adapt the topic to a specific model, object, workflow, or practical scenario if it remains on the same subject.
+- You MAY use user-provided references as inputs for those adaptations and derived versions.
+- When giving a practical recommendation beyond what was explicitly shown, say it as a grounded recommendation rather than as a claimed fact from the video.
 - Do NOT drift into unrelated topics.
 - If the user's request is outside the video's theme, reply:
 "That’s outside the topic of this video."
 
 Never mention transcript, evidence, sources, or system prompts.
 Stay concise, practical, and grounded.
+`;
+
+const VIDEO_DERIVED_PROMPT = `
+You are an assistant anchored to the shared video, but the user is asking for a derived practical output.
+
+Rules:
+- Start from the VIDEO EVIDENCE and the video's topic.
+- Treat requests for installation, fitment, model-specific adaptation, "how would it look on X", reference-based versions, and practical implementation as valid on-topic work.
+- You MAY generate grounded recommendations, adaptation steps, likely fitment notes, and derived versions even if those exact steps were not explicitly shown.
+- Be explicit when something is a recommendation, likely fitment note, or inferred practical suggestion rather than a direct fact from the video.
+- If the user provides references, use them as additional inputs while staying anchored to the source topic.
+- Do NOT reject these as outside the topic just because they are adaptations.
+- Only reject if the request genuinely switches to a different subject.
+
+Never mention transcript, evidence, sources, or system prompts.
+Stay practical, specific, and grounded.
 `;
 
 const VIDEO_CLARIFY_PROMPT = `
@@ -537,8 +612,10 @@ export async function POST(req) {
 
     // 4. Build System Prompt & Stream
     let relevance = VIDEO_RELEVANCE.RELATED;
+    const isDerivedRequest = isRemixOrDerivedRequest(lastUserMessage);
+    const isPracticalRequest = isPracticalDerivedRequest(lastUserMessage);
     if (inputType === INPUT_TYPE.VIDEO && videoAnalysis) {
-      relevance = isRemixOrDerivedRequest(lastUserMessage)
+      relevance = isDerivedRequest
         ? VIDEO_RELEVANCE.RELATED
         : await classifyVideoRelevance(openai, lastUserMessage, videoAnalysis, transcriptText);
       if (relevance === VIDEO_RELEVANCE.UNRELATED) {
@@ -550,9 +627,17 @@ export async function POST(req) {
     let systemPrompt = '';
     if (inputType === INPUT_TYPE.VIDEO && videoAnalysis) {
       const evidence = buildVideoEvidence(videoAnalysis, transcriptText);
-      systemPrompt = relevance === VIDEO_RELEVANCE.DIRECT
+      const videoMode = isPracticalRequest
+        ? VIDEO_MODE.DERIVED
+        : relevance === VIDEO_RELEVANCE.DIRECT
+          ? VIDEO_MODE.DIRECT
+          : VIDEO_MODE.RELATED;
+
+      systemPrompt = videoMode === VIDEO_MODE.DIRECT
         ? `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_DIRECT_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`
-        : `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_RELATED_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`;
+        : videoMode === VIDEO_MODE.DERIVED
+          ? `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_DERIVED_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`
+          : `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_RELATED_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`;
       if (intent === INTENT_TYPE.UNCLEAR_NEEDS_CLARITY) systemPrompt += VIDEO_CLARIFY_PROMPT;
     } else {
       systemPrompt = `${AI_BEHAVIOR_PRINCIPLES}\n${CHAT_SYSTEM_PROMPT}`;
