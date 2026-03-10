@@ -58,6 +58,21 @@ const REMIX_INTENTS = [
   'titles',
   'caption',
   'caption options',
+  'subscribe',
+  'like',
+  'share',
+  'cta',
+  'call to action',
+  'closing statement',
+  'closing line',
+  'outro',
+  'intro',
+  'ending',
+  'can you also include',
+  'what else can you do',
+  'what else can you make',
+  'give me options',
+  'give me versions',
   'nerdy',
   'funny',
   'shorter',
@@ -168,6 +183,7 @@ Rules:
 - Be strict.
 - If unsure, choose RELATED over UNRELATED.
 - Requests to rewrite, remix, repurpose, make it more X, or create versions are RELATED, not UNRELATED.
+- Requests to add CTAs like subscribe/like/share, write hooks/openings/closings, or list what outputs you can create from this video are RELATED, not UNRELATED.
 - Requests for grounded interpretation of delivery/style/accent/context are RELATED if they can reasonably be inferred from the video and its topic.
 - Output ONLY JSON.
 
@@ -202,6 +218,8 @@ Rules:
 - You MAY add real-world knowledge ONLY if it stays related to the video's theme.
 - You MAY transform the material into remixes, alternate versions, tone shifts, hooks, scripts, titles, captions, or repurposed variants as long as they stay grounded in the video.
 - If the user asks to "make it more X" or create versions, do that using the video's existing idea, hook, and framing.
+- You MAY add or rewrite intros, outros, closing lines, and CTA lines such as subscribe/like/share prompts when the user asks.
+- If the user asks what else you can do, answer with a concise menu of video-grounded outputs you can generate from the current source.
 - Do NOT drift into unrelated topics.
 - If the user's request is outside the video's theme, reply:
 "That’s outside the topic of this video."
