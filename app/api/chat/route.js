@@ -3,13 +3,21 @@ import { OpenAI } from 'openai';
 import { getTranscriptFromInput } from '@/lib/transcript';
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { VideoAnalyzer } from '@/lib/ai/VideoAnalyzer';
 import { extractVideoInfo } from '@/lib/utils';
+import { processTranscriptPipeline, resolveProcessingUrl } from '@/lib/video/understanding';
+import { TRANSCRIPT_FETCH_FAILED_MESSAGE } from '@/lib/transcript/pipeline-policy';
 
 const INPUT_TYPE = {
   CHAT_ONLY: 'chat_only',
   VIDEO: 'video',
 };
+
+const CHAT_TITLE_PROMPT = `
+Generate a concise content-studio title.
+Prefer including a short hint of the source video/topic, not just the user's request.
+Keep it under 7 words.
+Return ONLY JSON: {"title": "..."}.
+`;
 
 const INTENT_TYPE = {
   UNDERSTAND_ONLY: 'UNDERSTAND_ONLY',
@@ -47,7 +55,7 @@ function safeParseIntent(text) {
   try {
     const parsed = JSON.parse(text);
     if (Object.values(INTENT_TYPE).includes(parsed.intent)) return parsed.intent;
-  } catch {}
+  } catch { }
   return INTENT_TYPE.UNDERSTAND_ONLY;
 }
 
@@ -58,8 +66,21 @@ function safeParseRelevance(text) {
     if (r === VIDEO_RELEVANCE.DIRECT || r === VIDEO_RELEVANCE.RELATED || r === VIDEO_RELEVANCE.UNRELATED) {
       return r;
     }
-  } catch {}
+  } catch { }
   return VIDEO_RELEVANCE.DIRECT;
+}
+
+function safeParseChatTitle(text) {
+  try {
+    const parsed = JSON.parse(text);
+    if (typeof parsed?.title === 'string' && parsed.title.trim()) {
+      return parsed.title.trim();
+    }
+  } catch { }
+
+  return String(text || '')
+    .replace(/^[\s"'`{[]+|[\s"'`}]+$/g, '')
+    .trim();
 }
 
 /* -------------------- PROMPTS -------------------- */
@@ -217,6 +238,14 @@ function createLogger(label = 'ChatAPI') {
   };
 }
 
+function isInvalidOpenAIKeyError(error) {
+  return (
+    error?.status === 401 &&
+    (error?.code === 'invalid_api_key' ||
+      String(error?.message || '').toLowerCase().includes('incorrect api key provided'))
+  );
+}
+
 /* -------------------- CLASSIFIERS -------------------- */
 
 async function classifyUserIntent(openai, userMessage) {
@@ -277,21 +306,11 @@ export async function POST(req) {
     log.info('POST /api/chat');
 
     const body = await req.json();
-    const { messages } = body || {};
+    const { messages, chatId, userId, videoUrl: initialVideoUrl, videoTitle: initialVideoTitle, type: initialType } = body || {};
 
     if (!Array.isArray(messages) || messages.length === 0) {
       log.warn('Missing messages in request body');
       return NextResponse.json({ error: 'Missing messages' }, { status: 400 });
-    }
-
-    log.info('Messages received', { count: messages.length });
-
-    if (!process.env.OPENAI_API_KEY) {
-      log.error('Missing OPENAI_API_KEY env var');
-      return NextResponse.json(
-        { error: 'Server misconfigured: missing OPENAI_API_KEY' },
-        { status: 500 }
-      );
     }
 
     const openai = new OpenAI({
@@ -299,217 +318,240 @@ export async function POST(req) {
     });
 
     const lastUserMessage = messages[messages.length - 1]?.content || '';
-    log.info('Last user message', {
-      length: lastUserMessage.length,
-      preview: lastUserMessage.slice(0, 140),
-    });
 
-    // Detect latest video message in conversation
+    let currentChatId = chatId;
+    let isNewChat = chatId === 'new';
+    let currentVideoUrl = initialVideoUrl || null;
+
+    // 1. Handle New Chat Creation
+    if (isNewChat && userId) {
+      log.info('Creating new chat on-demand');
+
+      // Generate Title
+      let title = 'New Conversation';
+      try {
+        const titleResponse = await openai.chat.completions.create({
+          model: 'gpt-4o-mini',
+          messages: [
+            { role: 'system', content: CHAT_TITLE_PROMPT },
+            {
+              role: 'user',
+              content: `User request: ${lastUserMessage}\nVideo title: ${initialVideoTitle || 'Unknown video'}`
+            }
+          ],
+          response_format: { type: 'json_object' },
+          max_tokens: 20
+        });
+        title = safeParseChatTitle(titleResponse.choices[0]?.message?.content) || title;
+      } catch (e) {
+        log.warn('Title generation failed', e);
+      }
+
+      const { data: newChat, error: chatError } = await supabase
+        .from('chats')
+        .insert({
+          user_id: userId,
+          title: title,
+          type: initialType || 'general',
+          video_url: initialVideoUrl || null,
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (chatError) throw chatError;
+      currentChatId = newChat.id;
+      currentVideoUrl = newChat.video_url || currentVideoUrl;
+    } else if (currentChatId && currentChatId !== 'new' && !currentVideoUrl) {
+      const { data: existingChat } = await supabase
+        .from('chats')
+        .select('video_url')
+        .eq('id', currentChatId)
+        .maybeSingle();
+
+      currentVideoUrl = existingChat?.video_url || null;
+    }
+
+    // 2. Persist User Message if we have a chatId
+    if (currentChatId) {
+      await supabase.from('chat_messages').insert({
+        chat_id: currentChatId,
+        role: 'user',
+        content: lastUserMessage
+      });
+    }
+
+    // 3. Detect latest video message
     const videoMessage = messages
       .slice()
       .reverse()
       .find(m => containsVideoLink(m.content))?.content;
 
-    const hasVideo = !!videoMessage;
+    const videoSourceUrl = videoMessage || currentVideoUrl;
+    const hasVideo = !!videoSourceUrl;
     const inputType = hasVideo ? INPUT_TYPE.VIDEO : INPUT_TYPE.CHAT_ONLY;
-
-    log.info('Detected input type', { inputType, hasVideo });
 
     let videoAnalysis = null;
     let transcriptText = '';
 
-    /* -------------------- VIDEO MODE: LOAD/BUILD EVIDENCE -------------------- */
-
     if (inputType === INPUT_TYPE.VIDEO) {
       log.info('Video anchor mode enabled');
-
-      const info = extractVideoInfo(videoMessage);
-      log.info('extractVideoInfo result', info);
+      const info = extractVideoInfo(videoSourceUrl);
 
       if (info?.id) {
-        // 1) Check DB cache
-        log.info('Checking Supabase cache for video_analysis', { video_id: info.id });
-
-        const { data: existing, error: selectError } = await supabase
+        // Check cache
+        const { data: existing } = await supabase
           .from('video_analysis')
           .select('*')
           .eq('video_id', info.id)
-          .single();
-
-        if (selectError) {
-          log.warn('Supabase SELECT error (cache miss or other)', {
-            message: selectError.message,
-            code: selectError.code,
-          });
-        }
+          .maybeSingle();
 
         if (existing?.comprehensive_analysis?.length > 50) {
-          log.info('Cache HIT: using existing video analysis', {
-            video_id: info.id,
-            platform: existing.platform,
-          });
-
           videoAnalysis = existing;
           transcriptText = existing.transcript || '';
         } else {
-          log.info('Cache MISS: running VideoAnalyzer', {
-            video_id: info.id,
-            platform: info.platform,
-          });
-
+          // Use New Pipeline
           try {
-            const analyzer = new VideoAnalyzer((m) => log.info('[VideoAnalyzer]', m));
-
-            let targetUrl = null;
-            if (info.platform === 'youtube') targetUrl = `https://www.youtube.com/watch?v=${info.id}`;
-            else if (info.platform === 'instagram') targetUrl = `https://www.instagram.com/reel/${info.id}/`;
-            else if (info.platform === 'tiktok') targetUrl = `https://www.tiktok.com/@${info.handle || 'user'}/video/${info.id}`;
-            else {
-              const match = videoMessage.match(/(https?:\/\/[^\s]+)/);
-              targetUrl = match ? match[0] : videoMessage;
-            }
-
-            log.info('VideoAnalyzer targetUrl resolved', { targetUrl });
-
-            const results = await analyzer.analyze(targetUrl);
+            const resolved = resolveProcessingUrl(videoSourceUrl, info.platform);
+            const results = await processTranscriptPipeline({
+              url: resolved.url,
+              platform: info.platform,
+              userId: userId,
+              log: (m) => log.info('[VideoAnalyzer]', m),
+            });
 
             // Save to DB
-            log.info('Saving analysis to Supabase');
-            const { error: insertError } = await supabase.from('video_analysis').insert({
+            await supabase.from('video_analysis').upsert({
               video_id: info.id,
               platform: info.platform,
-              video_url: videoMessage,
-              visual_summary: results.visual_summary,
-              transcript: results.transcript,
+              video_url: videoSourceUrl,
+              visual_summary: results.visual_summary || results.frame_analysis || '',
+              transcript: results.transcript || results.content || "",
               audio_summary: results.audio_summary,
-              comprehensive_analysis: results.comprehensive_analysis,
+              comprehensive_analysis: results.comprehensive_analysis || results.summary || '',
               scene_details: results.scene_details,
-              hook_analysis: results.hook_analysis, // Added new field
-              structure_analysis: results.structure_analysis, // Added new field
-              style_analysis: results.style_analysis, // Added new field
-            });
+              hook_analysis: results.hook_analysis,
+              structure_analysis: results.structure_analysis,
+              style_analysis: results.style_analysis,
+            }, { onConflict: 'video_id' });
 
-            if (insertError) {
-              log.warn('Supabase INSERT error', {
-                message: insertError.message,
-                code: insertError.code,
-              });
-            } else {
-              log.info('Supabase INSERT success', { video_id: info.id });
+            videoAnalysis = {
+              ...results,
+              visual_summary: results.visual_summary || results.frame_analysis || '',
+              comprehensive_analysis: results.comprehensive_analysis || results.summary || '',
+            };
+            transcriptText = results.transcript || results.content || "";
+          } catch (e) {
+            log.error('Analysis failure', e);
+
+            if (e?.message === TRANSCRIPT_FETCH_FAILED_MESSAGE) {
+              return NextResponse.json({
+                error: TRANSCRIPT_FETCH_FAILED_MESSAGE,
+                details: TRANSCRIPT_FETCH_FAILED_MESSAGE,
+              }, { status: 502 });
             }
 
-            videoAnalysis = results;
-            transcriptText = results.transcript || '';
-          } catch (e) {
-            log.error('Inline analysis CRITICAL_FAILURE', {
-              message: e?.message,
-              stack: e?.stack,
-            });
-
-            log.warn('Falling back to basic transcript extraction');
-            const transcriptResult = await getTranscriptFromInput(videoMessage);
-            transcriptText = transcriptResult?.transcript || '';
+            if (isInvalidOpenAIKeyError(e)) {
+              return NextResponse.json({
+                error: 'Server transcription fallback is misconfigured: invalid OPENAI_API_KEY.',
+                details: 'Whisper fallback could not run because the server OpenAI key is invalid.',
+              }, { status: 500 });
+            }
           }
         }
-      } else {
-        log.warn('extractVideoInfo returned no id; will fallback to transcript only');
-        const transcriptResult = await getTranscriptFromInput(videoMessage);
-        transcriptText = transcriptResult?.transcript || '';
+      }
+
+      if (!videoAnalysis) {
+        try {
+          const transcriptResult = await getTranscriptFromInput(videoSourceUrl);
+          transcriptText = transcriptText || transcriptResult?.transcript || '';
+        } catch (e) {
+          log.warn('Transcript fallback failed', e);
+        }
+      }
+
+      if (!videoAnalysis && transcriptText) {
+        videoAnalysis = {
+          visual_summary: '',
+          audio_summary: '',
+          comprehensive_analysis: '',
+          scene_details: [],
+          hook_analysis: null,
+          structure_analysis: null,
+          style_analysis: null,
+        };
       }
     }
 
-    /* -------------------- VIDEO RELEVANCE GATE -------------------- */
-
-    let relevance = VIDEO_RELEVANCE.UNRELATED;
-
-    if (inputType === INPUT_TYPE.VIDEO) {
-      log.info('Running relevance gate (DIRECT/RELATED/UNRELATED)');
+    // 4. Build System Prompt & Stream
+    let relevance = VIDEO_RELEVANCE.RELATED;
+    if (inputType === INPUT_TYPE.VIDEO && videoAnalysis) {
       relevance = await classifyVideoRelevance(openai, lastUserMessage, videoAnalysis, transcriptText);
-      log.info('Relevance verdict', { relevance });
-
       if (relevance === VIDEO_RELEVANCE.UNRELATED) {
-        return new Response(
-          "That’s outside the topic of this video. Ask something related to what the video shows or says.",
-          { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
-        );
+        return new Response("That’s outside the topic of this video.", { status: 200 });
       }
     }
 
-    /* -------------------- INTENT -------------------- */
-
-    log.info('Classifying user intent');
     const intent = await classifyUserIntent(openai, lastUserMessage);
-    log.info('Intent result', { intent });
-
-    /* -------------------- SYSTEM PROMPT -------------------- */
-
     let systemPrompt = '';
-
-    if (inputType === INPUT_TYPE.VIDEO) {
+    if (inputType === INPUT_TYPE.VIDEO && videoAnalysis) {
       const evidence = buildVideoEvidence(videoAnalysis, transcriptText);
-
-      if (relevance === VIDEO_RELEVANCE.DIRECT) {
-        systemPrompt = `
-${AI_BEHAVIOR_PRINCIPLES}
-${VIDEO_DIRECT_PROMPT}
-
-VIDEO EVIDENCE:
-${evidence}
-`;
-      } else {
-        systemPrompt = `
-${AI_BEHAVIOR_PRINCIPLES}
-${VIDEO_RELATED_PROMPT}
-
-VIDEO EVIDENCE:
-${evidence}
-`;
-      }
-
-      if (intent === INTENT_TYPE.UNCLEAR_NEEDS_CLARITY) {
-        systemPrompt += VIDEO_CLARIFY_PROMPT;
-      }
+      systemPrompt = relevance === VIDEO_RELEVANCE.DIRECT
+        ? `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_DIRECT_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`
+        : `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_RELATED_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`;
+      if (intent === INTENT_TYPE.UNCLEAR_NEEDS_CLARITY) systemPrompt += VIDEO_CLARIFY_PROMPT;
     } else {
-      systemPrompt = `
-${AI_BEHAVIOR_PRINCIPLES}
-${CHAT_SYSTEM_PROMPT}
-`;
+      systemPrompt = `${AI_BEHAVIOR_PRINCIPLES}\n${CHAT_SYSTEM_PROMPT}`;
     }
 
-    /* -------------------- OPENAI STREAM -------------------- */
-
-    log.info('Constructing OpenAI message payload');
-    const openAIMessages = [{ role: 'system', content: systemPrompt }, ...messages];
-
-    log.info('Starting OpenAI streaming completion');
     const response = await openai.chat.completions.create({
       model: 'gpt-4o',
-      messages: openAIMessages,
+      messages: [{ role: 'system', content: systemPrompt }, ...messages],
       stream: true,
     });
 
+    let fullAssistantResponse = '';
     const stream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
         try {
           for await (const chunk of response) {
             const text = chunk.choices[0]?.delta?.content || '';
-            if (text) controller.enqueue(encoder.encode(text));
+            if (text) {
+              fullAssistantResponse += text;
+              controller.enqueue(encoder.encode(text));
+            }
           }
+
+          // 5. Persist Assistant Response
+          if (currentChatId && fullAssistantResponse) {
+            await supabase.from('chat_messages').insert({
+              chat_id: currentChatId,
+              role: 'assistant',
+              content: fullAssistantResponse
+            });
+            // Update chat updated_at
+            await supabase.from('chats').update({ updated_at: new Date().toISOString() }).eq('id', currentChatId);
+          }
+
           controller.close();
-          log.info('OpenAI streaming completed normally');
         } catch (e) {
-          log.error('Streaming error', { message: e?.message, stack: e?.stack });
+          log.error('Streaming error', e);
           controller.close();
         }
       },
     });
 
-    return new Response(stream, {
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    });
+    const headers = {
+      'Content-Type': 'text/plain; charset=utf-8',
+    };
+    if (isNewChat && currentChatId) {
+      headers['x-chat-id'] = currentChatId;
+    }
+
+    return new Response(stream, { headers });
   } catch (err) {
-    console.error('[ChatAPI] Fatal error:', err);
+    log.error('Fatal error', err);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

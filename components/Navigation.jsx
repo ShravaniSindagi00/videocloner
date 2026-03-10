@@ -42,6 +42,7 @@ const CORE_NAV_ITEMS = [
     label: 'Watchlist',
     color: '#f59e0b',
   },
+  { id: 'chat', icon: 'fa-clapperboard', label: 'Content Studio', color: '#6366f1' },
   { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
   SHOW_KEYWORDS_NAV
     ? { id: 'keywords', icon: 'fa-key', label: 'Keywords', color: '#8b5cf6' }
@@ -73,7 +74,6 @@ const AUDIT_SECTION = {
 }
 
 const MORE_TOOLS_ITEMS = [
-  { id: 'new-chat', icon: 'fa-comments', label: 'New Chat', color: '#10b981' },
   {
     id: 'outliers',
     icon: 'fa-chart-line',
@@ -112,7 +112,6 @@ const MORE_TOOLS_ITEMS = [
     color: '#14b8a6',
   },
   { id: 'feeds', icon: 'fa-rss', label: 'RSS Feeds', color: '#f59e0b' },
-  { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
   {
     id: 'transcripts',
     icon: 'fa-microphone-lines',
@@ -199,7 +198,7 @@ function NavigationContent({
     }
 
     const routes = {
-      'new-chat': '/new-chat',
+      chat: '/content-studio',
       videos: '/video',
       scripts: '/scripts',
       watchlist: '/watchlist',

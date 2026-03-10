@@ -133,7 +133,7 @@ export default function VideoDetailPage({ params }) {
       const res = await fetch('/api/social/transcript', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ videoId: vv.id, url, platform })
+        body: JSON.stringify({ videoId: vv.id, url, platform, userId })
       });
 
       const data = await res.json();
@@ -148,7 +148,7 @@ export default function VideoDetailPage({ params }) {
       setTranscriptLoading(false);
       setTranscriptFetched(true);
     }
-  }, [enrichedVideo, video, transcriptFetched]);
+  }, [enrichedVideo, video, transcriptFetched, userId]);
 
   useEffect(() => {
     if (activeSection === 'transcript' && !transcriptFetched) {
@@ -264,7 +264,7 @@ export default function VideoDetailPage({ params }) {
             {activeSection === 'actions' && (
               <>
                 <Actions
-                  video={video}
+                  video={displayVideo}
                   analysis={analysis}
                   analysisLoading={analysisLoading}
                   transcriptText={transcriptText}
