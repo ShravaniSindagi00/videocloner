@@ -14,6 +14,7 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import tokens, { components } from "@/lib/design-tokens";
+import { FEATURES, hasFeature } from "@/lib/features";
 import useAuth from "@/hooks/useAuth";
 import { extractVideoMeta } from "@/utils/extractVideoMeta";
 
@@ -623,7 +624,7 @@ export default function ContentStudioPage() {
     const videoPickerLoadingRef = useRef(false);
     const hasInitialGoal = messages.length > 0;
     const hasSourceVideo = Boolean(chat?.video_url || activeVideo?.url || searchParams.get("videoUrl"));
-    const isWhisperPreviewEligible = user?.tier === "pro" || user?.tier === "agency";
+    const isWhisperPreviewEligible = hasFeature(user, FEATURES.AI_VIDEO_ANALYSIS_PREVIEW);
     const creatorOptions = Array.from(creatorLookup.values()).sort((a, b) =>
         String(a?.name || a?.handle || "").localeCompare(String(b?.name || b?.handle || ""))
     );
