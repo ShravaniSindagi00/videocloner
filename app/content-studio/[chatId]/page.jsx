@@ -8,6 +8,7 @@ import remarkGfm from "remark-gfm";
 
 import Layout from "@/components/Layout";
 import BlueprintAccordion from "@/components/chat/BlueprintAccordion";
+import WhisperAnalysisAccordion from "@/components/chat/WhisperAnalysisAccordion";
 import VideoPlayer from "@/components/VideoPlayer";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -173,6 +174,18 @@ const styles = {
         fontSize: tokens.typography.fontSize.base,
         color: tokens.colors.text.secondary,
         marginBottom: tokens.spacing[4],
+    },
+    lockHint: {
+        display: "inline-flex",
+        alignItems: "center",
+        gap: tokens.spacing[2],
+        marginBottom: tokens.spacing[3],
+        padding: `${tokens.spacing[2]} ${tokens.spacing[3]}`,
+        borderRadius: tokens.borderRadius.full,
+        background: tokens.colors.warning[50],
+        color: tokens.colors.warning[700],
+        fontSize: tokens.typography.fontSize.sm,
+        fontWeight: tokens.typography.fontWeight.medium,
     },
     textarea: {
         width: "100%",
@@ -342,6 +355,10 @@ const styles = {
         textAlign: "center",
         fontSize: tokens.typography.fontSize.sm,
     },
+    mutedBoxHighlighted: {
+        border: `3px dashed ${tokens.colors.warning[700]}`,
+        background: tokens.colors.gray[50],
+    },
     videoCard: {
         border: `1px solid ${tokens.colors.gray[200]}`,
         borderRadius: tokens.borderRadius.lg,
@@ -383,6 +400,7 @@ const styles = {
         cursor: "pointer",
         transition: tokens.transitions.base,
     },
+    pickerTriggerHighlighted: {},
     pickerGrid: {
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
@@ -597,11 +615,15 @@ export default function ContentStudioPage() {
     const [videoPickerLoading, setVideoPickerLoading] = useState(false);
     const [creatorLookup, setCreatorLookup] = useState(new Map());
     const [videoPickerChannel, setVideoPickerChannel] = useState("");
+    const [whisperAnalysis, setWhisperAnalysis] = useState(null);
+    const [isWhisperAnalysisLoading, setIsWhisperAnalysisLoading] = useState(false);
 
     const endRef = useRef(null);
     const chatScrollRef = useRef(null);
     const videoPickerLoadingRef = useRef(false);
     const hasInitialGoal = messages.length > 0;
+    const hasSourceVideo = Boolean(chat?.video_url || activeVideo?.url || searchParams.get("videoUrl"));
+    const isWhisperPreviewEligible = user?.tier === "pro" || user?.tier === "agency";
     const creatorOptions = Array.from(creatorLookup.values()).sort((a, b) =>
         String(a?.name || a?.handle || "").localeCompare(String(b?.name || b?.handle || ""))
     );
@@ -753,6 +775,60 @@ export default function ContentStudioPage() {
         loadCreators();
     }, [user?.id]);
 
+    useEffect(() => {
+        if (!isWhisperPreviewEligible || !user?.id || !activeVideo?.id || !activeVideo?.platform) {
+            setWhisperAnalysis(null);
+            setIsWhisperAnalysisLoading(false);
+            return;
+        }
+
+        let cancelled = false;
+
+        const loadWhisperAnalysis = async () => {
+            setIsWhisperAnalysisLoading(true);
+
+            try {
+                const params = new URLSearchParams({
+                    videoId: activeVideo.id,
+                    userId: String(user.id),
+                    platform: activeVideo.platform,
+                });
+
+                const res = await fetch(`/api/video/analysis?${params.toString()}`);
+
+                if (!res.ok) {
+                    if (!cancelled) {
+                        setWhisperAnalysis(null);
+                    }
+                    return;
+                }
+
+                const data = await res.json();
+
+                if (!cancelled) {
+                    setWhisperAnalysis(data?.exists ? {
+                        ...data.analysis,
+                        fullText: data.fullText || "",
+                    } : null);
+                }
+            } catch {
+                if (!cancelled) {
+                    setWhisperAnalysis(null);
+                }
+            } finally {
+                if (!cancelled) {
+                    setIsWhisperAnalysisLoading(false);
+                }
+            }
+        };
+
+        loadWhisperAnalysis();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [activeVideo?.id, activeVideo?.platform, isWhisperPreviewEligible, user?.id, messages.length]);
+
     const isNewLineShortcut = (event) => event.shiftKey || event.metaKey || event.ctrlKey;
     const getCreatorAvatarUrl = (creator) => {
         if (!creator?.avatar_url) {
@@ -902,7 +978,7 @@ export default function ContentStudioPage() {
 
     const send = async (content = inputValue) => {
         const text = content.trim();
-        if (!text || isTyping || !user?.id) return;
+        if (!text || isTyping || !user?.id || !hasSourceVideo) return;
 
         const userMsg = { role: "user", content: text };
         const outgoingMessages = [...messages, userMsg];
@@ -1012,11 +1088,11 @@ export default function ContentStudioPage() {
                     <VideoPlayer video={activeVideo} />
                 </div>
             ) : (
-                <div style={styles.mutedBox}>
+                <div style={{ ...styles.mutedBox, ...styles.mutedBoxHighlighted }}>
                     <button
                         type="button"
                         onClick={openVideoPicker}
-                        style={styles.pickerTrigger}
+                        style={{ ...styles.pickerTrigger, ...styles.pickerTriggerHighlighted }}
                     >
                         Attach a source video to analyze hooks, structure, and repurposing angles.
                     </button>
@@ -1179,6 +1255,12 @@ export default function ContentStudioPage() {
                                         </button>
                                     </div>
                                 )}
+                                {hasSourceVideo && isWhisperPreviewEligible && (
+                                    <WhisperAnalysisAccordion
+                                        loading={isWhisperAnalysisLoading}
+                                        analysis={whisperAnalysis}
+                                    />
+                                )}
                                 {messages.length === 0 && (
                                     <Card padding="lg" className="">
                                         <div style={styles.emptyState}>
@@ -1186,32 +1268,50 @@ export default function ContentStudioPage() {
                                             <div style={styles.emptyDescription}>
                                                 Start with a focused goal like hook analysis, script breakdown, title generation, or platform-specific repurposing.
                                             </div>
-                                            <textarea
-                                                value={initialPrompt}
-                                                onChange={(event) => setInitialPrompt(event.target.value)}
-                                                placeholder="Analyze the hook, summarize the structure, extract viral angles, and propose 3 remixes for Shorts."
-                                                style={styles.textarea}
-                                                onFocus={handlePromptFocus}
-                                                onBlur={handlePromptBlur}
-                                                onKeyDown={(event) => {
-                                                    if (
-                                                        event.key === "Enter" &&
-                                                        !isNewLineShortcut(event)
-                                                    ) {
-                                                        event.preventDefault();
-                                                        send(initialPrompt);
-                                                    }
-                                                }}
-                                            />
+                                            {!hasSourceVideo && (
+                                                <div style={styles.lockHint}>
+                                                    <i className="fa-solid fa-arrow-left" />
+                                                    Attach a source video first.
+                                                </div>
+                                            )}
+                                            <div title={!hasSourceVideo ? "Attach a source video first to unlock this prompt." : undefined}>
+                                                <textarea
+                                                    value={initialPrompt}
+                                                    onChange={(event) => setInitialPrompt(event.target.value)}
+                                                    placeholder={hasSourceVideo
+                                                        ? "Analyze the hook, summarize the structure, extract viral angles, and propose 3 remixes for Shorts."
+                                                        : "Select a source video first to unlock the studio prompt."}
+                                                    style={{
+                                                        ...styles.textarea,
+                                                        background: hasSourceVideo ? tokens.colors.background : tokens.colors.gray[100],
+                                                        color: hasSourceVideo ? tokens.colors.text.primary : tokens.colors.text.tertiary,
+                                                        cursor: hasSourceVideo ? "text" : "not-allowed",
+                                                    }}
+                                                    disabled={!hasSourceVideo}
+                                                    onFocus={handlePromptFocus}
+                                                    onBlur={handlePromptBlur}
+                                                    onKeyDown={(event) => {
+                                                        if (
+                                                            event.key === "Enter" &&
+                                                            !isNewLineShortcut(event)
+                                                        ) {
+                                                            event.preventDefault();
+                                                            send(initialPrompt);
+                                                        }
+                                                    }}
+                                                />
+                                            </div>
                                             <div style={{ ...styles.buttonRow, marginTop: tokens.spacing[4] }}>
                                                 <Button
                                                     onClick={() => send(initialPrompt)}
-                                                    disabled={!initialPrompt.trim() || isTyping}
+                                                    disabled={!hasSourceVideo || !initialPrompt.trim() || isTyping}
                                                 >
                                                     Start Analysis
                                                 </Button>
                                                 <div style={styles.composerHint}>
-                                                    The first prompt sets the direction for the session.
+                                                    {hasSourceVideo
+                                                        ? "The first prompt sets the direction for the session."
+                                                        : "Attach a source video to enable the studio prompt."}
                                                 </div>
                                             </div>
                                         </div>
@@ -1266,9 +1366,13 @@ export default function ContentStudioPage() {
                                 <div style={styles.composerBox}>
                                     <textarea
                                         value={hasInitialGoal ? inputValue : ""}
-                                        disabled={!hasInitialGoal}
+                                        disabled={!hasInitialGoal || !hasSourceVideo}
                                         onChange={(event) => setInputValue(event.target.value)}
-                                        placeholder={hasInitialGoal ? "Ask for deeper analysis, platform remixes, hooks, scripts, or titles." : "Start the analysis first to unlock chat."}
+                                        placeholder={hasInitialGoal
+                                            ? hasSourceVideo
+                                                ? "Ask for deeper analysis, platform remixes, hooks, scripts, or titles."
+                                                : "Attach a source video to unlock chat."
+                                            : "Start the analysis first to unlock chat."}
                                         style={styles.inlineTextarea}
                                         rows={1}
                                         onKeyDown={(event) => {
@@ -1281,11 +1385,11 @@ export default function ContentStudioPage() {
                                     <button
                                         type="button"
                                         onClick={() => send()}
-                                        disabled={!inputValue.trim() || !hasInitialGoal || isTyping}
+                                        disabled={!inputValue.trim() || !hasInitialGoal || !hasSourceVideo || isTyping}
                                         style={{
                                             ...styles.iconButton,
-                                            opacity: !inputValue.trim() || !hasInitialGoal || isTyping ? 0.5 : 1,
-                                            cursor: !inputValue.trim() || !hasInitialGoal || isTyping ? "not-allowed" : "pointer",
+                                            opacity: !inputValue.trim() || !hasInitialGoal || !hasSourceVideo || isTyping ? 0.5 : 1,
+                                            cursor: !inputValue.trim() || !hasInitialGoal || !hasSourceVideo || isTyping ? "not-allowed" : "pointer",
                                         }}
                                         title="Send message"
                                         aria-label="Send message"
@@ -1381,33 +1485,33 @@ export default function ContentStudioPage() {
                     ) : (
                         <div style={{ position: "relative" }}>
                             <div style={styles.pickerGrid}>
-                            {videoPickerItems.map((item) => (
-                                <button
-                                    key={item.id}
-                                    type="button"
-                                    onClick={() => attachVideoToSession(item)}
-                                    style={styles.pickerCard}
-                                >
-                                    {item.thumbnail_url ? (
-                                        <img
-                                            src={item.thumbnail_url}
-                                            alt={item.title || "Video thumbnail"}
-                                            style={styles.pickerThumb}
-                                        />
-                                    ) : (
-                                        <div style={{ ...styles.pickerThumb, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                                            <i className="fa-solid fa-film" style={{ fontSize: tokens.typography.fontSize.xl, color: tokens.colors.text.tertiary }} />
+                                {videoPickerItems.map((item) => (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => attachVideoToSession(item)}
+                                        style={styles.pickerCard}
+                                    >
+                                        {item.thumbnail_url ? (
+                                            <img
+                                                src={item.thumbnail_url}
+                                                alt={item.title || "Video thumbnail"}
+                                                style={styles.pickerThumb}
+                                            />
+                                        ) : (
+                                            <div style={{ ...styles.pickerThumb, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                                <i className="fa-solid fa-film" style={{ fontSize: tokens.typography.fontSize.xl, color: tokens.colors.text.tertiary }} />
+                                            </div>
+                                        )}
+                                        <div style={styles.pickerBody}>
+                                            <div style={styles.pickerTitle}>{item.title || "Untitled video"}</div>
+                                            <div style={styles.pickerMeta}>
+                                                {item.platform}
+                                                {item.creator?.name ? ` • ${item.creator.name}` : ""}
+                                            </div>
                                         </div>
-                                    )}
-                                    <div style={styles.pickerBody}>
-                                        <div style={styles.pickerTitle}>{item.title || "Untitled video"}</div>
-                                        <div style={styles.pickerMeta}>
-                                            {item.platform}
-                                            {item.creator?.name ? ` • ${item.creator.name}` : ""}
-                                        </div>
-                                    </div>
-                                </button>
-                            ))}
+                                    </button>
+                                ))}
                             </div>
                             {videoPickerLoading && (
                                 <div style={{

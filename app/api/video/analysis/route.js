@@ -62,11 +62,14 @@ export async function GET(request) {
         }
     }
 
-    // ── Step 2: Global fallback REMOVED ───────────────────────────────────────
-    // We no longer fall back to the global `video_analysis` table here.
-    // If we did, User B would get the analysis for free if User A already paid for it.
-    // The actual LLM generation routes (/api/analyze/...) still check the global 
-    // cache to save AI tokens, but *this* route strictly checks user purchase/unlock.
+    // ── Step 2: Global fallback ───────────────────────────────────────────────
+    // Content Studio already relies on globally cached video analysis to avoid
+    // reprocessing the same source video. For the read-only preview, use the
+    // same saved record if it exists.
+    const globalAnalysis = await fetchAnalysisContent(videoId);
+    if (globalAnalysis) {
+        return NextResponse.json(globalAnalysis);
+    }
 
     // Nothing found anywhere
     return NextResponse.json({ exists: false }, { status: 404 });
@@ -76,12 +79,26 @@ async function fetchAnalysisContent(videoId) {
     const { data, error } = await supabase
         .from("video_analysis")
         .select(
-            "hook_analysis, structure_analysis, style_analysis, comprehensive_analysis, transcript"
+            "hook_analysis, structure_analysis, style_analysis, comprehensive_analysis, visual_summary, audio_summary, transcript"
         )
         .eq("video_id", videoId)
         .maybeSingle();
 
-    if (error || !data || !data.hook_analysis) return null;
+    if (
+        error ||
+        !data ||
+        !(
+            data.hook_analysis ||
+            data.structure_analysis ||
+            data.style_analysis ||
+            data.comprehensive_analysis ||
+            data.visual_summary ||
+            data.audio_summary ||
+            data.transcript
+        )
+    ) {
+        return null;
+    }
 
     return {
         exists: true,
@@ -90,6 +107,8 @@ async function fetchAnalysisContent(videoId) {
             structure: data.structure_analysis,
             style: data.style_analysis,
             topInsight: data.comprehensive_analysis,
+            visualSummary: data.visual_summary || "",
+            audioSummary: data.audio_summary || "",
             cached: true,
         },
         fullText: data.transcript || "",

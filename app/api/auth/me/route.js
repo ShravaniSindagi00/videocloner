@@ -43,6 +43,12 @@ export async function GET() {
 
     user.username = decrypt(user.username);
 
+    const { data: subscription } = await supabase
+      .from('subscriptions')
+      .select('tier')
+      .eq('user_id', userId)
+      .maybeSingle();
+
     const displayName =
       user.fullname ||
       (user.username?.includes('@') ? user.username.split('@')[0] : user.username) ||
@@ -53,6 +59,7 @@ export async function GET() {
         user: {
           ...user,
           fullname: displayName,
+          tier: subscription?.tier?.toLowerCase() || 'free',
         },
       },
       { status: 200 }
