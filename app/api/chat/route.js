@@ -1,11 +1,24 @@
 import { AI_BEHAVIOR_PRINCIPLES } from '@/lib/ai/guidelines';
+import { randomUUID } from 'crypto';
+import { cookies } from 'next/headers';
 import { OpenAI } from 'openai';
 import { getTranscriptFromInput } from '@/lib/transcript';
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
+import { verifyToken } from '@/lib/auth';
 import { extractVideoInfo } from '@/lib/utils';
 import { processTranscriptPipeline, resolveProcessingUrl } from '@/lib/video/understanding';
-import { TRANSCRIPT_FETCH_FAILED_MESSAGE } from '@/lib/transcript/pipeline-policy';
+import { getUserTier, TRANSCRIPT_FETCH_FAILED_MESSAGE } from '@/lib/transcript/pipeline-policy';
+import { CHAT_MODEL_CONFIG, VIDEO_EVIDENCE_LIMITS } from '@/lib/tokens/chat-config';
+import {
+  buildChatCostBreakdown,
+  calculateActualChatCost,
+  estimateChatReserveCost,
+  refundChatCredits,
+  settleChatCredits,
+  reserveChatCredits,
+} from '@/lib/chat/billing';
+import { consumeChatRateLimit } from '@/lib/chat/rate-limit';
 import {
   buildModelConversation,
   compactChatHistory,
@@ -318,46 +331,55 @@ function buildVideoEvidence(videoAnalysis, transcriptText) {
     videoAnalysis?.scene_details
       ? JSON.stringify(videoAnalysis.scene_details, null, 2)
       : '';
+  const hookAnalysis = videoAnalysis?.hook_analysis
+    ? JSON.stringify(videoAnalysis.hook_analysis, null, 2)
+    : '';
+  const structureAnalysis = videoAnalysis?.structure_analysis
+    ? JSON.stringify(videoAnalysis.structure_analysis, null, 2)
+    : '';
+  const styleAnalysis = videoAnalysis?.style_analysis
+    ? JSON.stringify(videoAnalysis.style_analysis, null, 2)
+    : '';
 
   return `
 Comprehensive Video Analysis:
 """
-${(videoAnalysis?.comprehensive_analysis || '').slice(0, 4500)}
+${(videoAnalysis?.comprehensive_analysis || '').slice(0, VIDEO_EVIDENCE_LIMITS.COMPREHENSIVE_ANALYSIS_CHARS)}
 """
 
 Visual Summary:
 """
-${(videoAnalysis?.visual_summary || '').slice(0, 2000)}
+${(videoAnalysis?.visual_summary || '').slice(0, VIDEO_EVIDENCE_LIMITS.VISUAL_SUMMARY_CHARS)}
 """
 
 Audio Summary:
 """
-${(videoAnalysis?.audio_summary || '').slice(0, 2000)}
+${(videoAnalysis?.audio_summary || '').slice(0, VIDEO_EVIDENCE_LIMITS.AUDIO_SUMMARY_CHARS)}
 """
 
 Scene Details:
 """
-${(scene || '').slice(0, 2500)}
+${(scene || '').slice(0, VIDEO_EVIDENCE_LIMITS.SCENE_DETAILS_CHARS)}
 """
 
 Transcript:
 """
-${(transcriptText || '').slice(0, 4500)}
+${(transcriptText || '').slice(0, VIDEO_EVIDENCE_LIMITS.TRANSCRIPT_CHARS)}
 """
 
 Hook Analysis:
 """
-${videoAnalysis?.hook_analysis ? JSON.stringify(videoAnalysis.hook_analysis, null, 2) : ''}
+${hookAnalysis.slice(0, VIDEO_EVIDENCE_LIMITS.HOOK_ANALYSIS_CHARS)}
 """
 
 Structure Analysis:
 """
-${videoAnalysis?.structure_analysis ? JSON.stringify(videoAnalysis.structure_analysis, null, 2) : ''}
+${structureAnalysis.slice(0, VIDEO_EVIDENCE_LIMITS.STRUCTURE_ANALYSIS_CHARS)}
 """
 
 Style Analysis:
 """
-${videoAnalysis?.style_analysis ? JSON.stringify(videoAnalysis.style_analysis, null, 2) : ''}
+${styleAnalysis.slice(0, VIDEO_EVIDENCE_LIMITS.STYLE_ANALYSIS_CHARS)}
 """
 `;
 }
@@ -394,6 +416,7 @@ async function classifyUserIntent(openai, userMessage) {
       ],
       response_format: { type: 'json_object' },
       temperature: 0,
+      max_tokens: 40,
     });
 
     return safeParseIntent(completion.choices[0].message.content);
@@ -424,6 +447,7 @@ ${evidence}
       ],
       response_format: { type: 'json_object' },
       temperature: 0,
+      max_tokens: 40,
     });
 
     return safeParseRelevance(completion.choices[0].message.content);
@@ -437,16 +461,46 @@ ${evidence}
 
 export async function POST(req) {
   const log = createLogger('ChatAPI');
+  let reservationRequestId = null;
+  let reservationUserId = null;
+  let reservationHasVideo = false;
+  let reservationDidAnalyzeVideo = false;
+  let hasIncurredExternalCost = false;
+  let billingTier = 'free';
+  let rateLimitInfo = null;
 
   try {
     log.info('POST /api/chat');
 
     const body = await req.json();
-    const { messages, chatId, userId, videoUrl: initialVideoUrl, videoTitle: initialVideoTitle, type: initialType } = body || {};
+    const {
+      messages,
+      chatId,
+      userId,
+      requestId: incomingRequestId,
+      videoUrl: initialVideoUrl,
+      videoTitle: initialVideoTitle,
+      type: initialType,
+    } = body || {};
 
     if (!Array.isArray(messages) || messages.length === 0) {
       log.warn('Missing messages in request body');
       return NextResponse.json({ error: 'Missing messages' }, { status: 400 });
+    }
+
+    if (userId && Number.isNaN(Number(userId))) {
+      return NextResponse.json({ error: 'Invalid userId' }, { status: 400 });
+    }
+
+    const cookieStore = await cookies();
+    const token = cookieStore.get('session')?.value;
+    const sessionPayload = token ? await verifyToken(token) : null;
+
+    if (userId) {
+      const authenticatedUserId = sessionPayload?.sub || sessionPayload?.id;
+      if (!authenticatedUserId || String(authenticatedUserId) !== String(userId)) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
     }
 
     const openai = new OpenAI({
@@ -454,18 +508,131 @@ export async function POST(req) {
     });
 
     const lastUserMessage = messages[messages.length - 1]?.content || '';
+    const requestId = typeof incomingRequestId === 'string' && incomingRequestId.trim()
+      ? incomingRequestId.trim()
+      : randomUUID();
 
     let currentChatId = chatId;
     let isNewChat = chatId === 'new';
     let currentVideoUrl = initialVideoUrl || null;
+    let currentChatTitle = initialVideoTitle || 'Content Studio';
+    let didAnalyzeVideo = false;
+
+    if (currentChatId && currentChatId !== 'new') {
+      const { data: existingChat } = await supabase
+        .from('chats')
+        .select('video_url, title')
+        .eq('id', currentChatId)
+        .maybeSingle();
+
+      currentVideoUrl = currentVideoUrl || existingChat?.video_url || null;
+      currentChatTitle = existingChat?.title || currentChatTitle;
+    }
+
+    const videoMessage = messages
+      .slice()
+      .reverse()
+      .find(m => containsVideoLink(m.content))?.content;
+
+    const videoSourceUrl = videoMessage || currentVideoUrl;
+    const hasVideo = !!videoSourceUrl;
+    const inputType = hasVideo ? INPUT_TYPE.VIDEO : INPUT_TYPE.CHAT_ONLY;
+    const videoInfo = hasVideo ? extractVideoInfo(videoSourceUrl) : null;
+    reservationHasVideo = hasVideo;
+    billingTier = userId ? await getUserTier(Number(userId)) : 'free';
+
+    const rateLimit = await consumeChatRateLimit({
+      req,
+      userId: userId ? Number(userId) : null,
+      chatId: currentChatId && currentChatId !== 'new' ? currentChatId : null,
+      requestId,
+      tier: billingTier,
+    });
+    rateLimitInfo = rateLimit;
+
+    if (!rateLimit?.success) {
+      return NextResponse.json(
+        {
+          error: rateLimit?.error || 'Chat rate limit reached',
+          limit: {
+            tier: billingTier,
+            hourly: rateLimit?.hourly_limit,
+            daily: rateLimit?.daily_limit,
+            hourlyRemaining: rateLimit?.hourly_remaining,
+            dailyRemaining: rateLimit?.daily_remaining,
+          },
+        },
+        { status: 429 }
+      );
+    }
+
+    let cachedVideoAnalysis = null;
+    let shouldReserveFirstAnalysis = false;
+
+    if (videoInfo?.id) {
+      const { data: existing } = await supabase
+        .from('video_analysis')
+        .select('*')
+        .eq('video_id', videoInfo.id)
+        .maybeSingle();
+
+      cachedVideoAnalysis = existing?.comprehensive_analysis?.length > 50 ? existing : null;
+      shouldReserveFirstAnalysis = !cachedVideoAnalysis;
+    }
+
+    if (userId) {
+      const reservedCost = estimateChatReserveCost({
+        hasVideo,
+        mayAnalyzeVideo: shouldReserveFirstAnalysis,
+      });
+
+      const reservation = await reserveChatCredits({
+        userId,
+        requestId,
+        chatId: currentChatId && currentChatId !== 'new' ? currentChatId : null,
+        reservedCost,
+        metadata: {
+          source: 'chat_api',
+          inputType,
+          hasVideo,
+          tier: billingTier,
+          rateLimit: {
+            scopeType: rateLimit.scopeType,
+            hourlyRemaining: rateLimit.hourly_remaining,
+            dailyRemaining: rateLimit.daily_remaining,
+          },
+        },
+      });
+
+      if (!reservation?.success) {
+        return NextResponse.json(
+          {
+            error: reservation?.error || 'Failed to reserve chat credits',
+            required: reservation?.required ?? reservedCost,
+            available: reservation?.available ?? 0,
+          },
+          { status: reservation?.error === 'Insufficient tokens' ? 402 : 500 }
+        );
+      }
+
+      if (reservation?.already_exists) {
+        return NextResponse.json(
+          { error: 'Duplicate chat request', requestId },
+          { status: 409 }
+        );
+      }
+
+      reservationRequestId = requestId;
+      reservationUserId = Number(userId);
+    }
 
     // 1. Handle New Chat Creation
     if (isNewChat && userId) {
       log.info('Creating new chat on-demand');
 
-      // Generate Title
       let title = 'New Conversation';
       try {
+        hasIncurredExternalCost = true;
         const titleResponse = await openai.chat.completions.create({
           model: 'gpt-4o-mini',
           messages: [
@@ -493,64 +660,67 @@ export async function POST(req) {
       if (chatError) throw chatError;
       currentChatId = newChat.id;
       currentVideoUrl = newChat.video_url || currentVideoUrl;
-    } else if (currentChatId && currentChatId !== 'new' && !currentVideoUrl) {
-      const { data: existingChat } = await supabase
-        .from('chats')
-        .select('video_url')
-        .eq('id', currentChatId)
-        .maybeSingle();
+      currentChatTitle = newChat.title || title;
 
-      currentVideoUrl = existingChat?.video_url || null;
+      if (reservationRequestId && reservationUserId) {
+        const { error: reservationChatLinkError } = await supabase
+          .from('chat_credit_reservations')
+          .update({
+            chat_id: currentChatId,
+            metadata: {
+              source: 'chat_api',
+              inputType,
+              hasVideo,
+              tier: billingTier,
+              chatId: currentChatId,
+              rateLimit: {
+                scopeType: rateLimit.scopeType,
+                hourlyRemaining: rateLimit.hourly_remaining,
+                dailyRemaining: rateLimit.daily_remaining,
+              },
+            },
+          })
+          .eq('request_id', reservationRequestId)
+          .eq('user_id', reservationUserId)
+          .eq('status', 'reserved');
+
+        if (reservationChatLinkError) {
+          log.warn('Failed to link reserved chat credits to newly created chat', reservationChatLinkError);
+        }
+      }
     }
 
     // 2. Persist User Message if we have a chatId
     if (currentChatId) {
-      await persistChatMessage(currentChatId, 'user', lastUserMessage);
+      await persistChatMessage(currentChatId, 'user', lastUserMessage, { requestId });
     }
-
-    // 3. Detect latest video message
-    const videoMessage = messages
-      .slice()
-      .reverse()
-      .find(m => containsVideoLink(m.content))?.content;
-
-    const videoSourceUrl = videoMessage || currentVideoUrl;
-    const hasVideo = !!videoSourceUrl;
-    const inputType = hasVideo ? INPUT_TYPE.VIDEO : INPUT_TYPE.CHAT_ONLY;
 
     let videoAnalysis = null;
     let transcriptText = '';
 
     if (inputType === INPUT_TYPE.VIDEO) {
       log.info('Video anchor mode enabled');
-      const info = extractVideoInfo(videoSourceUrl);
 
-      if (info?.id) {
-        // Check cache
-        const { data: existing } = await supabase
-          .from('video_analysis')
-          .select('*')
-          .eq('video_id', info.id)
-          .maybeSingle();
-
-        if (existing?.comprehensive_analysis?.length > 50) {
-          videoAnalysis = existing;
-          transcriptText = existing.transcript || '';
+      if (videoInfo?.id) {
+        if (cachedVideoAnalysis) {
+          videoAnalysis = cachedVideoAnalysis;
+          transcriptText = cachedVideoAnalysis.transcript || '';
         } else {
-          // Use New Pipeline
           try {
-            const resolved = resolveProcessingUrl(videoSourceUrl, info.platform);
+            hasIncurredExternalCost = true;
+            didAnalyzeVideo = true;
+            reservationDidAnalyzeVideo = true;
+            const resolved = resolveProcessingUrl(videoSourceUrl, videoInfo.platform);
             const results = await processTranscriptPipeline({
               url: resolved.url,
-              platform: info.platform,
+              platform: videoInfo.platform,
               userId: userId,
               log: (m) => log.info('[VideoAnalyzer]', m),
             });
 
-            // Save to DB
             await supabase.from('video_analysis').upsert({
-              video_id: info.id,
-              platform: info.platform,
+              video_id: videoInfo.id,
+              platform: videoInfo.platform,
               video_url: videoSourceUrl,
               visual_summary: results.visual_summary || results.frame_analysis || '',
               transcript: results.transcript || results.content || "",
@@ -560,6 +730,7 @@ export async function POST(req) {
               hook_analysis: results.hook_analysis,
               structure_analysis: results.structure_analysis,
               style_analysis: results.style_analysis,
+              analysis_metadata: results.processing_meta || {},
             }, { onConflict: 'video_id' });
 
             videoAnalysis = {
@@ -572,6 +743,34 @@ export async function POST(req) {
             log.error('Analysis failure', e);
 
             if (e?.message === TRANSCRIPT_FETCH_FAILED_MESSAGE) {
+              if (reservationRequestId && reservationUserId) {
+                const breakdown = buildChatCostBreakdown({
+                  hasVideo: reservationHasVideo,
+                  didAnalyzeVideo: reservationDidAnalyzeVideo,
+                  shortCircuitReason: 'analysis_failed',
+                });
+                const chargedCost = calculateActualChatCost({
+                  hasVideo: reservationHasVideo,
+                  didAnalyzeVideo: reservationDidAnalyzeVideo,
+                  shortCircuitReason: 'analysis_failed',
+                });
+                await settleChatCredits({
+                  userId: reservationUserId,
+                  requestId: reservationRequestId,
+                  actualCost: chargedCost,
+                  metadata: {
+                    source: 'chat_api',
+                    chatId: currentChatId,
+                    chatTitle: currentChatTitle,
+                    tier: billingTier,
+                    userMessage: lastUserMessage,
+                    billingBreakdown: breakdown,
+                    analysisMetadata: videoAnalysis?.analysis_metadata || null,
+                    shortCircuitReason: 'analysis_failed',
+                  },
+                });
+                reservationRequestId = null;
+              }
               return NextResponse.json({
                 error: TRANSCRIPT_FETCH_FAILED_MESSAGE,
                 details: TRANSCRIPT_FETCH_FAILED_MESSAGE,
@@ -579,6 +778,34 @@ export async function POST(req) {
             }
 
             if (isInvalidOpenAIKeyError(e)) {
+              if (reservationRequestId && reservationUserId) {
+                const breakdown = buildChatCostBreakdown({
+                  hasVideo: reservationHasVideo,
+                  didAnalyzeVideo: reservationDidAnalyzeVideo,
+                  shortCircuitReason: 'analysis_failed',
+                });
+                const chargedCost = calculateActualChatCost({
+                  hasVideo: reservationHasVideo,
+                  didAnalyzeVideo: reservationDidAnalyzeVideo,
+                  shortCircuitReason: 'analysis_failed',
+                });
+                await settleChatCredits({
+                  userId: reservationUserId,
+                  requestId: reservationRequestId,
+                  actualCost: chargedCost,
+                  metadata: {
+                    source: 'chat_api',
+                    chatId: currentChatId,
+                    chatTitle: currentChatTitle,
+                    tier: billingTier,
+                    userMessage: lastUserMessage,
+                    billingBreakdown: breakdown,
+                    analysisMetadata: videoAnalysis?.analysis_metadata || null,
+                    shortCircuitReason: 'analysis_failed',
+                  },
+                });
+                reservationRequestId = null;
+              }
               return NextResponse.json({
                 error: 'Server transcription fallback is misconfigured: invalid OPENAI_API_KEY.',
                 details: 'Whisper fallback could not run because the server OpenAI key is invalid.',
@@ -615,14 +842,66 @@ export async function POST(req) {
     const isDerivedRequest = isRemixOrDerivedRequest(lastUserMessage);
     const isPracticalRequest = isPracticalDerivedRequest(lastUserMessage);
     if (inputType === INPUT_TYPE.VIDEO && videoAnalysis) {
-      relevance = isDerivedRequest
-        ? VIDEO_RELEVANCE.RELATED
-        : await classifyVideoRelevance(openai, lastUserMessage, videoAnalysis, transcriptText);
+      if (isDerivedRequest) {
+        relevance = VIDEO_RELEVANCE.RELATED;
+      } else {
+        hasIncurredExternalCost = true;
+        relevance = await classifyVideoRelevance(openai, lastUserMessage, videoAnalysis, transcriptText);
+      }
       if (relevance === VIDEO_RELEVANCE.UNRELATED) {
-        return new Response("That’s outside the topic of this video.", { status: 200 });
+        const unrelatedResponse = "That’s outside the topic of this video.";
+
+        if (currentChatId) {
+          await persistChatMessage(currentChatId, 'assistant', unrelatedResponse, { requestId });
+          await updateChatMetadata(currentChatId, {
+            lastMessagePreview: unrelatedResponse,
+          });
+        }
+
+        if (reservationRequestId && reservationUserId) {
+          const breakdown = buildChatCostBreakdown({
+            hasVideo,
+            didAnalyzeVideo,
+            shortCircuitReason: 'unrelated',
+          });
+          const chargedCost = calculateActualChatCost({
+            hasVideo,
+            didAnalyzeVideo,
+            shortCircuitReason: 'unrelated',
+          });
+
+          await settleChatCredits({
+            userId: reservationUserId,
+            requestId: reservationRequestId,
+            actualCost: chargedCost,
+            metadata: {
+              source: 'chat_api',
+              chatId: currentChatId,
+              chatTitle: currentChatTitle,
+              tier: billingTier,
+              userMessage: lastUserMessage,
+              assistantPreview: unrelatedResponse,
+              billingBreakdown: breakdown,
+              analysisMetadata: videoAnalysis?.analysis_metadata || null,
+              shortCircuitReason: 'unrelated',
+            },
+          });
+          reservationRequestId = null;
+        }
+
+        return new Response(unrelatedResponse, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'x-chat-request-id': requestId,
+            'x-chat-rate-limit-hourly-remaining': String(rateLimitInfo?.hourly_remaining ?? ''),
+            'x-chat-rate-limit-daily-remaining': String(rateLimitInfo?.daily_remaining ?? ''),
+          },
+        });
       }
     }
 
+    hasIncurredExternalCost = true;
     const intent = await classifyUserIntent(openai, lastUserMessage);
     let systemPrompt = '';
     if (inputType === INPUT_TYPE.VIDEO && videoAnalysis) {
@@ -650,16 +929,20 @@ export async function POST(req) {
       log,
     });
 
+    hasIncurredExternalCost = true;
     const response = await openai.chat.completions.create({
       model: 'gpt-4o',
       messages: modelMessages,
       stream: true,
+      max_tokens: CHAT_MODEL_CONFIG.MAX_OUTPUT_TOKENS,
     });
 
     let fullAssistantResponse = '';
     const stream = new ReadableStream({
       async start(controller) {
         const encoder = new TextEncoder();
+        let streamCompleted = false;
+
         try {
           for await (const chunk of response) {
             const text = chunk.choices[0]?.delta?.content || '';
@@ -668,26 +951,106 @@ export async function POST(req) {
               controller.enqueue(encoder.encode(text));
             }
           }
+          streamCompleted = true;
 
-          // 5. Persist Assistant Response
           if (currentChatId && fullAssistantResponse) {
-            await persistChatMessage(currentChatId, 'assistant', fullAssistantResponse);
+            await persistChatMessage(currentChatId, 'assistant', fullAssistantResponse, { requestId });
             await updateChatMetadata(currentChatId, {
               lastMessagePreview: fullAssistantResponse,
             });
             await compactChatHistory({ chatId: currentChatId, openai, log });
           }
-
-          controller.close();
         } catch (e) {
           log.error('Streaming error', e);
-          controller.close();
+        } finally {
+          try {
+            if (reservationRequestId && reservationUserId) {
+              if (streamCompleted || fullAssistantResponse.trim()) {
+                const breakdown = buildChatCostBreakdown({
+                  hasVideo,
+                  didAnalyzeVideo,
+                  assistantResponse: fullAssistantResponse,
+                });
+                const chargedCost = calculateActualChatCost({
+                  hasVideo,
+                  didAnalyzeVideo,
+                  assistantResponse: fullAssistantResponse,
+                });
+
+                await settleChatCredits({
+                  userId: reservationUserId,
+                  requestId: reservationRequestId,
+                  actualCost: chargedCost,
+                  metadata: {
+                    source: 'chat_api',
+                    chatId: currentChatId,
+                    chatTitle: currentChatTitle,
+                    hasVideo,
+                    didAnalyzeVideo,
+                    tier: billingTier,
+                    userMessage: lastUserMessage,
+                    assistantPreview: fullAssistantResponse.slice(0, 240),
+                    billingBreakdown: breakdown,
+                    analysisMetadata: videoAnalysis?.analysis_metadata || null,
+                    streamCompleted,
+                  },
+                });
+              } else {
+                if (hasIncurredExternalCost) {
+                  const breakdown = buildChatCostBreakdown({
+                    hasVideo,
+                    didAnalyzeVideo,
+                    shortCircuitReason: 'stream_failed',
+                  });
+                  const chargedCost = calculateActualChatCost({
+                    hasVideo,
+                    didAnalyzeVideo,
+                    shortCircuitReason: 'stream_failed',
+                  });
+
+                  await settleChatCredits({
+                    userId: reservationUserId,
+                    requestId: reservationRequestId,
+                    actualCost: chargedCost,
+                    metadata: {
+                      source: 'chat_api',
+                      chatId: currentChatId,
+                      chatTitle: currentChatTitle,
+                      tier: billingTier,
+                      userMessage: lastUserMessage,
+                      billingBreakdown: breakdown,
+                      analysisMetadata: videoAnalysis?.analysis_metadata || null,
+                      shortCircuitReason: 'stream_failed',
+                    },
+                  });
+                } else {
+                  await refundChatCredits({
+                    userId: reservationUserId,
+                    requestId: reservationRequestId,
+                    reason: 'stream_failed',
+                    metadata: {
+                      source: 'chat_api',
+                      chatId: currentChatId,
+                    },
+                  });
+                }
+              }
+            }
+          } catch (billingError) {
+            log.error('Chat billing finalization failed', billingError);
+          } finally {
+            reservationRequestId = null;
+            controller.close();
+          }
         }
       },
     });
 
     const headers = {
       'Content-Type': 'text/plain; charset=utf-8',
+      'x-chat-request-id': requestId,
+      'x-chat-rate-limit-hourly-remaining': String(rateLimitInfo?.hourly_remaining ?? ''),
+      'x-chat-rate-limit-daily-remaining': String(rateLimitInfo?.daily_remaining ?? ''),
     };
     if (isNewChat && currentChatId) {
       headers['x-chat-id'] = currentChatId;
@@ -696,6 +1059,48 @@ export async function POST(req) {
     return new Response(stream, { headers });
   } catch (err) {
     log.error('Fatal error', err);
+
+    if (reservationRequestId && reservationUserId) {
+      try {
+        if (hasIncurredExternalCost) {
+          const breakdown = buildChatCostBreakdown({
+            hasVideo: reservationHasVideo,
+            didAnalyzeVideo: reservationDidAnalyzeVideo,
+            shortCircuitReason: 'request_failed',
+          });
+          const chargedCost = calculateActualChatCost({
+            hasVideo: reservationHasVideo,
+            didAnalyzeVideo: reservationDidAnalyzeVideo,
+            shortCircuitReason: 'request_failed',
+          });
+          await settleChatCredits({
+            userId: reservationUserId,
+            requestId: reservationRequestId,
+            actualCost: chargedCost,
+            metadata: {
+              source: 'chat_api',
+              chatId: currentChatId,
+              chatTitle: currentChatTitle,
+              tier: billingTier,
+              userMessage: lastUserMessage,
+              billingBreakdown: breakdown,
+              analysisMetadata: null,
+              shortCircuitReason: 'request_failed',
+            },
+          });
+        } else {
+          await refundChatCredits({
+            userId: reservationUserId,
+            requestId: reservationRequestId,
+            reason: 'request_failed',
+            metadata: { source: 'chat_api' },
+          });
+        }
+      } catch (refundError) {
+        log.error('Failed to refund reservation after fatal error', refundError);
+      }
+    }
+
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

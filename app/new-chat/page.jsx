@@ -198,13 +198,20 @@ export default function NewChatPage() {
     ]);
 
     try {
+      const requestId = crypto.randomUUID();
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          requestId,
           messages: buildChatPayload(nextMessages),
         }),
       });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || 'Chat request failed');
+      }
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -239,13 +246,13 @@ export default function NewChatPage() {
         ...prev,
         [assistantId]: suggestions,
       }));
-    } catch {
+    } catch (error) {
       setMessages(prev =>
         prev.map(m =>
           m.id === assistantId
             ? {
                 ...m,
-                content: 'Something went wrong.',
+                content: error?.message || 'Something went wrong.',
                 isStreaming: false,
               }
             : m

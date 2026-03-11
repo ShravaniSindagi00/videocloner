@@ -132,6 +132,18 @@ const styles = {
         alignItems: "center",
         gap: tokens.spacing[2],
     },
+    creditPill: {
+        display: "inline-flex",
+        alignItems: "center",
+        gap: tokens.spacing[2],
+        padding: `${tokens.spacing[2]} ${tokens.spacing[3]}`,
+        borderRadius: tokens.borderRadius.full,
+        background: tokens.colors.success[50],
+        color: tokens.colors.success[700],
+        fontSize: tokens.typography.fontSize.sm,
+        fontWeight: tokens.typography.fontWeight.semibold,
+        whiteSpace: "nowrap",
+    },
     chatScroll: {
         flex: 1,
         minHeight: 0,
@@ -206,8 +218,13 @@ const styles = {
     messageRow: {
         display: "flex",
     },
-    messageBubbleBase: {
+    messageStack: {
+        display: "flex",
+        flexDirection: "column",
+        gap: tokens.spacing[2],
         maxWidth: "82%",
+    },
+    messageBubbleBase: {
         borderRadius: tokens.borderRadius.xl,
         padding: `${tokens.spacing[4]} ${tokens.spacing[5]}`,
         fontSize: tokens.typography.fontSize.base,
@@ -224,6 +241,54 @@ const styles = {
         background: "linear-gradient(135deg, #eef4ff 0%, #dbe8ff 100%)",
         color: tokens.colors.primary[700],
         border: `1px solid ${tokens.colors.primary[100]}`,
+    },
+    messageCharge: {
+        alignSelf: "flex-start",
+        fontSize: tokens.typography.fontSize.sm,
+        color: tokens.colors.text.secondary,
+        marginTop: 2,
+        display: "inline-flex",
+        alignItems: "center",
+        gap: tokens.spacing[2],
+    },
+    messageChargePending: {
+        alignSelf: "flex-start",
+        fontSize: tokens.typography.fontSize.sm,
+        color: tokens.colors.warning[700],
+        marginTop: 2,
+    },
+    messageChargeDetail: {
+        alignSelf: "flex-start",
+        fontSize: tokens.typography.fontSize.sm,
+        color: tokens.colors.text.tertiary,
+        marginTop: 2,
+    },
+    chargeToggle: {
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: 20,
+        height: 20,
+        borderRadius: tokens.borderRadius.full,
+        background: tokens.colors.warning[50],
+        color: tokens.colors.warning[700],
+        cursor: "pointer",
+        fontSize: "10px",
+        border: `1px solid ${tokens.colors.warning[100]}`,
+        padding: 0,
+        boxShadow: tokens.shadows.sm,
+    },
+    chargeBreakdown: {
+        alignSelf: "flex-start",
+        marginTop: 4,
+        padding: `${tokens.spacing[2]} ${tokens.spacing[3]}`,
+        borderRadius: tokens.borderRadius.md,
+        background: tokens.colors.gray[50],
+        border: `1px solid ${tokens.colors.gray[200]}`,
+        fontSize: tokens.typography.fontSize.sm,
+        color: tokens.colors.text.secondary,
+        lineHeight: tokens.typography.lineHeight.normal,
+        whiteSpace: "normal",
     },
     composer: {
         borderTop: `1px solid ${tokens.colors.gray[200]}`,
@@ -591,6 +656,86 @@ function CollapsedSidebar({ icon, title, onExpand, stacked = false, shortcut }) 
     );
 }
 
+function mergeMessagesWithCharges(messageRows = [], chargeRows = []) {
+    const nextMessages = messageRows.map((message) => ({ ...message }));
+    const availableCharges = [...chargeRows];
+    const previousUserByAssistantIndex = new Map();
+
+    let lastUserContent = "";
+    nextMessages.forEach((message, index) => {
+        if (message.role === "user") {
+            lastUserContent = String(message.content || "").trim();
+            return;
+        }
+
+        if (message.role === "assistant") {
+            previousUserByAssistantIndex.set(index, lastUserContent);
+        }
+    });
+
+    const applyCharge = (messageIndex, charge) => {
+        nextMessages[messageIndex] = {
+            ...nextMessages[messageIndex],
+            requestId: nextMessages[messageIndex].requestId || charge.request_id,
+            billing: {
+                actualCost: charge.actual_cost ?? 0,
+                status: charge.status,
+                explanation: charge.metadata?.billingBreakdown?.explanation || null,
+                breakdown: charge.metadata?.billingBreakdown?.items || [],
+            },
+        };
+    };
+
+    nextMessages.forEach((message, index) => {
+        if (message.role !== "assistant" || !message.requestId) return;
+
+        const matchingChargeIndex = availableCharges.findIndex((charge) => charge?.request_id === message.requestId);
+        if (matchingChargeIndex === -1) return;
+
+        const [charge] = availableCharges.splice(matchingChargeIndex, 1);
+        applyCharge(index, charge);
+    });
+
+    nextMessages.forEach((message, index) => {
+        if (message.role !== "assistant") return;
+        if (message.billing?.actualCost > 0) return;
+
+        const previousUserText = previousUserByAssistantIndex.get(index);
+        const matchingUserChargeIndex = availableCharges.findIndex((charge) => {
+            const billedUserMessage = String(charge?.metadata?.userMessage || "").trim();
+            return billedUserMessage && previousUserText && billedUserMessage === previousUserText;
+        });
+
+        if (matchingUserChargeIndex !== -1) {
+            const [charge] = availableCharges.splice(matchingUserChargeIndex, 1);
+            applyCharge(index, charge);
+            return;
+        }
+
+        const messageText = String(message.content || "").trim();
+        if (!messageText) return;
+
+        const matchingChargeIndex = availableCharges.findIndex((charge) => {
+            const preview = String(charge?.metadata?.assistantPreview || "").trim();
+            return preview && (messageText.startsWith(preview) || preview.startsWith(messageText));
+        });
+
+        if (matchingChargeIndex === -1) return;
+
+        const [charge] = availableCharges.splice(matchingChargeIndex, 1);
+        applyCharge(index, charge);
+    });
+
+    nextMessages.forEach((message, index) => {
+        if (message.role !== "assistant" || message.billing?.actualCost > 0) return;
+        const charge = availableCharges.shift();
+        if (!charge) return;
+        applyCharge(index, charge);
+    });
+
+    return nextMessages;
+}
+
 export default function ContentStudioPage() {
     const { chatId } = useParams();
     const router = useRouter();
@@ -616,6 +761,8 @@ export default function ContentStudioPage() {
     const [videoPickerLoading, setVideoPickerLoading] = useState(false);
     const [creatorLookup, setCreatorLookup] = useState(new Map());
     const [videoPickerChannel, setVideoPickerChannel] = useState("");
+    const [tokenBalance, setTokenBalance] = useState(null);
+    const [expandedChargeMessageId, setExpandedChargeMessageId] = useState(null);
     const [whisperAnalysis, setWhisperAnalysis] = useState(null);
     const [isWhisperAnalysisLoading, setIsWhisperAnalysisLoading] = useState(false);
 
@@ -666,7 +813,7 @@ export default function ContentStudioPage() {
             ...data.chat,
             video_url: resolvedVideoUrl,
         });
-        setMessages(data.messages || []);
+        setMessages(mergeMessagesWithCharges(data.messages || [], data.charges || []));
         setMessagesCursor(data.nextCursor || null);
         setHasOlderMessages(Boolean(data.hasMore));
         setActiveVideo(resolvedVideoUrl ? extractVideoMeta(resolvedVideoUrl) : null);
@@ -747,7 +894,7 @@ export default function ContentStudioPage() {
         setIsLoadingOlderMessages(true);
         try {
             const data = await fetchChatPage(chatId, messagesCursor);
-            setMessages((current) => [...(data.messages || []), ...current]);
+            setMessages((current) => mergeMessagesWithCharges([...(data.messages || []), ...current], data.charges || []));
             setMessagesCursor(data.nextCursor || null);
             setHasOlderMessages(Boolean(data.hasMore));
 
@@ -775,6 +922,25 @@ export default function ContentStudioPage() {
 
         loadCreators();
     }, [user?.id]);
+
+    const refreshTokenBalance = useCallback(async () => {
+        if (!user?.id) return;
+
+        try {
+            const res = await fetch(`/api/credits?userId=${user.id}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (typeof data?.balance === "number") {
+                setTokenBalance(data.balance);
+            }
+        } catch {
+            // Ignore balance refresh failures in the UI.
+        }
+    }, [user?.id]);
+
+    useEffect(() => {
+        refreshTokenBalance();
+    }, [refreshTokenBalance]);
 
     useEffect(() => {
         if (!isWhisperPreviewEligible || !user?.id || !activeVideo?.id || !activeVideo?.platform) {
@@ -977,6 +1143,70 @@ export default function ContentStudioPage() {
         fetchHistory();
     }, [chatId, fetchHistory, router]);
 
+    const fetchChargeStatus = useCallback(async (requestId, attempts = 20) => {
+        for (let attempt = 0; attempt < attempts; attempt += 1) {
+            try {
+                const res = await fetch(`/api/chat/charge?requestId=${encodeURIComponent(requestId)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data?.charge?.status === "settled" || data?.charge?.status === "refunded") {
+                        return data.charge;
+                    }
+                }
+            } catch {
+                // Retry below.
+            }
+
+            await new Promise((resolve) => setTimeout(resolve, 400));
+        }
+
+        return null;
+    }, []);
+
+    useEffect(() => {
+        const unresolvedMessages = messages.filter((message) =>
+            message.role === "assistant" &&
+            message.requestId &&
+            !message.billing?.actualCost &&
+            !message.billing?.pending
+        );
+
+        if (unresolvedMessages.length === 0) return;
+
+        let cancelled = false;
+
+        const reconcileCharges = async () => {
+            for (const message of unresolvedMessages) {
+                const charge = await fetchChargeStatus(message.requestId, 8);
+                if (!charge || cancelled) continue;
+
+                setMessages((current) => current.map((currentMessage) => (
+                    currentMessage.requestId === message.requestId
+                        ? {
+                            ...currentMessage,
+                            billing: {
+                                actualCost: charge.actualCost,
+                                status: charge.status,
+                                explanation: charge.metadata?.billingBreakdown?.explanation || null,
+                                breakdown: charge.metadata?.billingBreakdown?.items || [],
+                            },
+                        }
+                        : currentMessage
+                )));
+
+                if (typeof charge.balanceAfter === "number") {
+                    setTokenBalance(charge.balanceAfter);
+                }
+            }
+        };
+
+        reconcileCharges();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [fetchChargeStatus, messages]);
+
     const send = async (content = inputValue) => {
         const text = content.trim();
         if (!text || isTyping || !user?.id || !hasSourceVideo) return;
@@ -994,11 +1224,16 @@ export default function ContentStudioPage() {
         } : current);
 
         try {
+            const requestId = crypto.randomUUID();
             const res = await fetch("/api/chat", {
                 method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
                 body: JSON.stringify({
                     messages: outgoingMessages,
                     chatId,
+                    requestId,
                     userId: user.id,
                     videoUrl: chat?.video_url || searchParams.get("videoUrl") || null,
                     videoTitle: searchParams.get("videoTitle") || chat?.title || null,
@@ -1039,11 +1274,55 @@ export default function ContentStudioPage() {
             }
 
             if (responseText.trim()) {
-                setMessages((current) => [...current, { role: "assistant", content: responseText }]);
+                const assistantMessageId = crypto.randomUUID();
+                setMessages((current) => [...current, {
+                    id: assistantMessageId,
+                    role: "assistant",
+                    content: responseText,
+                    requestId,
+                    billing: {
+                        pending: true,
+                    },
+                }]);
                 setChat((current) => current ? {
                     ...current,
                     message_count: (current.message_count || 0) + 1,
                 } : current);
+
+                const charge = await fetchChargeStatus(requestId);
+                if (charge) {
+                    setMessages((current) => current.map((message) => (
+                        message.id === assistantMessageId
+                            ? {
+                                ...message,
+                                billing: {
+                                    actualCost: charge.actualCost,
+                                    status: charge.status,
+                                    explanation: charge.metadata?.billingBreakdown?.explanation || null,
+                                    breakdown: charge.metadata?.billingBreakdown?.items || [],
+                                },
+                            }
+                            : message
+                    )));
+
+                    if (typeof charge.balanceAfter === "number") {
+                        setTokenBalance(charge.balanceAfter);
+                    } else {
+                        refreshTokenBalance();
+                    }
+                } else {
+                    setMessages((current) => current.map((message) => (
+                        message.id === assistantMessageId
+                            ? {
+                                ...message,
+                                billing: {
+                                    pending: true,
+                                },
+                            }
+                            : message
+                    )));
+                    refreshTokenBalance();
+                }
             }
 
             fetchHistory();
@@ -1223,8 +1502,14 @@ export default function ContentStudioPage() {
                                     ? `${chat?.message_count || messages.length} messages`
                                     : "Ready to start"}
                             </div>
-                            {chatId !== "new" && (
-                                <div style={styles.chatHeaderActions}>
+                            <div style={styles.chatHeaderActions}>
+                                {typeof tokenBalance === "number" && (
+                                    <div style={styles.creditPill}>
+                                        <i className="fa-solid fa-coins" />
+                                        {tokenBalance} credits left
+                                    </div>
+                                )}
+                                {chatId !== "new" && (
                                     <button
                                         type="button"
                                         onClick={() => softDeleteChat(chatId)}
@@ -1234,8 +1519,8 @@ export default function ContentStudioPage() {
                                     >
                                         <i className="fa-regular fa-trash-can" />
                                     </button>
-                                </div>
-                            )}
+                                )}
+                            </div>
                         </div>
 
                         <div style={styles.chatScroll} ref={chatScrollRef}>
@@ -1324,21 +1609,50 @@ export default function ContentStudioPage() {
 
                                     return (
                                         <div
-                                            key={`${msg.role}-${index}`}
+                                            key={msg.id || msg.requestId || `${msg.role}-${index}`}
                                             style={{
                                                 ...styles.messageRow,
                                                 justifyContent: isUser ? "flex-end" : "flex-start",
                                             }}
                                         >
-                                            <div
-                                                style={{
-                                                    ...styles.messageBubbleBase,
-                                                    ...(isUser ? styles.userBubble : styles.assistantBubble),
-                                                }}
-                                            >
-                                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                                    {msg.content}
-                                                </ReactMarkdown>
+                                            <div style={styles.messageStack}>
+                                                <div
+                                                    style={{
+                                                        ...styles.messageBubbleBase,
+                                                        ...(isUser ? styles.userBubble : styles.assistantBubble),
+                                                    }}
+                                                >
+                                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                                        {msg.content}
+                                                    </ReactMarkdown>
+                                                </div>
+                                                {!isUser && msg.billing?.pending && (
+                                                    <div style={styles.messageChargePending}>
+                                                        Updating credits...
+                                                    </div>
+                                                )}
+                                                {!isUser && !msg.billing?.pending && msg.billing?.actualCost > 0 && (
+                                                    <>
+                                                        <div style={styles.messageCharge}>
+                                                            <span>{msg.billing.actualCost} credits consumed</span>
+                                                            {Array.isArray(msg.billing.breakdown) && msg.billing.breakdown.length > 0 && (
+                                                                <button
+                                                                    type="button"
+                                                                    style={styles.chargeToggle}
+                                                                    aria-label="Show credit breakdown"
+                                                                    onClick={() => setExpandedChargeMessageId((current) => current === msg.id ? null : msg.id)}
+                                                                >
+                                                                    <i className="fa-solid fa-info" />
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                        {expandedChargeMessageId === msg.id && Array.isArray(msg.billing.breakdown) && msg.billing.breakdown.length > 0 && (
+                                                            <div style={styles.chargeBreakdown}>
+                                                                {msg.billing.breakdown.map((item) => `${item.label}: ${item.cost}`).join(" • ")}
+                                                            </div>
+                                                        )}
+                                                    </>
+                                                )}
                                             </div>
                                         </div>
                                     );

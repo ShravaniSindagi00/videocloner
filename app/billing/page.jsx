@@ -225,6 +225,7 @@ export default function BillingPage() {
         GENERATE_HOOK: 'Hook Generated',
         HOOK_FLOW: 'Hook & Flow Analysis',
         ADD_CREATOR: 'Channel Added',
+        CHAT_USAGE: 'Content Studio Chat',
         SUBSCRIPTION: 'Subscription',
         REFILL: 'Credit Refill',
         PURCHASE: 'Credit Purchase',
@@ -245,6 +246,8 @@ export default function BillingPage() {
             if (tx.metadata.platform) {
                 subtitle += ` (${tx.metadata.platform.charAt(0).toUpperCase() + tx.metadata.platform.slice(1)})`
             }
+        } else if (tx.action === 'CHAT_USAGE') {
+            subtitle = tx.metadata?.chatTitle || 'Content Studio'
         } else if (TITLE_METADATA_ACTIONS.has(tx.action) && tx.metadata?.title) {
             subtitle = tx.metadata.title
         } else if (tx.action === 'DISCOVERY_SEARCH' && tx.metadata?.query) {

@@ -52,10 +52,22 @@ export async function GET(req, { params }) {
     const page = hasMore ? rawMessages.slice(0, limit) : (rawMessages || []);
     const orderedMessages = [...page].reverse();
     const oldestMessage = orderedMessages[0];
+    const { data: chargeRows, error: chargesError } = await supabase
+        .from('chat_credit_reservations')
+        .select('request_id, actual_cost, status, metadata, created_at, updated_at')
+        .or(`chat_id.eq.${chatId},metadata->>chatId.eq.${chatId}`)
+        .eq('status', 'settled')
+        .gt('actual_cost', 0)
+        .order('updated_at', { ascending: true });
+
+    if (chargesError) {
+        return NextResponse.json({ error: chargesError.message }, { status: 500 });
+    }
 
     return NextResponse.json({
         chat,
         messages: orderedMessages,
+        charges: chargeRows || [],
         hasMore,
         nextCursor: hasMore && oldestMessage
             ? {
