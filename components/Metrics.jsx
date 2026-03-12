@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatNumber } from "@/lib/utils";
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function Metrics({ video, engPercent }) {
   const [subscriberCount, setSubscriberCount] = useState(
@@ -10,13 +11,10 @@ export default function Metrics({ video, engPercent }) {
     const fetchSubscriberCount = async () => {
       if (video.platform === 'youtube' && video.channelTitle) {
         try {
-          const res = await fetch(
-            `/api/youtube/channel?q=${encodeURIComponent(video.channelTitle)}`
-          );
-          if (res.ok) {
-            const data = await res.json();
-            setSubscriberCount(data.subscriberCount);
-          }
+          const data = await apiUtil.get('/api/youtube/channel', {
+            params: { q: video.channelTitle }
+          });
+          setSubscriberCount(data.subscriberCount);
         } catch (error) {
           console.error('Failed to fetch subscriber count:', error);
         }

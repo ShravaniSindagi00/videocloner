@@ -5,9 +5,12 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import Layout from '@/components/Layout'
 import VideoCard from '@/components/VideoCard'
 import { Storage } from '@/lib/storage'
+import { fetchAllUserCreators } from '@/lib/creators'
 import { determineGenre } from '@/lib/utils'
 import useAuth from '@/hooks/useAuth'
 import { VideoGridSkeleton } from '@/components/VideoGridSkeleton'
+import { videoApi } from '@/lib/api/video'
+import { apiUtil } from '@/lib/api/apiUtil'
 
 function VideosContent() {
   const searchParams = useSearchParams()
@@ -101,12 +104,7 @@ function VideosContent() {
 
     setLoadingWatchlists(true)
     try {
-      const res = await fetch('/api/watchlists')
-      if (!res.ok) {
-        return
-      }
-
-      const data = await res.json()
+      const data = await apiUtil.get('/api/watchlists')
       if (data && data.length > 0) {
         const dbWatchlists = {}
         data.forEach((item) => {
@@ -128,11 +126,8 @@ function VideosContent() {
     }
   }, [user?.id])
 
-  const loadCreators = useCallback(async (userId) => {
-    const res = await fetch(`/api/creators?userId=${userId}`)
-    if (!res.ok) return []
-
-    const data = await res.json()
+  const loadCreators = useCallback(async () => {
+    const { creators: data } = await fetchAllUserCreators()
     return (data || []).map((c) => ({
       id: c.id,
       name: c.name,
@@ -180,7 +175,6 @@ function VideosContent() {
 
       try {
         const params = new URLSearchParams()
-        params.set('userId', String(user.id))
         params.set('limit', '20')
 
         // Server-side filters
@@ -208,12 +202,9 @@ function VideosContent() {
           }
         }
 
-        const res = await fetch(`/api/video?${params.toString()}`, {
+        const json = await videoApi.list(Object.fromEntries(params.entries()), {
           signal: controller?.signal,
         })
-        if (!res.ok) throw new Error('Failed to fetch videos')
-
-        const json = await res.json()
 
         const incoming = (json?.data || []).map((v) => ({
           id: v.id,
@@ -264,16 +255,9 @@ function VideosContent() {
     requestedContentIdsRef.current.add(videoId)
 
     try {
-      const res = await fetch(
-        `/api/video/content?videoId=${encodeURIComponent(videoId)}&platform=${encodeURIComponent(platform)}`,
-      )
-
-      if (!res.ok) {
-        requestedContentIdsRef.current.delete(videoId)
-        return
-      }
-
-      const json = await res.json()
+      const json = await apiUtil.get('/api/video/content', {
+        params: { videoId, platform },
+      })
 
       // if API returns no useful content, allow retry later
       const hasUseful =
@@ -351,7 +335,7 @@ function VideosContent() {
         })
         setSettings(savedSettings)
 
-        const creatorList = await loadCreators(user.id)
+        const creatorList = await loadCreators()
         setCreators(creatorList)
 
         // Fetch watchlists
@@ -514,7 +498,7 @@ function VideosContent() {
   // Refetch creators when channel dropdown is opened to get latest sync status
   useEffect(() => {
     if (activeDropdown === 'channel' && user?.id) {
-      loadCreators(user.id).then(setCreators)
+      loadCreators().then(setCreators)
     }
   }, [activeDropdown, user?.id, loadCreators])
 

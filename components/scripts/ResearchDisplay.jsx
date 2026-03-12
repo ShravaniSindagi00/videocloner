@@ -188,7 +188,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                             {summary.bigIdea && (
                                 <div style={{ fontSize: '16px', fontWeight: '700', color: '#7c3aed', fontStyle: 'italic' }}>
-                                    "{summary.bigIdea}"
+                                    &quot;{summary.bigIdea}&quot;
                                 </div>
                             )}
                             {summary.whyNow && (
@@ -421,7 +421,7 @@ const ResearchDisplay = ({ data, language = 'English' }) => {
                         {filteredViralAngles.map((angle, i) => (
                             <div key={i} style={{ padding: '16px', background: 'rgba(109, 40, 217, 0.04)', borderRadius: '12px', border: '1px solid #e9d5ff', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                                    <div style={{ fontWeight: '800', color: '#7c3aed', fontSize: '15px' }}>"{angle.hookIdea || angle.title}"</div>
+                                    <div style={{ fontWeight: '800', color: '#7c3aed', fontSize: '15px' }}>&quot;{angle.hookIdea || angle.title}&quot;</div>
                                     {angle.platform && (
                                         <div style={{ fontSize: '9px', fontWeight: '900', background: '#7c3aed', color: 'white', padding: '2px 6px', borderRadius: '4px' }}>{angle.platform.toUpperCase()}</div>
                                     )}

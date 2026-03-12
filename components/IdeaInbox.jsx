@@ -11,10 +11,23 @@ export default function IdeaInbox({ isOpen, onToggle }) {
   const [isExpanded, setIsExpanded] = useState(true)
   const [isMinimized, setIsMinimized] = useState(true) // Start minimized by default
   const [showTooltip, setShowTooltip] = useState(false)
-  const [isMobile, setIsMobile] = useState(false)
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1024 : false,
+  )
+
+  const loadRecentIdeas = async () => {
+    const ideas = await getIdeas()
+    setRecentIdeas(ideas.slice(0, 5))
+  }
 
   useEffect(() => {
-    loadRecentIdeas()
+    let isMounted = true
+
+    getIdeas().then((ideas) => {
+      if (isMounted) {
+        setRecentIdeas(ideas.slice(0, 5))
+      }
+    })
 
     // Check if mobile
     const checkMobile = () => {
@@ -22,7 +35,10 @@ export default function IdeaInbox({ isOpen, onToggle }) {
     }
     checkMobile()
     window.addEventListener('resize', checkMobile)
-    return () => window.removeEventListener('resize', checkMobile)
+    return () => {
+      isMounted = false
+      window.removeEventListener('resize', checkMobile)
+    }
   }, [])
 
   // Prevent body scroll when open on mobile
@@ -36,11 +52,6 @@ export default function IdeaInbox({ isOpen, onToggle }) {
       document.body.style.overflow = ''
     }
   }, [isMinimized, isMobile])
-
-  const loadRecentIdeas = async () => {
-    const ideas = await getIdeas()
-    setRecentIdeas(ideas.slice(0, 5))
-  }
 
   const handleSave = () => {
     if (!content.trim()) return

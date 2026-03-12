@@ -26,11 +26,14 @@ import RevenueView from '@/components/revenue/RevenueView';
 import ViralLabView from '@/components/create/ViralLabView';
 
 import { Storage } from '@/lib/storage';
+import { fetchAllUserCreators } from '@/lib/creators';
 import useAuth from '@/hooks/useAuth';
 import useAddChannel from '@/hooks/useAddChannel';
 import { Analytics } from '@/lib/analytics';
 import { extractHandleFromUrl } from '@/lib/utils';
 import { TOKEN_COSTS } from '@/lib/tokens/costs';
+import { creatorsApi } from '@/lib/api/creators';
+import { videoApi } from '@/lib/api/video';
 
 export default function HomeClient() {
   const searchParams = useSearchParams();
@@ -92,20 +95,14 @@ export default function HomeClient() {
     let isMounted = true;
     const abortController = new AbortController();
 
-    const fetchCreators = async (userId) => {
-      if (!userId) return;
+    const fetchCreators = async () => {
+      if (!user?.id) return;
 
       try {
         setLoadingCreators(true);
-        const url = `/api/creators?userId=${userId}`;
-        const res = await fetch(url, { signal: abortController.signal });
-
-        if (!res.ok) {
-          console.error('Failed to fetch creators');
-          return;
-        }
-
-        const data = await res.json();
+        const { creators: data } = await fetchAllUserCreators({
+          signal: abortController.signal,
+        });
 
         if (!isMounted) return;
 
@@ -155,15 +152,7 @@ export default function HomeClient() {
 
     const fetchVideosFromDB = async (creatorsList) => {
       try {
-        const res = await fetch(`/api/video?userId=${user.id}`, {
-          signal: abortController.signal
-        });
-        if (!res.ok) {
-          console.error('Failed to fetch videos from database');
-          return;
-        }
-
-        const dbVideos = await res.json();
+        const dbVideos = await videoApi.list({}, { signal: abortController.signal });
 
         if (!isMounted) return;
 
@@ -195,7 +184,7 @@ export default function HomeClient() {
       }
     };
 
-    if (!authLoading && user) fetchCreators(user.id);
+    if (!authLoading && user) fetchCreators();
 
     return () => {
       isMounted = false;
@@ -212,12 +201,9 @@ export default function HomeClient() {
     if (pendingCreators.length > 0 && user?.id) {
       const refreshCreators = async () => {
         try {
-          const res = await fetch(`/api/creators?userId=${user.id}`, {
-            signal: abortController.signal
+          const { creators: data } = await fetchAllUserCreators({
+            signal: abortController.signal,
           });
-          if (!res.ok) return;
-
-          const data = await res.json();
           const formattedCreators = (data || []).map((c) => ({
             id: c.id,
             name: c.name,
@@ -297,13 +283,7 @@ export default function HomeClient() {
 
     try {
       // ✅ unsubscribe mapping only
-      const res = await fetch(`/api/creators?id=${channelId}&userId=${user.id}`, {
-        method: 'DELETE'
-      });
-
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) throw new Error(data?.error || 'Failed to remove creator');
+      await creatorsApi.remove(channelId);
 
       posthog.capture('channel_removed', {
         channel_id: channelId,
@@ -312,8 +292,7 @@ export default function HomeClient() {
       });
 
       // refresh creators from DB
-      const creatorsRes = await fetch(`/api/creators?userId=${user.id}`);
-      const list = await creatorsRes.json();
+      const { creators: list } = await fetchAllUserCreators();
 
       const formattedCreators = (list || []).map((c) => ({
         id: c.id,

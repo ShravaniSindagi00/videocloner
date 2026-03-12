@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import styles from "./signin.module.css";
+import { apiUtil } from "@/lib/api/apiUtil";
 
 export default function SignInPage() {
   const [email, setEmail] = useState("");
@@ -20,24 +21,12 @@ export default function SignInPage() {
     setError("");
 
     try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ username: email, password }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Login failed");
-      }
+      await apiUtil.post("/api/auth/login", { username: email, password });
 
       // Existing users go directly to dashboard
       router.push("/");
     } catch (err) {
-      setError(err.message);
+      setError(err?.data?.error || err.message);
     } finally {
       setLoading(false);
     }

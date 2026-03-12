@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Storage } from '@/lib/storage';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function CompetitorAnalyticsModal({ isOpen, onClose, competitor, userStats }) {
     const [loading, setLoading] = useState(false);
@@ -54,10 +55,9 @@ export default function CompetitorAnalyticsModal({ isOpen, onClose, competitor, 
         setError(null);
 
         try {
-            const response = await fetch(
-                `/api/social-stats?handle=${encodeURIComponent(handle)}&platform=${selectedPlatform}`
-            );
-            const data = await response.json();
+            const data = await apiUtil.get('/api/social-stats', {
+                params: { handle, platform: selectedPlatform }
+            });
 
             if (data.success) {
                 setStats(data.stats);
@@ -66,7 +66,7 @@ export default function CompetitorAnalyticsModal({ isOpen, onClose, competitor, 
                 setStats(null);
             }
         } catch (err) {
-            setError(err.message);
+            setError(err?.data?.error || err.message);
             setStats(null);
         } finally {
             setLoading(false);

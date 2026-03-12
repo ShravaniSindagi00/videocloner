@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
+import { apiUtil } from "@/lib/api/apiUtil";
 
 export default function ResetPasswordPage() {
   const { token } = useParams();
@@ -43,22 +44,15 @@ export default function ResetPasswordPage() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, newPassword: password }),
+      await apiUtil.post("/api/auth/reset-password", {
+        token,
+        newPassword: password,
       });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Something went wrong");
-      }
 
       setSuccess("Password updated successfully. Redirecting to login...");
       setTimeout(() => router.push("/login"), 2000);
     } catch (err) {
-      setError(err.message);
+      setError(err?.data?.error || err.message);
     } finally {
       setLoading(false);
     }

@@ -1,19 +1,21 @@
 import { supabase } from "@/lib/supabase";
 import { NextResponse } from "next/server";
+import { requireAuth } from '@/lib/server-auth';
 
 export async function GET(request) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) {
+      return auth.error;
+    }
+
     const { searchParams } = new URL(request.url);
 
     const videoId = searchParams.get("videoId");
-    const userId = searchParams.get("userId");
+    const userId = auth.userId;
 
     if (!videoId) {
       return NextResponse.json({ error: "videoId is required" }, { status: 400 });
-    }
-
-    if (!userId) {
-      return NextResponse.json({ error: "userId is required" }, { status: 400 });
     }
 
     // We no longer cast userId to Number because auth migrated to UUIDs.

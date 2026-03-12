@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/Input'
 import { useState } from 'react'
 import BlueprintWizard from './BlueprintWizard'
 import SceneBreakdownTable from './SceneBreakdownTable'
+import { apiUtil } from '@/lib/api/apiUtil'
 
 export default function BlueprintStudio({
   initialVideoUrl = '',
@@ -84,16 +85,11 @@ export default function BlueprintStudio({
         return { id: url, platform: 'youtube' } // Fallback
       })
 
-      const res = await fetch('/api/blueprint/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await apiUtil.post('/api/blueprint/create', {
           videoIds: videoIds, // Send normalized objects (fixed key mismatch)
           niche: formData.niche,
           context: { audience: formData.audience },
-        }),
       })
-      const data = await res.json()
       if (data.success) {
         setJobId(data.job.id)
         pollStatus(data.job.id)
@@ -110,8 +106,7 @@ export default function BlueprintStudio({
   const pollStatus = async (id) => {
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/blueprint/status/${id}`)
-        const data = await res.json()
+        const data = await apiUtil.get(`/api/blueprint/status/${id}`)
         if (data.success) {
           const {
             status,
@@ -142,17 +137,12 @@ export default function BlueprintStudio({
   const generateScript = async () => {
     setIsGeneratingScript(true)
     try {
-      const res = await fetch('/api/script/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await apiUtil.post('/api/script/generate', {
           blueprint: result,
           topic: scriptTopic || 'Same Topic',
           niche: formData.niche,
           audience: formData.audience,
-        }),
       })
-      const data = await res.json()
       if (data.success) {
         setGeneratedScript(data.script)
         setStep(4)

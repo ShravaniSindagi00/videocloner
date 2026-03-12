@@ -1,9 +1,10 @@
 import { supabase } from "@/lib/supabase";
 import { NextResponse } from "next/server";
 import { extractVideoId } from "@/lib/extractVideoId";
+import { requireAuth } from '@/lib/server-auth';
 
 /**
- * GET /api/video/analysis?videoId=xxx&userId=yyy&platform=youtube|tiktok|instagram
+ * GET /api/video/analysis?videoId=xxx&platform=youtube|tiktok|instagram
  *
  * Lookup strategy (in order):
  *  1. Check user_video_analysis for this user-video mapping (exact match).
@@ -17,9 +18,14 @@ import { extractVideoId } from "@/lib/extractVideoId";
  * Does NOT trigger any AI — purely DB reads.
  */
 export async function GET(request) {
+    const auth = await requireAuth(request);
+    if (auth.error) {
+        return auth.error;
+    }
+
     const { searchParams } = new URL(request.url);
     const rawVideoId = searchParams.get("videoId");
-    const userId = searchParams.get("userId");
+    const userId = auth.userId;
     const platform = searchParams.get("platform") || "youtube";
 
     if (!rawVideoId) {
@@ -30,35 +36,29 @@ export async function GET(request) {
     const videoId = extractVideoId(rawVideoId, platform);
 
     // ── Step 1: Check user-specific mapping ───────────────────────────────────
-    if (userId && !isNaN(Number(userId))) {
-        const userIdNum = Number(userId);
+    const { data: mapping } = await supabase
+        .from("user_video_analysis")
+        .select("video_id")
+        .eq("user_id", userId)
+        .eq("video_id", videoId)
+        .maybeSingle();
 
-        // Try exact match first
-        const { data: mapping } = await supabase
+    if (mapping) {
+        const analysis = await fetchAnalysisContent(videoId);
+        if (analysis) return NextResponse.json(analysis);
+    }
+
+    if (!mapping) {
+        const { data: fuzzyMapping } = await supabase
             .from("user_video_analysis")
             .select("video_id")
-            .eq("user_id", userIdNum)
-            .eq("video_id", videoId)
+            .eq("user_id", userId)
+            .ilike("video_id", `%${videoId}%`)
             .maybeSingle();
 
-        if (mapping) {
-            const analysis = await fetchAnalysisContent(videoId);
+        if (fuzzyMapping) {
+            const analysis = await fetchAnalysisContent(fuzzyMapping.video_id);
             if (analysis) return NextResponse.json(analysis);
-        }
-
-        // Try partial/URL match — legacy rows may have the full URL stored
-        if (!mapping) {
-            const { data: fuzzyMapping } = await supabase
-                .from("user_video_analysis")
-                .select("video_id")
-                .eq("user_id", userIdNum)
-                .ilike("video_id", `%${videoId}%`)
-                .maybeSingle();
-
-            if (fuzzyMapping) {
-                const analysis = await fetchAnalysisContent(fuzzyMapping.video_id);
-                if (analysis) return NextResponse.json(analysis);
-            }
         }
     }
 

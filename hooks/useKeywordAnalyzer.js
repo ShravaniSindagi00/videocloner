@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { cache } from '@/lib/db';
 import { Storage } from '@/lib/storage';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 /**
  * Advanced Console Logging for Scoring Logic
@@ -48,8 +49,16 @@ export const useKeywordAnalyzer = () => {
 
         try {
             // STEP 1: Search for top 20 videos
-            const searchRes = await fetch(`/api/youtube/raw?endpoint=search&part=snippet&type=video&maxResults=20&q=${encodeURIComponent(keyword)}&relevanceLanguage=en`);
-            const searchData = await searchRes.json();
+            const searchData = await apiUtil.get('/api/youtube/raw', {
+                params: {
+                    endpoint: 'search',
+                    part: 'snippet',
+                    type: 'video',
+                    maxResults: 20,
+                    q: keyword,
+                    relevanceLanguage: 'en'
+                }
+            });
 
             if (!searchData.items || searchData.items.length === 0) {
                 throw new Error('No videos found for this keyword');
@@ -59,12 +68,22 @@ export const useKeywordAnalyzer = () => {
             const channelIds = [...new Set(searchData.items.map(item => item.snippet.channelId))].join(',');
 
             // STEP 2: Get detailed statistics & channel info (including subs for multiplier)
-            const statsRes = await fetch(`/api/youtube/raw?endpoint=videos&part=snippet,statistics,contentDetails&id=${videoIds}`);
-            const statsData = await statsRes.json();
+            const statsData = await apiUtil.get('/api/youtube/raw', {
+                params: {
+                    endpoint: 'videos',
+                    part: 'snippet,statistics,contentDetails',
+                    id: videoIds
+                }
+            });
 
             // STEP 3: Get channel stats for Views/Subs ratio
-            const channelRes = await fetch(`/api/youtube/raw?endpoint=channels&part=statistics&id=${channelIds}`);
-            const channelData = await channelRes.json();
+            const channelData = await apiUtil.get('/api/youtube/raw', {
+                params: {
+                    endpoint: 'channels',
+                    part: 'statistics',
+                    id: channelIds
+                }
+            });
             const channelStatsMap = channelData.items.reduce((acc, c) => {
                 acc[c.id] = parseInt(c.statistics.subscriberCount || 0);
                 return acc;

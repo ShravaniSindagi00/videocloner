@@ -1,8 +1,14 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { CHAT_PAGE_SIZE } from '@/lib/chat/checkpoints';
+import { requireAuth } from '@/lib/server-auth';
 
 export async function GET(req, { params }) {
+    const auth = await requireAuth(req);
+    if (auth.error) {
+        return auth.error;
+    }
+
     const { chatId } = await params;
 
     if (!chatId) {
@@ -14,6 +20,7 @@ export async function GET(req, { params }) {
         .from('chats')
         .select('*')
         .eq('id', chatId)
+        .eq('user_id', auth.userId)
         .single();
 
     if (chatError || !chat) {
@@ -79,6 +86,11 @@ export async function GET(req, { params }) {
 }
 
 export async function DELETE(req, { params }) {
+    const auth = await requireAuth(req);
+    if (auth.error) {
+        return auth.error;
+    }
+
     const { chatId } = await params;
 
     if (!chatId) {
@@ -89,11 +101,55 @@ export async function DELETE(req, { params }) {
     const { error } = await supabase
         .from('chats')
         .update({ is_deleted: true })
-        .eq('id', chatId);
+        .eq('id', chatId)
+        .eq('user_id', auth.userId);
 
     if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });
+}
+
+export async function PATCH(req, { params }) {
+    const auth = await requireAuth(req);
+    if (auth.error) {
+        return auth.error;
+    }
+
+    const { chatId } = await params;
+
+    if (!chatId) {
+        return NextResponse.json({ error: 'chatId is required' }, { status: 400 });
+    }
+
+    let body;
+    try {
+        body = await req.json();
+    } catch {
+        return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+
+    const allowedFields = ['title', 'video_url', 'is_deleted'];
+    const updates = Object.fromEntries(
+        Object.entries(body || {}).filter(([key]) => allowedFields.includes(key))
+    );
+
+    if (Object.keys(updates).length === 0) {
+        return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+    }
+
+    const { data, error } = await supabase
+        .from('chats')
+        .update(updates)
+        .eq('id', chatId)
+        .eq('user_id', auth.userId)
+        .select('*')
+        .single();
+
+    if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ chat: data });
 }

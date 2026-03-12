@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { apiUtil } from "@/lib/api/apiUtil";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -16,21 +17,13 @@ export default function ForgotPasswordPage() {
     setMessage("");
 
     try {
-      const res = await fetch("/api/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: email }),
+      const data = await apiUtil.post("/api/auth/forgot-password", {
+        username: email,
       });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || data.message || "Something went wrong");
-      }
 
       setMessage(data.message);
     } catch (err) {
-      setError(err.message);
+      setError(err?.data?.error || err?.data?.message || err.message);
     } finally {
       setLoading(false);
     }

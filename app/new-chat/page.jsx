@@ -8,6 +8,7 @@ import remarkGfm from 'remark-gfm';
 import BlueprintAccordion from '@/components/chat/BlueprintAccordion';
 import { extractVideoMeta } from '@/utils/extractVideoMeta';
 import VideoPlayer from './VideoPlayer';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 /* ---------------- Styles ---------------- */
 
@@ -164,13 +165,7 @@ export default function NewChatPage() {
 
   const fetchSuggestions = async payload => {
     try {
-      const res = await fetch('/api/chat-suggestions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) return [];
-      const data = await res.json();
+      const data = await apiUtil.post('/api/chat-suggestions', payload);
       return data.suggestions || [];
     } catch {
       return [];

@@ -1,22 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { analyzeTrendingTopics } from '@/lib/rss-feed';
 
 export default function TrendingWidget() {
-    const [trends, setTrends] = useState([]);
-    const [loading, setLoading] = useState(true);
-
-    useEffect(() => {
-        loadTrends();
-    }, []);
-
-    const loadTrends = () => {
-        // 10 days of history
-        const analyzed = analyzeTrendingTopics(10);
-        setTrends(analyzed.slice(0, 5)); // Top 5
-        setLoading(false);
-    };
+    const [trends] = useState(() => analyzeTrendingTopics(10).slice(0, 5));
+    const loading = false;
 
     if (loading) return (
         <div style={{ padding: '20px', background: 'white', borderRadius: '12px', border: '1px solid #e5e7eb', height: '100%' }}>

@@ -22,6 +22,7 @@ import useAuth from '@/hooks/useAuth';
 import VideoDetailSkeleton from '@/components/video/VideoDetailSkeleton';
 import ViralityAnalysis from '@/components/predict/ViralityAnalysis';
 import AnalysisSkeleton from '@/components/predict/AnalysisSkeleton';
+import { videoApi } from '@/lib/api/video';
 
 export default function VideoDetailPage({ params }) {
   const { videoId } = use(params);
@@ -73,20 +74,7 @@ export default function VideoDetailPage({ params }) {
 
     try {
       const platform = video.platform || 'youtube';
-
-      const qp = new URLSearchParams();
-      qp.set('videoId', String(video.id));
-      qp.set('platform', String(platform));
-      if (userId) qp.set('userId', String(userId));
-
-      const res = await fetch(`/api/video/content?${qp.toString()}`);
-
-      if (!res.ok) {
-        setEnrichedVideo(video);
-        return;
-      }
-
-      const json = await res.json();
+      const json = await videoApi.content(video.id, platform);
 
       const merged = {
         ...video,
@@ -103,7 +91,7 @@ export default function VideoDetailPage({ params }) {
       setContentFetched(true);
       setContentLoading(false);
     }
-  }, [video, contentFetched, userId]);
+  }, [video, contentFetched]);
 
   useEffect(() => {
     if (!video) return;
@@ -130,13 +118,7 @@ export default function VideoDetailPage({ params }) {
         }
       }
 
-      const res = await fetch('/api/social/transcript', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ videoId: vv.id, url, platform, userId })
-      });
-
-      const data = await res.json();
+      const data = await videoApi.transcript({ videoId: vv.id, url, platform });
       if (data.success && data.transcript) {
         setTranscriptText(data.transcript);
       } else {
@@ -148,7 +130,7 @@ export default function VideoDetailPage({ params }) {
       setTranscriptLoading(false);
       setTranscriptFetched(true);
     }
-  }, [enrichedVideo, video, transcriptFetched, userId]);
+  }, [enrichedVideo, video, transcriptFetched]);
 
   useEffect(() => {
     if (activeSection === 'transcript' && !transcriptFetched) {
@@ -197,7 +179,7 @@ export default function VideoDetailPage({ params }) {
             Video Not Found
           </h2>
           <p style={{ color: '#4b5563', fontSize: '16px', maxWidth: '400px', marginBottom: '32px' }}>
-            We couldn't find the video you're looking for. It might have been deleted, or the ID is incorrect.
+            We couldn&apos;t find the video you&apos;re looking for. It might have been deleted, or the ID is incorrect.
           </p>
           <Link
             href="/"
@@ -335,7 +317,7 @@ export default function VideoDetailPage({ params }) {
               analysisLoading ? (
                 <AnalysisSkeleton />
               ) : (
-                <ViralityAnalysis result={analysis} onRunAnalysis={runAnalysis} videoId={displayVideo?.id} videoUrl={displayVideo?.url} platform={displayVideo?.platform} userId={userId} />
+                <ViralityAnalysis result={analysis} onRunAnalysis={runAnalysis} videoId={displayVideo?.id} videoUrl={displayVideo?.url} platform={displayVideo?.platform} />
               )
             )}
           </div>

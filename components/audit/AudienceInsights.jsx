@@ -5,6 +5,7 @@ import {
     BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell, Legend
 } from 'recharts';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
 
@@ -16,12 +17,10 @@ export default function AudienceInsights() {
     useEffect(() => {
         const fetchInsights = async () => {
             try {
-                const res = await fetch('/api/youtube/analytics');
-                if (!res.ok) throw new Error('Failed to fetch analytics');
-                const json = await res.json();
+                const json = await apiUtil.get('/api/youtube/analytics');
                 setData(json);
             } catch (err) {
-                setError(err.message);
+                setError(err?.data?.error || err.message);
             } finally {
                 setLoading(false);
             }

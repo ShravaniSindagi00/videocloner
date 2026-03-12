@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
+import { requireAuth } from '@/lib/server-auth';
 
 function buildChatUsageTransactions(rows = []) {
     return rows
@@ -25,12 +26,12 @@ function buildChatUsageTransactions(rows = []) {
 export async function GET(req) {
     try {
         const { searchParams } = new URL(req.url);
-        const userId = searchParams.get('userId');
         const limit = parseInt(searchParams.get('limit') || '50', 10);
-
-        if (!userId) {
-            return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
+        const auth = await requireAuth(req);
+        if (auth.error) {
+            return auth.error;
         }
+        const { userId } = auth;
 
         const [creditResult, reservationResult] = await Promise.all([
             supabase

@@ -44,7 +44,7 @@ export default function ViralityCheck() {
                     </div>
                     <div>
                         <h3 className="text-gray-900 font-bold text-lg">Virality Lab</h3>
-                        <p className="text-gray-600 text-sm">Test your title's potential</p>
+                        <p className="text-gray-600 text-sm">Test your title&apos;s potential</p>
                     </div>
                 </div>
             </div>

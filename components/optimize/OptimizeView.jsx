@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import VideoGridCard from './VideoGridCard';
 import OptimizationModal from './OptimizationModal';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function OptimizeView() {
     const [videos, setVideos] = useState([]);
@@ -17,8 +18,7 @@ export default function OptimizeView() {
 
     const fetchVideos = async () => {
         try {
-            const res = await fetch('/api/youtube/audit'); // Reusing this for now to get video list
-            const json = await res.json();
+            const json = await apiUtil.get('/api/youtube/audit'); // Reusing this for now to get video list
             if (json.videos) {
                 setVideos(json.videos);
             }

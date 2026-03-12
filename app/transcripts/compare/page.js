@@ -1,339 +1,435 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
-import Layout from '@/components/Layout';
-import { Input } from '@/components/ui/Input';
-import Button from '@/components/ui/Button';
-import { toast } from 'sonner';
+import React, { useState } from "react";
+import Layout from "@/components/Layout";
+import Button from "@/components/ui/Button";
+import { toast } from "sonner";
+import { apiUtil } from "@/lib/api/apiUtil";
 
-function formatDuration(ms) {
-  if (typeof ms !== 'number') return '-';
-  return `${(ms / 1000).toFixed(1)}s`;
-}
+/* ---------------- Comparison Panel ---------------- */
 
-function countWords(text = '') {
-  const cleaned = text.trim();
-  if (!cleaned) return 0;
-  return cleaned.split(/\s+/).length;
-}
+const ComparisonPanel = ({ title, data, accent }) => {
+  const [tab, setTab] = useState("transcript");
 
-function TranscriptPanel({ title, data, accent }) {
-  const transcript = data?.transcript || '';
-  const statusText = data?.ok ? 'Success' : 'Failed';
-  const statusClass = data?.ok ? 'statusOk' : 'statusFail';
+  const elapsed = data?.elapsedMs
+    ? (data.elapsedMs / 1000).toFixed(2) + "s"
+    : "-";
+
+  const wordCount = data?.transcript
+    ? data.transcript.trim().split(/\s+/).length
+    : 0;
+
+  const copyContent = () => {
+    const text =
+      tab === "transcript"
+        ? data?.transcript || ""
+        : JSON.stringify(data, null, 2);
+
+    navigator.clipboard.writeText(text);
+    toast.success("Copied to clipboard");
+  };
 
   return (
     <div className="panel">
-      <div className="panelHeader">
-        <div className="titleWrap">
-          <span className="dot" style={{ background: accent }} />
-          <h2>{title}</h2>
-          <span className={`status ${statusClass}`}>{statusText}</span>
+
+      <div className="panel-header" style={{ borderTopColor: accent }}>
+        <div className="title">{title}</div>
+
+        <div className="meta">
+          <span className="badge">{data?.ok ? "SUCCESS" : "FAILED"}</span>
+          <span className="badge">{elapsed}</span>
+          <span className="badge">{wordCount} words</span>
         </div>
-        {data?.ok ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              navigator.clipboard.writeText(transcript);
-              toast.success(`${title} transcript copied`);
-            }}
-          >
-            Copy
-          </Button>
-        ) : null}
       </div>
 
-      {data?.ok ? (
-        <>
-          <div className="meta">
-            <span>Source: <strong>{data.source || 'unknown'}</strong></span>
-            <span>Time: <strong>{formatDuration(data.elapsedMs)}</strong></span>
-            <span>Words: <strong>{countWords(transcript)}</strong></span>
-          </div>
-          <pre className="transcriptText">{transcript || 'No transcript returned.'}</pre>
-        </>
-      ) : (
-        <>
-          <div className="meta">
-            <span>Source: <strong>{data?.source || 'n/a'}</strong></span>
-            <span>Time: <strong>{formatDuration(data?.elapsedMs)}</strong></span>
-            <span>Words: <strong>0</strong></span>
-          </div>
-          <div className="errorBox">{data?.error || `${title} transcript failed`}</div>
-        </>
-      )}
-      <div className="rawWrap">
-        <div className="rawTitle">Raw Output</div>
-        <pre className="rawText">{JSON.stringify(data || {}, null, 2)}</pre>
+      <div className="tabbar">
+        <div className="tabs">
+          <button
+            className={tab === "transcript" ? "active" : ""}
+            onClick={() => setTab("transcript")}
+          >
+            Transcript
+          </button>
+
+          <button
+            className={tab === "json" ? "active" : ""}
+            onClick={() => setTab("json")}
+          >
+            Raw JSON
+          </button>
+        </div>
+
+        <button className="copy" onClick={copyContent}>
+          Copy
+        </button>
       </div>
+
+      <div className="content">
+        {tab === "transcript" ? (
+          <div className="transcript">
+            {data?.transcript || "No transcript available"}
+          </div>
+        ) : (
+          <pre className="json">
+            {JSON.stringify(data, null, 2)}
+          </pre>
+        )}
+      </div>
+
+      <style jsx>{`
+
+        .panel{
+          display:flex;
+          flex-direction:column;
+
+          background:white;
+
+          border-radius:16px;
+          border:1px solid #e2e8f0;
+
+          overflow:hidden;
+
+          box-shadow:
+            0 1px 2px rgba(0,0,0,.04),
+            0 8px 24px rgba(0,0,0,.06);
+
+          min-height:520px;
+        }
+
+        .panel-header{
+          border-top:5px solid;
+          padding:18px 20px;
+          background:#f8fafc;
+        }
+
+        .title{
+          font-size:15px;
+          font-weight:700;
+          color:#0f172a;
+        }
+
+        .meta{
+          display:flex;
+          gap:8px;
+          margin-top:8px;
+        }
+
+        .badge{
+          background:#e2e8f0;
+          font-size:11px;
+          padding:4px 8px;
+          border-radius:6px;
+          color:#334155;
+        }
+
+        .tabbar{
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+
+          padding:12px 16px;
+          border-bottom:1px solid #e2e8f0;
+        }
+
+        .tabs{
+          display:flex;
+          gap:8px;
+        }
+
+        .tabs button{
+          border:none;
+          background:#f1f5f9;
+          padding:6px 12px;
+          border-radius:8px;
+          font-size:12px;
+          cursor:pointer;
+        }
+
+        .tabs button.active{
+          background:#0f172a;
+          color:white;
+        }
+
+        .copy{
+          border:1px solid #e2e8f0;
+          background:white;
+          padding:6px 12px;
+          font-size:12px;
+          border-radius:8px;
+          cursor:pointer;
+        }
+
+        .content{
+          flex:1;
+          overflow:auto;
+          padding:18px;
+        }
+
+        .transcript{
+          font-size:14px;
+          line-height:1.8;
+
+          color:#334155;
+
+          background:#f8fafc;
+
+          padding:18px;
+          border-radius:10px;
+
+          border:1px solid #e2e8f0;
+
+          white-space:pre-wrap;
+        }
+
+        .json{
+          font-size:12px;
+
+          background:#020617;
+          color:#e2e8f0;
+
+          padding:18px;
+
+          border-radius:10px;
+
+          overflow:auto;
+
+          border:1px solid #1e293b;
+        }
+
+      `}</style>
     </div>
   );
-}
+};
+
+/* ---------------- Console ---------------- */
+
+const Console = ({ logs }) => {
+  if (!logs?.length) return null;
+
+  return (
+    <div className="console">
+
+      <div className="console-header">
+        Pipeline Logs
+      </div>
+
+      <div className="console-body">
+        {logs.map((l, i) => (
+          <div key={i} className="line">
+            {l}
+          </div>
+        ))}
+      </div>
+
+      <style jsx>{`
+
+        .console{
+          margin-top:36px;
+
+          border-radius:14px;
+          border:1px solid #1e293b;
+
+          background:#020617;
+
+          overflow:hidden;
+
+          max-height:280px;
+        }
+
+        .console-header{
+          padding:12px 16px;
+          background:#1e293b;
+          font-size:12px;
+          font-weight:600;
+          color:#94a3b8;
+        }
+
+        .console-body{
+          padding:16px;
+
+          overflow:auto;
+          height:220px;
+
+          font-family:monospace;
+          font-size:12px;
+
+          color:#22c55e;
+        }
+
+        .line{
+          margin-bottom:4px;
+        }
+
+      `}</style>
+    </div>
+  );
+};
+
+/* ---------------- Page ---------------- */
 
 export default function TranscriptComparePage() {
-  const [url, setUrl] = useState('');
+
+  const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
-  const [error, setError] = useState('');
-
-  const canRun = url.trim().length > 0 && !loading;
-
-  const comparisonMeta = useMemo(() => {
-    const supaWords = countWords(result?.supadata?.transcript || '');
-    const whisperWords = countWords(result?.whisper?.transcript || '');
-    if (!result?.supadata?.ok || !result?.whisper?.ok) return null;
-    return {
-      supaWords,
-      whisperWords,
-      delta: Math.abs(supaWords - whisperWords),
-    };
-  }, [result]);
 
   const runComparison = async () => {
-    if (!canRun) return;
+
+    if (!url.trim()) return;
 
     setLoading(true);
     setResult(null);
-    setError('');
 
     try {
-      const res = await fetch('/api/transcripts/compare', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: url.trim() }),
+      const data = await apiUtil.post("/api/transcripts/compare", {
+        url: url.trim()
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Comparison failed');
+      setResult(data);
+
+      if (data.success) {
+        toast.success("Analysis complete");
+      } else {
+        toast.error(data.error || "Pipeline error");
       }
 
-      setResult(data);
-    } catch (e) {
-      setError(e.message || 'Comparison failed');
-    } finally {
-      setLoading(false);
+    } catch {
+      toast.error("Network error");
     }
+
+    setLoading(false);
   };
 
   return (
     <Layout currentView="transcripts">
-      <div className="container">
-        <div className="header">
-          <h1>Transcript Compare Lab</h1>
-          <p>Paste one video link and compare Supadata pipeline vs Whisper side by side.</p>
-        </div>
 
-        <div className="controls">
-          <Input
-            placeholder="Paste YouTube / Instagram / TikTok video URL..."
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
-          <Button onClick={runComparison} disabled={!canRun}>
-            {loading ? 'Running...' : 'Run Comparison'}
-          </Button>
-        </div>
+      <div className="page">
 
-        {error ? <div className="errorBox">{error}</div> : null}
+        <div className="container">
 
-        {comparisonMeta ? (
-          <div className="summary">
-            <span>Supadata words: <strong>{comparisonMeta.supaWords}</strong></span>
-            <span>Whisper words: <strong>{comparisonMeta.whisperWords}</strong></span>
-            <span>Word delta: <strong>{comparisonMeta.delta}</strong></span>
+          <header className="header">
+
+            <h1>AI Transcription Benchmark</h1>
+
+            <p>
+              Compare Supadata and Whisper pipelines for social video transcription.
+            </p>
+
+          </header>
+
+          <div className="inputbar">
+
+            <input
+              placeholder="Paste YouTube / TikTok / Instagram URL"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+
+            <Button
+              onClick={runComparison}
+              disabled={loading || !url.trim()}
+            >
+              {loading ? "Running..." : "Run Benchmark"}
+            </Button>
+
           </div>
-        ) : null}
 
-        <div className="grid">
-          <TranscriptPanel title="Supadata" data={result?.supadata} accent="#2563eb" />
-          <TranscriptPanel title="Whisper" data={result?.whisper} accent="#16a34a" />
+          {result && (
+            <>
+              <div className="grid">
+
+                <ComparisonPanel
+                  title="Supadata Standard"
+                  data={result.supadata}
+                  accent="#3b82f6"
+                />
+
+                <ComparisonPanel
+                  title="Whisper Vision Bridge"
+                  data={result.whisper}
+                  accent="#8b5cf6"
+                />
+
+              </div>
+
+              <Console logs={result.whisper?.logs} />
+            </>
+          )}
+
         </div>
 
-        {result ? (
-          <div className="combinedRaw">
-            <div className="rawTitle">Full API Response</div>
-            <pre className="rawText">{JSON.stringify(result, null, 2)}</pre>
-          </div>
-        ) : null}
       </div>
 
       <style jsx>{`
-        .container {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 32px 20px 48px;
+
+        .page{
+          min-height:100vh;
+          background:#f1f5f9;
         }
-        .header h1 {
-          margin: 0;
-          font-size: 30px;
-          line-height: 1.2;
-          color: #0f172a;
+
+        .container{
+          max-width:1400px;
+          margin:0 auto;
+          padding:60px 28px;
         }
-        .header p {
-          margin: 8px 0 0;
-          color: #64748b;
-          font-size: 14px;
+
+        .header{
+          text-align:center;
+          margin-bottom:40px;
         }
-        .controls {
-          margin-top: 20px;
-          display: flex;
-          gap: 12px;
-          align-items: center;
-          min-width: 0;
+
+        h1{
+          font-size:34px;
+          font-weight:800;
+          color:#1e293b;
         }
-        .summary {
-          margin-top: 16px;
-          display: flex;
-          gap: 16px;
-          flex-wrap: wrap;
-          font-size: 13px;
-          color: #334155;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          padding: 10px 12px;
-          border-radius: 10px;
+
+        p{
+          margin-top:6px;
+          color:#64748b;
         }
-        .grid {
-          margin-top: 16px;
-          display: grid;
-          grid-template-columns: 1fr;
-          gap: 16px;
-          min-width: 0;
+
+        .inputbar{
+          display:flex;
+          gap:12px;
+
+          max-width:760px;
+          margin:0 auto 50px auto;
         }
-        .panel {
-          border: 1px solid #e2e8f0;
-          border-radius: 12px;
-          background: #ffffff;
-          min-height: 360px;
-          display: flex;
-          flex-direction: column;
-          min-width: 0;
-          overflow: hidden;
+
+        input{
+          flex:1;
+          padding:14px 16px;
+
+          border-radius:12px;
+          border:1px solid #e2e8f0;
+
+          font-size:14px;
         }
-        .panelHeader {
-          padding: 14px 16px;
-          border-bottom: 1px solid #e2e8f0;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
+
+        .grid{
+          display:grid;
+
+          grid-template-columns:1fr 1fr;
+
+          gap:28px;
+          margin-bottom:40px;
         }
-        .titleWrap {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-        .dot {
-          width: 9px;
-          height: 9px;
-          border-radius: 9999px;
-        }
-        .titleWrap h2 {
-          margin: 0;
-          font-size: 16px;
-          color: #0f172a;
-        }
-        .status {
-          font-size: 11px;
-          font-weight: 700;
-          border-radius: 9999px;
-          padding: 2px 8px;
-          border: 1px solid transparent;
-        }
-        .statusOk {
-          color: #166534;
-          background: #dcfce7;
-          border-color: #86efac;
-        }
-        .statusFail {
-          color: #991b1b;
-          background: #fee2e2;
-          border-color: #fecaca;
-        }
-        .meta {
-          display: flex;
-          gap: 12px;
-          flex-wrap: wrap;
-          padding: 10px 16px;
-          border-bottom: 1px solid #e2e8f0;
-          font-size: 12px;
-          color: #475569;
-        }
-        .transcriptText {
-          margin: 0;
-          padding: 14px 16px;
-          white-space: pre-wrap;
-          word-break: break-word;
-          overflow-wrap: anywhere;
-          font-size: 14px;
-          line-height: 1.6;
-          color: #1e293b;
-          overflow: auto;
-          overflow-x: hidden;
-          flex: 1;
-          min-width: 0;
-          max-width: 100%;
-        }
-        .rawWrap {
-          border-top: 1px solid #e2e8f0;
-          padding: 12px 16px 14px;
-          background: #f8fafc;
-          min-width: 0;
-        }
-        .rawTitle {
-          font-size: 12px;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-          color: #64748b;
-          margin-bottom: 8px;
-          font-weight: 700;
-        }
-        .rawText {
-          margin: 0;
-          white-space: pre-wrap;
-          word-break: break-word;
-          overflow-wrap: anywhere;
-          font-size: 12px;
-          line-height: 1.5;
-          color: #334155;
-          max-height: 180px;
-          overflow: auto;
-          overflow-x: hidden;
-          min-width: 0;
-          max-width: 100%;
-        }
-        .errorBox {
-          margin-top: 12px;
-          border: 1px solid #fecaca;
-          background: #fef2f2;
-          color: #991b1b;
-          padding: 12px;
-          border-radius: 10px;
-          font-size: 14px;
-        }
-        .combinedRaw {
-          margin-top: 16px;
-          border: 1px solid #e2e8f0;
-          border-radius: 10px;
-          background: #f8fafc;
-          padding: 12px 16px;
-          min-width: 0;
-          overflow: hidden;
-        }
-        @media (min-width: 980px) {
-          .grid {
-            grid-template-columns: 1fr 1fr;
+
+        @media (max-width:900px){
+
+          .grid{
+            grid-template-columns:1fr;
           }
-        }
-        @media (max-width: 640px) {
-          .controls {
-            flex-direction: column;
-            align-items: stretch;
+
+          .inputbar{
+            flex-direction:column;
           }
+
         }
+
       `}</style>
+
     </Layout>
   );
 }

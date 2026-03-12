@@ -1,4 +1,5 @@
 'use client';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 import Badge from '@/components/ui/Badge';
 import { extractVideoMeta } from '@/utils/extractVideoMeta';
@@ -39,10 +40,7 @@ export default function BlueprintAccordion({
     try {
       setStatus('analyzing');
       setLogs(['Initializing analysis…']);
-      const res = await fetch('/api/blueprint/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await apiUtil.post('/api/blueprint/create', {
           videoIds: [
             {
               id: extractVideoMeta(videoUrl)?.url,
@@ -51,10 +49,7 @@ export default function BlueprintAccordion({
           ],
           niche: '',
           context: {},
-        }),
       });
-
-      const data = await res.json();
       if (!data.success) throw new Error(data.error);
 
       pollStatus(data.job.id);
@@ -69,8 +64,7 @@ export default function BlueprintAccordion({
       if (hasCompletedRef.current) return;
 
       try {
-        const res = await fetch(`/api/blueprint/status/${jobId}`);
-        const data = await res.json();
+        const data = await apiUtil.get(`/api/blueprint/status/${jobId}`);
         if (!data.success) return;
 
         const { status, progress, logs, result } = data.job;

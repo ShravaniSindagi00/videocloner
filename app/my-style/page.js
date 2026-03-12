@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import Layout from '@/components/Layout'
 import useAuth from '@/hooks/useAuth'
 import Skeleton from '@mui/material/Skeleton'
+import { apiUtil } from '@/lib/api/apiUtil'
 
 export default function MyStylePage() {
   const router = useRouter()
@@ -24,17 +25,12 @@ export default function MyStylePage() {
     const fetchStyles = async (userId, username) => {
       try {
         if (username) {
-          const stylesRes = await fetch(
-            `/api/mystyle?username=${encodeURIComponent(username)}`,
-          )
-          if (stylesRes.ok) {
-            const stylesData = await stylesRes.json()
-            setStyles(stylesData)
-            if (stylesData.length === 0) {
-              setIsEditing(true)
-            }
-          } else {
-            console.error('Failed to fetch styles')
+          const stylesData = await apiUtil.get('/api/mystyle', {
+            params: { username },
+          })
+          setStyles(stylesData)
+          if (stylesData.length === 0) {
+            setIsEditing(true)
           }
         }
       } catch (error) {
@@ -80,34 +76,21 @@ export default function MyStylePage() {
 
       if (currentStyle.id) {
         // It's an edit - Delete old first (naive update)
-        await fetch(`/api/mystyle?id=${currentStyle.id}`, { method: 'DELETE' })
+        await apiUtil.delete('/api/mystyle', { params: { id: currentStyle.id } })
       }
 
-      const res = await fetch('/api/mystyle', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+      await apiUtil.post('/api/mystyle', payload)
+
+      const stylesData = await apiUtil.get('/api/mystyle', {
+        params: { username: user.username },
       })
+      setStyles(stylesData)
 
-      if (res.ok) {
-        const savedStyle = await res.json()
-
-        // Refresh list
-        const stylesRes = await fetch(
-          `/api/mystyle?username=${encodeURIComponent(user.username)}`,
-        )
-        const stylesData = await stylesRes.json()
-        setStyles(stylesData)
-
-        setIsEditing(false)
-        setCurrentStyle({ name: '', prompt: '', samples: '' })
-      } else {
-        const err = await res.json()
-        toast.error('Failed to save: ' + (err.error || 'Unknown error'))
-      }
+      setIsEditing(false)
+      setCurrentStyle({ name: '', prompt: '', samples: '' })
     } catch (e) {
       console.error('Error saving style:', e)
-      toast.error('Error saving style.')
+      toast.error('Failed to save: ' + (e?.data?.error || e.message || 'Unknown error'))
     }
   }
 
@@ -123,13 +106,9 @@ export default function MyStylePage() {
 
   const executeDelete = async (id) => {
     try {
-      const res = await fetch(`/api/mystyle?id=${id}`, { method: 'DELETE' })
-      if (res.ok) {
-        setStyles((prev) => prev.filter((s) => s.id !== id))
-        toast.success('Style deleted successfully')
-      } else {
-        toast.error('Failed to delete style')
-      }
+      await apiUtil.delete('/api/mystyle', { params: { id } })
+      setStyles((prev) => prev.filter((s) => s.id !== id))
+      toast.success('Style deleted successfully')
     } catch (e) {
       console.error('Error deleting style:', e)
       toast.error('Error deleting style')
@@ -153,19 +132,14 @@ export default function MyStylePage() {
 
     setAnalyzing(true)
     try {
-      const res = await fetch('/api/gemini/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: `Analyze the following sample text and define the writing style, tone, and formatting rules as a concise instruction prompt for an AI. 
+      const data = await apiUtil.post('/api/gemini/generate', {
+        prompt: `Analyze the following sample text and define the writing style, tone, and formatting rules as a concise instruction prompt for an AI. 
                     
                     Sample Text:
                     "${currentStyle.samples}"
                     
                     Output only the prompt instruction.`,
-        }),
       })
-      const data = await res.json()
       if (data.success) {
         setCurrentStyle((prev) => ({ ...prev, prompt: data.data }))
       } else {
@@ -449,7 +423,7 @@ export default function MyStylePage() {
                       lineHeight: '1.5',
                     }}
                   >
-                    Paste examples of your writing. We'll analyze your tone and
+                    Paste examples of your writing. We&apos;ll analyze your tone and
                     generate a style prompt.
                   </p>
                   <textarea

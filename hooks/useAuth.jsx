@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 /**
  * Custom hook to manage authentication state and user details.
@@ -14,19 +15,12 @@ export default function useAuth() {
     const fetchUser = async () => {
         try {
             setLoading(true);
-            const response = await fetch('/api/auth/me');
-            const data = await response.json();
-
-            if (response.ok) {
-                setUser(data.user);
-                setError(null);
-            } else {
-                setUser(null);
-                setError(data.error || 'Failed to fetch user');
-            }
+            const data = await apiUtil.get('/api/auth/me');
+            setUser(data.user);
+            setError(null);
         } catch (err) {
             setUser(null);
-            setError('An error occurred while fetching user data');
+            setError(err?.data?.error || err.message || 'An error occurred while fetching user data');
         } finally {
             setLoading(false);
         }
@@ -41,13 +35,9 @@ export default function useAuth() {
      */
     const logout = async () => {
         try {
-            const response = await fetch('/api/auth/logout', { method: 'POST' });
-            if (response.ok) {
-                setUser(null);
-                window.location.href = '/sign-in';
-            } else {
-                console.error('Logout failed');
-            }
+            await apiUtil.post('/api/auth/logout');
+            setUser(null);
+            window.location.href = '/sign-in';
         } catch (err) {
             console.error('Logout error:', err);
         }

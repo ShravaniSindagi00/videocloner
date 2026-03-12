@@ -8,6 +8,7 @@ import AudienceInsights from './AudienceInsights';
 import { SmartFeedContent } from '../feed/SmartFeedView';
 import { toast } from 'sonner';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function ChannelAuditView({ initialTab = 'overview' }) {
     const [data, setData] = useState(null);
@@ -23,23 +24,20 @@ export default function ChannelAuditView({ initialTab = 'overview' }) {
     const fetchAuditData = async () => {
         setLoading(true);
         try {
-            const res = await fetch('/api/youtube/audit');
-            if (res.status === 401) {
-                setIsAuthenticated(false);
-                setLoading(false);
-                return;
-            }
-            if (!res.ok) throw new Error('Failed to fetch audit');
-
-            const json = await res.json();
+            const json = await apiUtil.get('/api/youtube/audit');
             setData(json);
             setIsAuthenticated(true);
 
             // Sync YouTube data to My Social
             syncToMySocial(json);
         } catch (err) {
+            if (err.status === 401) {
+                setIsAuthenticated(false);
+                setLoading(false);
+                return;
+            }
             console.error(err);
-            setError(err.message);
+            setError(err?.data?.error || err.message);
         } finally {
             setLoading(false);
         }

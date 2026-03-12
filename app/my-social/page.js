@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import Layout from '@/components/Layout';
 import { Storage } from '@/lib/storage';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 // Platform color mapping
 const PLATFORM_COLORS = {
@@ -128,14 +129,10 @@ export default function MySocialPage() {
         setShowHandleModal(false);
 
         try {
-            const fetchUrl = `/api/social-stats?handle=${encodeURIComponent(handleInput)}&platform=${currentPlatform}`;
-            console.log('🌐 [Frontend] Fetching from:', fetchUrl);
-
-            const response = await fetch(fetchUrl);
-            console.log('📡 [Frontend] Response status:', response.status);
-            console.log('📡 [Frontend] Response ok:', response.ok);
-
-            const data = await response.json();
+            console.log('🌐 [Frontend] Fetching from social stats API');
+            const data = await apiUtil.get('/api/social-stats', {
+                params: { handle: handleInput, platform: currentPlatform }
+            });
             console.log('📦 [Frontend] Response data:', data);
 
             if (data.success) {
@@ -193,8 +190,9 @@ export default function MySocialPage() {
                 const currentHandle = realStats[platform]?.username || realStats[platform]?.handle;
                 if (!currentHandle) continue;
 
-                const response = await fetch(`/api/social-stats?handle=${encodeURIComponent(currentHandle)}&platform=${platform}`);
-                const data = await response.json();
+                const data = await apiUtil.get('/api/social-stats', {
+                    params: { handle: currentHandle, platform }
+                });
 
                 if (data.success) {
                     newStats[platform] = data.stats;
@@ -811,7 +809,7 @@ export default function MySocialPage() {
                                         }}>
                                             <i className="fa-solid fa-chart-line" style={{ fontSize: '48px', marginBottom: '16px', opacity: 0.3 }}></i>
                                             <p style={{ fontSize: '14px', fontWeight: '600', marginBottom: '8px' }}>No data yet</p>
-                                            <p style={{ fontSize: '13px' }}>Connect accounts or click "Refresh" to load data</p>
+                                            <p style={{ fontSize: '13px' }}>Connect accounts or click &quot;Refresh&quot; to load data</p>
                                         </div>
                                     )}
                                 </div>

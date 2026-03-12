@@ -1,10 +1,17 @@
 import { NextResponse } from 'next/server';
 import { processTranscriptPipeline, resolveProcessingUrl } from '@/lib/video/understanding';
 import { TRANSCRIPT_FETCH_FAILED_MESSAGE } from '@/lib/transcript/pipeline-policy';
+import { requireAuth } from '@/lib/server-auth';
 
 export async function POST(req) {
     try {
-        const { url, platform, videoId, userId } = await req.json();
+        const auth = await requireAuth(req);
+        if (auth.error) {
+            return auth.error;
+        }
+
+        const { url, platform, videoId } = await req.json();
+        const { userId } = auth;
 
         if (!platform) {
             return NextResponse.json({ error: 'Platform is required' }, { status: 400 });

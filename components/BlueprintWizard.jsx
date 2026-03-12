@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react'
 import posthog from 'posthog-js'
+import { apiUtil } from '@/lib/api/apiUtil'
 
 export default function BlueprintWizard({ onSelectVideo, onSwitchToManual }) {
   const [messages, setMessages] = useState([
@@ -55,13 +56,9 @@ export default function BlueprintWizard({ onSelectVideo, onSwitchToManual }) {
     ])
 
     try {
-      const res = await fetch('/api/blueprint/wizard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: userMessage }),
+      const data = await apiUtil.post('/api/blueprint/wizard', {
+        query: userMessage,
       })
-
-      const data = await res.json()
 
       // Remove thinking message and add response
       setMessages((prev) => {
@@ -270,8 +267,8 @@ export default function BlueprintWizard({ onSelectVideo, onSwitchToManual }) {
           </button>
         </div>
         <div style={{ marginTop: '8px', fontSize: '12px', color: '#9ca3af' }}>
-          Try: "productivity tips for entrepreneurs" or "cooking hacks tiktok
-          style"
+          Try: &quot;productivity tips for entrepreneurs&quot; or &quot;cooking hacks tiktok
+          style&quot;
         </div>
       </form>
     </div>
@@ -453,7 +450,7 @@ function ResearchCard({ data, onVideoSelect }) {
                   fontStyle: 'italic',
                 }}
               >
-                "{data.suggestedHook}"
+                &quot;{data.suggestedHook}&quot;
               </div>
             </div>
           )}

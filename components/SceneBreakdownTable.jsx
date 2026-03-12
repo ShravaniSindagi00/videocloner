@@ -507,7 +507,7 @@ function SceneRow({
             borderLeft: '2px solid #e5e7eb',
           }}
         >
-          "{scene.transcript}"
+          &quot;{scene.transcript}&quot;
         </div>
       </td>
       <td style={{ padding: '16px' }}>

@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function ScriptGeneratorModal({ onGenerate, onClose }) {
     const [topic, setTopic] = useState('');
@@ -14,8 +15,7 @@ export default function ScriptGeneratorModal({ onGenerate, onClose }) {
     const [selectedStyle, setSelectedStyle] = useState('');
 
     useEffect(() => {
-        fetch('/api/mystyle')
-            .then(res => res.json())
+        apiUtil.get('/api/mystyle')
             .then(data => {
                 if (Array.isArray(data)) setUserStyles(data);
             })
@@ -30,21 +30,13 @@ export default function ScriptGeneratorModal({ onGenerate, onClose }) {
 
         setLoading(true);
         try {
-            const res = await fetch('/api/ai/script', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    topic,
-                    type,
-                    length,
-                    tone,
-                    userStyle: selectedStyle
-                })
+            const data = await apiUtil.post('/api/ai/script', {
+                topic,
+                type,
+                length,
+                tone,
+                userStyle: selectedStyle
             });
-
-            if (!res.ok) throw new Error('Generation failed');
-
-            const data = await res.json();
             const generatedScript = data.script || data.result;
 
             // Pass generated script to parent

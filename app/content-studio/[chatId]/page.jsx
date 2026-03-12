@@ -15,6 +15,10 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import tokens, { components } from "@/lib/design-tokens";
 import { FEATURES, hasFeature } from "@/lib/features";
+import { creditsApi } from "@/lib/api/credits";
+import { chatsApi } from "@/lib/api/chats";
+import { videoApi } from "@/lib/api/video";
+import { fetchAllUserCreators } from "@/lib/creators";
 import useAuth from "@/hooks/useAuth";
 import { extractVideoMeta } from "@/utils/extractVideoMeta";
 
@@ -425,6 +429,16 @@ const styles = {
         border: `3px dashed ${tokens.colors.warning[700]}`,
         background: tokens.colors.gray[50],
     },
+    errorBanner: {
+        margin: `${tokens.spacing[4]} ${tokens.spacing[6]} 0`,
+        padding: `${tokens.spacing[3]} ${tokens.spacing[4]}`,
+        borderRadius: tokens.borderRadius.lg,
+        border: `1px solid ${tokens.colors.error[200]}`,
+        background: tokens.colors.error[50],
+        color: tokens.colors.error[700],
+        fontSize: tokens.typography.fontSize.sm,
+        fontWeight: tokens.typography.fontWeight.medium,
+    },
     videoCard: {
         border: `1px solid ${tokens.colors.gray[200]}`,
         borderRadius: tokens.borderRadius.lg,
@@ -762,6 +776,7 @@ export default function ContentStudioPage() {
     const [creatorLookup, setCreatorLookup] = useState(new Map());
     const [videoPickerChannel, setVideoPickerChannel] = useState("");
     const [tokenBalance, setTokenBalance] = useState(null);
+    const [chatError, setChatError] = useState("");
     const [expandedChargeMessageId, setExpandedChargeMessageId] = useState(null);
     const [whisperAnalysis, setWhisperAnalysis] = useState(null);
     const [isWhisperAnalysisLoading, setIsWhisperAnalysisLoading] = useState(false);
@@ -784,8 +799,7 @@ export default function ContentStudioPage() {
         if (cursor?.beforeCreatedAt) params.set("beforeCreatedAt", cursor.beforeCreatedAt);
         if (cursor?.beforeId) params.set("beforeId", cursor.beforeId);
 
-        const res = await fetch(`/api/chats/${targetChatId}?${params.toString()}`);
-        return res.json();
+        return chatsApi.get(targetChatId, Object.fromEntries(params.entries()));
     }, []);
 
     const loadChat = useCallback(async () => {
@@ -822,8 +836,7 @@ export default function ContentStudioPage() {
     const fetchHistory = useCallback(async () => {
         if (!user?.id) return;
 
-        const res = await fetch(`/api/chats?userId=${user.id}&type=video`);
-        const data = await res.json();
+        const data = await chatsApi.list({ type: "video" });
 
         setHistory(data.chats || []);
     }, [user]);
@@ -912,8 +925,7 @@ export default function ContentStudioPage() {
         if (!user?.id) return;
 
         const loadCreators = async () => {
-            const res = await fetch(`/api/creators?userId=${user.id}`);
-            const data = await res.json();
+            const { creators: data } = await fetchAllUserCreators();
             const nextLookup = new Map(
                 (data || []).map((creator) => [String(creator.id), creator])
             );
@@ -927,9 +939,7 @@ export default function ContentStudioPage() {
         if (!user?.id) return;
 
         try {
-            const res = await fetch(`/api/credits?userId=${user.id}`);
-            if (!res.ok) return;
-            const data = await res.json();
+            const data = await creditsApi.getBalance();
             if (typeof data?.balance === "number") {
                 setTokenBalance(data.balance);
             }
@@ -955,22 +965,7 @@ export default function ContentStudioPage() {
             setIsWhisperAnalysisLoading(true);
 
             try {
-                const params = new URLSearchParams({
-                    videoId: activeVideo.id,
-                    userId: String(user.id),
-                    platform: activeVideo.platform,
-                });
-
-                const res = await fetch(`/api/video/analysis?${params.toString()}`);
-
-                if (!res.ok) {
-                    if (!cancelled) {
-                        setWhisperAnalysis(null);
-                    }
-                    return;
-                }
-
-                const data = await res.json();
+                const data = await videoApi.analysis(activeVideo.id, activeVideo.platform);
 
                 if (!cancelled) {
                     setWhisperAnalysis(data?.exists ? {
@@ -1030,7 +1025,6 @@ export default function ContentStudioPage() {
         setVideoPickerLoading(true);
         try {
             const params = new URLSearchParams({
-                userId: String(user.id),
                 limit: "12",
             });
             if (videoPickerChannel) params.set("channel", videoPickerChannel);
@@ -1040,8 +1034,7 @@ export default function ContentStudioPage() {
             if (cursor?.cursorViews) params.set("cursorViews", cursor.cursorViews);
             if (cursor?.cursorEngagement) params.set("cursorEngagement", cursor.cursorEngagement);
 
-            const res = await fetch(`/api/video?${params.toString()}`);
-            const data = await res.json();
+            const data = await videoApi.list(Object.fromEntries(params.entries()));
 
             const items = (data.data || []).map((item) => {
                 const creator = creatorLookup.get(String(item.creator_id));
@@ -1127,11 +1120,11 @@ export default function ContentStudioPage() {
         const confirmed = window.confirm("Delete this chat?");
         if (!confirmed) return;
 
-        const res = await fetch(`/api/chats/${targetChatId}`, {
-            method: "DELETE",
-        });
-
-        if (!res.ok) return;
+        try {
+            await chatsApi.delete(targetChatId);
+        } catch {
+            return;
+        }
 
         setHistory((current) => current.filter((item) => item.id !== targetChatId));
 
@@ -1146,12 +1139,9 @@ export default function ContentStudioPage() {
     const fetchChargeStatus = useCallback(async (requestId, attempts = 20) => {
         for (let attempt = 0; attempt < attempts; attempt += 1) {
             try {
-                const res = await fetch(`/api/chat/charge?requestId=${encodeURIComponent(requestId)}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data?.charge?.status === "settled" || data?.charge?.status === "refunded") {
-                        return data.charge;
-                    }
+                const data = await chatsApi.chargeStatus(requestId);
+                if (data?.charge?.status === "settled" || data?.charge?.status === "refunded") {
+                    return data.charge;
                 }
             } catch {
                 // Retry below.
@@ -1217,6 +1207,7 @@ export default function ContentStudioPage() {
         setMessages((current) => [...current, userMsg]);
         setInputValue("");
         setInitialPrompt("");
+        setChatError("");
         setIsTyping(true);
         setChat((current) => current ? {
             ...current,
@@ -1234,7 +1225,6 @@ export default function ContentStudioPage() {
                     messages: outgoingMessages,
                     chatId,
                     requestId,
-                    userId: user.id,
                     videoUrl: chat?.video_url || searchParams.get("videoUrl") || null,
                     videoTitle: searchParams.get("videoTitle") || chat?.title || null,
                     type: chat?.video_url || searchParams.get("videoUrl") ? "video" : "general",
@@ -1254,7 +1244,7 @@ export default function ContentStudioPage() {
                     errorMessage = responseText || errorMessage;
                 }
 
-                setMessages((current) => [...current, { role: "assistant", content: errorMessage }]);
+                setChatError(errorMessage);
                 return;
             }
 
@@ -1325,6 +1315,7 @@ export default function ContentStudioPage() {
                 }
             }
 
+            setChatError("");
             fetchHistory();
         } finally {
             setIsTyping(false);
@@ -1522,6 +1513,12 @@ export default function ContentStudioPage() {
                                 )}
                             </div>
                         </div>
+
+                        {chatError && (
+                            <div style={styles.errorBanner} role="alert">
+                                {chatError}
+                            </div>
+                        )}
 
                         <div style={styles.chatScroll} ref={chatScrollRef}>
                             <div style={styles.chatContent}>

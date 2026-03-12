@@ -27,7 +27,17 @@ export default function Board({
     setIdeas(allIdeas)
   }
   useEffect(() => {
-    loadIdeas()
+    let isMounted = true
+
+    getIdeas().then((allIdeas) => {
+      if (isMounted) {
+        setIdeas(allIdeas)
+      }
+    })
+
+    return () => {
+      isMounted = false
+    }
   }, [])
   const handleDragStart = (e, idea) => {
     setDraggedItem(idea)

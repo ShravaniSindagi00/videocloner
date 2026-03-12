@@ -1,24 +1,18 @@
 'use client';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { RevenueStore } from '@/lib/revenue-store';
 
 export default function RevenueView() {
     const [activeTab, setActiveTab] = useState('overview');
-    const [transactions, setTransactions] = useState([]);
-    const [deals, setDeals] = useState([]);
+    const [transactions, setTransactions] = useState(() => RevenueStore.getTransactions());
+    const [deals, setDeals] = useState(() => RevenueStore.getDeals());
     const [showModal, setShowModal] = useState(false);
     const [modalType, setModalType] = useState('transaction');
 
     const [formData, setFormData] = useState({
         source: '', amount: '', date: '', type: 'one-time', description: '', brand: '', stage: 'proposed'
     });
-
-    useEffect(() => {
-        setTransactions(RevenueStore.getTransactions());
-        setDeals(RevenueStore.getDeals());
-    }, []);
-
     const stats = useMemo(() => {
         let monthly = 0, recurring = 0, lifetime = 0;
         const now = new Date();

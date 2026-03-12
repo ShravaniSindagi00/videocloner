@@ -1,16 +1,17 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import useAuth from '@/hooks/useAuth'; // Note: Cannot use hooks in API routes directly, will use session/headers or supabase.auth
+import { requireAuth } from '@/lib/server-auth';
 
 export async function GET(req) {
+    const auth = await requireAuth(req);
+    if (auth.error) {
+        return auth.error;
+    }
+
     const { searchParams } = new URL(req.url);
-    const userId = searchParams.get('userId');
+    const userId = auth.userId;
     const videoUrl = searchParams.get('videoUrl');
     const type = searchParams.get('type');
-
-    if (!userId) {
-        return NextResponse.json({ error: 'userId is required' }, { status: 400 });
-    }
 
     let query = supabase
         .from('chats')
@@ -37,11 +38,12 @@ export async function GET(req) {
 
 export async function POST(req) {
     try {
-        const { userId, type, videoUrl, title } = await req.json();
-
-        if (!userId) {
-            return NextResponse.json({ error: 'userId is required' }, { status: 400 });
+        const auth = await requireAuth(req);
+        if (auth.error) {
+            return auth.error;
         }
+        const { userId } = auth;
+        const { type, videoUrl, title } = await req.json();
 
         const { data: newChat, error } = await supabase
             .from('chats')

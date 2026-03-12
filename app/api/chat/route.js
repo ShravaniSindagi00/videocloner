@@ -1,11 +1,9 @@
 import { AI_BEHAVIOR_PRINCIPLES } from '@/lib/ai/guidelines';
 import { randomUUID } from 'crypto';
-import { cookies } from 'next/headers';
 import { OpenAI } from 'openai';
 import { getTranscriptFromInput } from '@/lib/transcript';
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { verifyToken } from '@/lib/auth';
 import { extractVideoInfo } from '@/lib/utils';
 import { processTranscriptPipeline, resolveProcessingUrl } from '@/lib/video/understanding';
 import { getUserTier, TRANSCRIPT_FETCH_FAILED_MESSAGE } from '@/lib/transcript/pipeline-policy';
@@ -26,6 +24,7 @@ import {
   persistChatMessage,
   updateChatMetadata,
 } from '@/lib/chat/checkpoints';
+import { requireAuth } from '@/lib/server-auth';
 
 const INPUT_TYPE = {
   CHAT_ONLY: 'chat_only',
@@ -170,6 +169,40 @@ function isPracticalDerivedRequest(text = '') {
   return practicalPatterns.some((pattern) => pattern.test(normalized));
 }
 
+function isGeneralKnowledgeQuestion(text = '') {
+  const normalized = String(text || '').trim().toLowerCase();
+  if (!normalized) return false;
+
+  const generalQuestionPatterns = [
+    /^what is\b/,
+    /^who is\b/,
+    /^define\b/,
+    /^meaning of\b/,
+    /^explain\b/,
+    /^tell me about\b/,
+  ];
+
+  const explicitlyVideoBoundPatterns = [
+    /\bthis video\b/,
+    /\bthe video\b/,
+    /\bin this video\b/,
+    /\bfrom the video\b/,
+    /\bin the video\b/,
+    /\bvideo about\b/,
+    /\babout this video\b/,
+    /\bshown here\b/,
+    /\bsaid here\b/,
+    /\bwhat did he say\b/,
+    /\bwhat did she say\b/,
+    /\bwhat did they say\b/,
+  ];
+
+  return (
+    generalQuestionPatterns.some((pattern) => pattern.test(normalized)) &&
+    !explicitlyVideoBoundPatterns.some((pattern) => pattern.test(normalized))
+  );
+}
+
 /* -------------------- JSON SAFE PARSERS -------------------- */
 
 function safeParseIntent(text) {
@@ -253,6 +286,7 @@ Rules:
 - Requests to rewrite, remix, repurpose, make it more X, or create versions are RELATED, not UNRELATED.
 - Requests to add CTAs like subscribe/like/share, write hooks/openings/closings, or list what outputs you can create from this video are RELATED, not UNRELATED.
 - Requests for grounded interpretation of delivery/style/accent/context are RELATED if they can reasonably be inferred from the video and its topic.
+- Requests asking for the meaning, definition, cultural background, or simple explanation of a topic, event, object, place, or term that is central to the video's subject are RELATED, not UNRELATED.
 - Requests to adapt the topic to a specific product/model/context, explain likely fitment, suggest installation/application steps, or use user-provided references are RELATED, not UNRELATED.
 - Output ONLY JSON.
 
@@ -471,36 +505,29 @@ export async function POST(req) {
 
   try {
     log.info('POST /api/chat');
+    const auth = await requireAuth(req);
+    if (auth.error) {
+      return auth.error;
+    }
 
     const body = await req.json();
     const {
       messages,
       chatId,
-      userId,
       requestId: incomingRequestId,
       videoUrl: initialVideoUrl,
       videoTitle: initialVideoTitle,
       type: initialType,
     } = body || {};
+    const userId = auth.userId;
 
     if (!Array.isArray(messages) || messages.length === 0) {
       log.warn('Missing messages in request body');
       return NextResponse.json({ error: 'Missing messages' }, { status: 400 });
     }
 
-    if (userId && Number.isNaN(Number(userId))) {
+    if (Number.isNaN(Number(userId))) {
       return NextResponse.json({ error: 'Invalid userId' }, { status: 400 });
-    }
-
-    const cookieStore = await cookies();
-    const token = cookieStore.get('session')?.value;
-    const sessionPayload = token ? await verifyToken(token) : null;
-
-    if (userId) {
-      const authenticatedUserId = sessionPayload?.sub || sessionPayload?.id;
-      if (!authenticatedUserId || String(authenticatedUserId) !== String(userId)) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-      }
     }
 
     const openai = new OpenAI({
@@ -841,63 +868,15 @@ export async function POST(req) {
     let relevance = VIDEO_RELEVANCE.RELATED;
     const isDerivedRequest = isRemixOrDerivedRequest(lastUserMessage);
     const isPracticalRequest = isPracticalDerivedRequest(lastUserMessage);
+    const isGeneralQuestion = isGeneralKnowledgeQuestion(lastUserMessage);
     if (inputType === INPUT_TYPE.VIDEO && videoAnalysis) {
-      if (isDerivedRequest) {
+      if (isGeneralQuestion) {
+        relevance = VIDEO_RELEVANCE.UNRELATED;
+      } else if (isDerivedRequest) {
         relevance = VIDEO_RELEVANCE.RELATED;
       } else {
         hasIncurredExternalCost = true;
         relevance = await classifyVideoRelevance(openai, lastUserMessage, videoAnalysis, transcriptText);
-      }
-      if (relevance === VIDEO_RELEVANCE.UNRELATED) {
-        const unrelatedResponse = "That’s outside the topic of this video.";
-
-        if (currentChatId) {
-          await persistChatMessage(currentChatId, 'assistant', unrelatedResponse, { requestId });
-          await updateChatMetadata(currentChatId, {
-            lastMessagePreview: unrelatedResponse,
-          });
-        }
-
-        if (reservationRequestId && reservationUserId) {
-          const breakdown = buildChatCostBreakdown({
-            hasVideo,
-            didAnalyzeVideo,
-            shortCircuitReason: 'unrelated',
-          });
-          const chargedCost = calculateActualChatCost({
-            hasVideo,
-            didAnalyzeVideo,
-            shortCircuitReason: 'unrelated',
-          });
-
-          await settleChatCredits({
-            userId: reservationUserId,
-            requestId: reservationRequestId,
-            actualCost: chargedCost,
-            metadata: {
-              source: 'chat_api',
-              chatId: currentChatId,
-              chatTitle: currentChatTitle,
-              tier: billingTier,
-              userMessage: lastUserMessage,
-              assistantPreview: unrelatedResponse,
-              billingBreakdown: breakdown,
-              analysisMetadata: videoAnalysis?.analysis_metadata || null,
-              shortCircuitReason: 'unrelated',
-            },
-          });
-          reservationRequestId = null;
-        }
-
-        return new Response(unrelatedResponse, {
-          status: 200,
-          headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            'x-chat-request-id': requestId,
-            'x-chat-rate-limit-hourly-remaining': String(rateLimitInfo?.hourly_remaining ?? ''),
-            'x-chat-rate-limit-daily-remaining': String(rateLimitInfo?.daily_remaining ?? ''),
-          },
-        });
       }
     }
 
@@ -905,19 +884,27 @@ export async function POST(req) {
     const intent = await classifyUserIntent(openai, lastUserMessage);
     let systemPrompt = '';
     if (inputType === INPUT_TYPE.VIDEO && videoAnalysis) {
-      const evidence = buildVideoEvidence(videoAnalysis, transcriptText);
-      const videoMode = isPracticalRequest
-        ? VIDEO_MODE.DERIVED
-        : relevance === VIDEO_RELEVANCE.DIRECT
-          ? VIDEO_MODE.DIRECT
-          : VIDEO_MODE.RELATED;
+      if (relevance === VIDEO_RELEVANCE.UNRELATED) {
+        systemPrompt = `${AI_BEHAVIOR_PRINCIPLES}\n${CHAT_SYSTEM_PROMPT}
 
-      systemPrompt = videoMode === VIDEO_MODE.DIRECT
-        ? `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_DIRECT_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`
-        : videoMode === VIDEO_MODE.DERIVED
-          ? `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_DERIVED_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`
-          : `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_RELATED_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`;
-      if (intent === INTENT_TYPE.UNCLEAR_NEEDS_CLARITY) systemPrompt += VIDEO_CLARIFY_PROMPT;
+The user previously shared a video, but their current question is not actually about specific video details.
+Answer normally using general knowledge instead of rejecting the question.
+Do not say the question is outside the topic of the video unless the user explicitly asks you to stay video-only.`;
+      } else {
+        const evidence = buildVideoEvidence(videoAnalysis, transcriptText);
+        const videoMode = isPracticalRequest
+          ? VIDEO_MODE.DERIVED
+          : relevance === VIDEO_RELEVANCE.DIRECT
+            ? VIDEO_MODE.DIRECT
+            : VIDEO_MODE.RELATED;
+
+        systemPrompt = videoMode === VIDEO_MODE.DIRECT
+          ? `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_DIRECT_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`
+          : videoMode === VIDEO_MODE.DERIVED
+            ? `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_DERIVED_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`
+            : `${AI_BEHAVIOR_PRINCIPLES}\n${VIDEO_RELATED_PROMPT}\n\nVIDEO EVIDENCE:\n${evidence}`;
+        if (intent === INTENT_TYPE.UNCLEAR_NEEDS_CLARITY) systemPrompt += VIDEO_CLARIFY_PROMPT;
+      }
     } else {
       systemPrompt = `${AI_BEHAVIOR_PRINCIPLES}\n${CHAT_SYSTEM_PROMPT}`;
     }

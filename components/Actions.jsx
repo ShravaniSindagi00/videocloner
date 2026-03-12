@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import useAuth from '@/hooks/useAuth';
+import { chatsApi } from '@/lib/api/chats';
 
 export default function Actions({ video }) {
     const router = useRouter();
@@ -50,8 +51,7 @@ export default function Actions({ video }) {
         });
 
         try {
-            const res = await fetch(`/api/chats?userId=${user.id}&type=video&videoUrl=${encodeURIComponent(videoUrl)}`);
-            const data = await res.json();
+            const data = await chatsApi.list({ type: 'video', videoUrl });
 
             if (data.chats && data.chats.length > 0) {
                 router.push(`/content-studio/${data.chats[0].id}`);

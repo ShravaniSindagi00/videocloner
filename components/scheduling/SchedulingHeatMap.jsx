@@ -1,19 +1,14 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState } from 'react';
 import { Scheduling } from '@/lib/scheduling';
 
 /**
  * SchedulingHeatMap - Visual 7x24 grid showing optimal posting times
  */
 export default function SchedulingHeatMap({ platform = 'youtube', onSelectSlot }) {
-    const [heatMapData, setHeatMapData] = useState(null);
+    const [heatMapData] = useState(() => Scheduling.getHeatMapData(platform));
     const [hoveredSlot, setHoveredSlot] = useState(null);
-
-    useEffect(() => {
-        const data = Scheduling.getHeatMapData(platform);
-        setHeatMapData(data);
-    }, [platform]);
 
     if (!heatMapData) {
         return (
