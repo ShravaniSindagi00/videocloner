@@ -1,16 +1,36 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { enqueueCreatorSync } from "@/lib/queueProducer";
 import { cleanHandle } from "@/lib/utils";
+import { requireAuth } from '@/lib/server-auth';
 
 export async function GET(request) {
   console.log(`[GET] /api/creators - Starting request`);
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) {
+      return auth.error;
+    }
+
     const { searchParams } = new URL(request.url);
 
     const id = searchParams.get("id");
-    const userId = searchParams.get("userId");
+    const userId = auth.userId;
     const ids = searchParams.get("ids"); // Comma-separated list of creator IDs
+    const all = searchParams.get("all");
+    const pageParam = searchParams.get("page");
+    const limitParam = searchParams.get("limit");
+    const rawPage = Number.parseInt(pageParam || "", 10);
+    const rawLimit = Number.parseInt(limitParam || "", 10);
+    const shouldFetchAll = all === "1" || all === "true";
+    const page =
+      Number.isInteger(rawPage) && rawPage > 0
+        ? rawPage
+        : 1;
+    const limit =
+      Number.isInteger(rawLimit) && rawLimit > 0
+        ? rawLimit
+        : 20;
+    const hasPagination = !shouldFetchAll;
 
     // 1) single creator
     if (id) {
@@ -41,30 +61,42 @@ export async function GET(request) {
     }
 
     // 3) creators subscribed by user
-    if (userId) {
-      const { data, error } = await supabase
-        .from("user_creators")
-        .select("creator_id, creators(*)")
-        .eq("user_id", Number(userId))
-        .order("created_at", { ascending: false });
+    let query = supabase
+      .from("user_creators")
+      .select("creator_id, creators(*)", hasPagination ? { count: "exact" } : undefined)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
 
-      if (error)
-        return NextResponse.json({ error: error.message }, { status: 500 });
-
-      const creators = (data || []).map((row) => row.creators).filter(Boolean);
-
-      return NextResponse.json(creators);
+    if (hasPagination) {
+      const from = (page - 1) * limit;
+      const to = from + limit - 1;
+      query = query.range(from, to);
     }
 
-    // 4) fallback list (optional)
-    const { data, error } = await supabase
-      .from("creators")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const { data, error, count } = await query;
 
     if (error)
       return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json(data);
+
+    const creators = (data || []).map((row) => row.creators).filter(Boolean);
+
+    if (hasPagination) {
+      const total = count || 0;
+      const totalPages = total > 0 ? Math.ceil(total / limit) : 0;
+
+      return NextResponse.json({
+        creators,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages,
+          hasMore: page < totalPages,
+        },
+      });
+    }
+
+    return NextResponse.json(creators);
   } catch (err) {
     console.error(`[GET] /api/creators - Error: ${err.message}`, err);
     return NextResponse.json(
@@ -78,11 +110,16 @@ export async function GET(request) {
 export async function POST(request) {
   console.log(`[POST] /api/creators - Starting request`);
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) {
+      return auth.error;
+    }
+
     const body = await request.json();
 
     const creatorId = body.creatorId || body.creator_id;
     const platform = body.platform;
-    const user_id = body.user_id !== undefined ? Number(body.user_id) : null;
+    const user_id = auth.userId;
 
     const name = body.name || null; // ✅ no fallback to creatorId
     const avatar_url = body.avatar_url || null;
@@ -94,7 +131,7 @@ export async function POST(request) {
     if (!creatorId || !platform || !user_id) {
       return NextResponse.json(
         {
-          error: "creator_id (or creatorId), platform and user_id are required",
+          error: "creator_id (or creatorId) and platform are required",
         },
         { status: 400 },
       );
@@ -394,10 +431,15 @@ export async function POST(request) {
 export async function DELETE(request) {
   console.log(`[DELETE] /api/creators - Starting request`);
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) {
+      return auth.error;
+    }
+
     const { searchParams } = new URL(request.url);
 
     const creatorId = searchParams.get("id");
-    const userId = searchParams.get("userId");
+    const userId = auth.userId;
 
     if (!creatorId) {
       return NextResponse.json(
@@ -406,41 +448,26 @@ export async function DELETE(request) {
       );
     }
 
-    // unsubscribe flow
-    if (userId) {
-      const { error: unsubError } = await supabase
-        .from("user_creators")
-        .delete()
-        .eq("user_id", Number(userId))
-        .eq("creator_id", creatorId);
+    const { error: unsubError } = await supabase
+      .from("user_creators")
+      .delete()
+      .eq("user_id", userId)
+      .eq("creator_id", creatorId);
 
-      if (unsubError)
-        return NextResponse.json({ error: unsubError.message }, { status: 500 });
+    if (unsubError)
+      return NextResponse.json({ error: unsubError.message }, { status: 500 });
 
-      // also cleanup watchlists_data
-      const { error: watchlistError } = await supabase
-        .from("watchlists_data")
-        .delete()
-        .eq("user_id", Number(userId))
-        .eq("creator_id", creatorId);
+    const { error: watchlistError } = await supabase
+      .from("watchlists_data")
+      .delete()
+      .eq("user_id", userId)
+      .eq("creator_id", creatorId);
 
-      if (watchlistError) {
-        console.error(`[DELETE] /api/creators - Watchlist cleanup failed: ${watchlistError.message}`);
-      }
-
-      return NextResponse.json({ success: true, unsubscribed: true });
+    if (watchlistError) {
+      console.error(`[DELETE] /api/creators - Watchlist cleanup failed: ${watchlistError.message}`);
     }
 
-    // admin delete creator
-    const { error } = await supabase
-      .from("creators")
-      .delete()
-      .eq("id", creatorId);
-
-    if (error)
-      return NextResponse.json({ error: error.message }, { status: 500 });
-
-    return NextResponse.json({ success: true, deletedCreator: true });
+    return NextResponse.json({ success: true, unsubscribed: true });
   } catch (err) {
     console.error(`[DELETE] /api/creators - Error: ${err.message}`, err);
     return NextResponse.json(

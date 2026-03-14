@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import { YouTube } from '@/lib/youtube';
 import { deductTokens } from '@/lib/tokens/deductTokens';
+import { fetchAllUserCreators } from '@/lib/creators';
+import { videoApi } from '@/lib/api/video';
 
 export function useVideoDetail(videoId, userId) {
   const [video, setVideo] = useState(null);
@@ -57,24 +59,10 @@ export function useVideoDetail(videoId, userId) {
       }
 
       console.log('[useVideoDetail] API Request:', { platform, identifier, userId });
-      const res = await fetch(`/api/analyze/${platform}/${identifier}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          description: videoData.description || "",
-          platform,
-          userId // Pass userId so the backend can unlock it
-        }),
+      const data = await videoApi.analyze(platform, identifier, {
+        description: videoData.description || "",
+        platform,
       });
-
-      console.log('[useVideoDetail] API Status:', res.status);
-
-      if (!res.ok) {
-        setAnalysis(null);
-        return;
-      }
-
-      const data = await res.json();
       console.log('[useVideoDetail] API Response Data:', data);
       setAnalysis(data?.error ? null : data);
 
@@ -100,11 +88,10 @@ export function useVideoDetail(videoId, userId) {
       setLoading(true);
 
       try {
-        const creatorsRes = await fetch(`/api/creators?userId=${encodeURIComponent(userId)}`);
         let formattedCreators = [];
 
-        if (creatorsRes.ok) {
-          const creatorsData = await creatorsRes.json();
+        try {
+          const { creators: creatorsData } = await fetchAllUserCreators();
           formattedCreators = (creatorsData || []).map((c) => ({
             id: c.id,
             name: c.name,
@@ -115,20 +102,12 @@ export function useVideoDetail(videoId, userId) {
             description: c.description,
           }));
           setCreators(formattedCreators);
+        } catch (creatorError) {
+          console.warn('Failed to fetch creators:', creatorError);
         }
 
         // ✅ this is now the correct endpoint
-        const videoRes = await fetch(
-          `/api/video/detail?videoId=${encodeURIComponent(videoId)}&userId=${encodeURIComponent(userId)}`
-        );
-
-        if (!videoRes.ok) {
-          console.warn("Video detail fetch failed:", await videoRes.text());
-          setVideo(null);
-          return;
-        }
-
-        const v = await videoRes.json();
+        const v = await videoApi.detail(videoId);
         console.log('[useVideoDetail] API Response:', v);
 
         const isShort = v.platform === 'youtube' ? await YouTube.isShort(v.id) : false;
@@ -181,7 +160,7 @@ export function useVideoDetail(videoId, userId) {
     }
 
     fetchData();
-  }, [videoId, userId]); // Removed fetchAnalysis from deps
+  }, [videoId, userId, fetchAnalysis]);
 
   return {
     video,

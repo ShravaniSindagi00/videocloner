@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState } from 'react';
 import { Scheduling } from '@/lib/scheduling';
 
 /**
@@ -8,13 +8,8 @@ import { Scheduling } from '@/lib/scheduling';
  * Used in Draft sections to recommend optimal scheduling
  */
 export default function BestTimesWidget({ platform = 'youtube', onSelectTime, compact = false }) {
-    const [insights, setInsights] = useState(null);
+    const [insights] = useState(() => Scheduling.getSchedulingInsights(platform));
     const [showAll, setShowAll] = useState(false);
-
-    useEffect(() => {
-        const data = Scheduling.getSchedulingInsights(platform);
-        setInsights(data);
-    }, [platform]);
 
     if (!insights) return null;
 

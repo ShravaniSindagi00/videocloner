@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { NextResponse } from "next/server";
+import { requireAuth } from '@/lib/server-auth';
 
 /**
  * Helpers
@@ -52,12 +53,14 @@ function isTruthyParam(v) {
  */
 export async function GET(request) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) {
+      return auth.error;
+    }
+
     const { searchParams } = new URL(request.url);
 
-    const userId = searchParams.get("userId");
-    if (!userId) {
-      return NextResponse.json({ error: "userId is required" }, { status: 400 });
-    }
+    const userId = auth.userId;
 
     const limit = parseLimit(searchParams.get("limit"), 20);
 

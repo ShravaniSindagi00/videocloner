@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import useAuth from './useAuth';
+import { creditsApi } from '@/lib/api/credits';
 
 export default function useCredits() {
     const { user } = useAuth();
@@ -12,8 +13,7 @@ export default function useCredits() {
         if (!user?.id) return;
         setLoading(true);
         try {
-            const res = await fetch(`/api/credits?userId=${user.id}`);
-            const data = await res.json();
+            const data = await creditsApi.getBalance();
             setBalance(data.balance || 0);
         } catch (e) {
             console.error('Error fetching balance:', e);

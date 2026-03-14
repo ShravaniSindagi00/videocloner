@@ -1,4 +1,5 @@
 'use client';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
@@ -37,15 +38,10 @@ export default function OptimizationModal({ video, onClose }) {
     const analyzeThumbnail = async (url) => {
         setIsAnalyzingImage(true);
         try {
-            const res = await fetch('/api/gemini/vision', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+            const data = await apiUtil.post('/api/gemini/vision', {
                     imageUrl: url,
                     prompt: "Analyze this YouTube thumbnail. Rate it from 0-100 based on: Text Readability, Face Expression, and High Contrast. Return JSON: { \"score\": 85, \"feedback\": [\"Good contrast\", \"Text too small\"] }"
-                })
-            });
-            const data = await res.json();
+                });
             if (data.success) {
                 const jsonMatch = data.data.match(/\{[\s\S]*\}/);
                 if (jsonMatch) {
@@ -62,15 +58,11 @@ export default function OptimizationModal({ video, onClose }) {
     const handleRegenerate = async () => {
         setIsRegenerating(true);
         try {
-            const res = await fetch('/api/ai/titles', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title: currentTitle, topic: video?.snippet?.title })
+            const data = await apiUtil.post('/api/ai/titles', {
+                title: currentTitle,
+                topic: video?.snippet?.title
             });
-            if (res.ok) {
-                const data = await res.json();
-                if (data.suggestions) setSuggestions(data.suggestions);
-            }
+            if (data.suggestions) setSuggestions(data.suggestions);
         } catch (e) {
             console.error('Failed to regenerate:', e);
         } finally {
@@ -266,7 +258,7 @@ export default function OptimizationModal({ video, onClose }) {
                     ) : (
                         <div style={{ color: '#9ca3af', fontStyle: 'italic', textAlign: 'center', padding: '20px' }}>
                             <i className="fa-regular fa-image" style={{ fontSize: '24px', marginBottom: '8px', display: 'block' }}></i>
-                            Click "Analyze Thumbnail" to get AI feedback on faces, text, and composition.
+                            Click &quot;Analyze Thumbnail&quot; to get AI feedback on faces, text, and composition.
                         </div>
                     )}
                 </div>

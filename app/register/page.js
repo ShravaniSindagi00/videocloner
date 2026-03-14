@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect, useRef, Suspense } from "react";
+import { apiUtil } from "@/lib/api/apiUtil";
 
 // ─── shared styles ───────────────────────────────────────────────────────────
 const inputBase = {
@@ -56,17 +57,16 @@ function RegisterForm() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/auth/send-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: email, password, name, referral_code: referralCode || undefined }),
+      await apiUtil.post('/api/auth/send-otp', {
+        username: email,
+        password,
+        name,
+        referral_code: referralCode || undefined,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Something went wrong');
       setStep('otp');
       setResendCooldown(60);
     } catch (err) {
-      setError(err.message);
+      setError(err?.data?.error || err.message);
     } finally {
       setLoading(false);
     }
@@ -83,16 +83,13 @@ function RegisterForm() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/auth/verify-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: email, otp: code }),
+      await apiUtil.post('/api/auth/verify-otp', {
+        username: email,
+        otp: code,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Something went wrong');
       router.push('/onboarding');
     } catch (err) {
-      setError(err.message);
+      setError(err?.data?.error || err.message);
       setOtp(['', '', '', '', '', '']);
       otpRefs.current[0]?.focus();
     } finally {
@@ -107,16 +104,15 @@ function RegisterForm() {
     setError('');
     setOtp(['', '', '', '', '', '']);
     try {
-      const res = await fetch('/api/auth/send-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: email, password, name, referral_code: referralCode || undefined }),
+      await apiUtil.post('/api/auth/send-otp', {
+        username: email,
+        password,
+        name,
+        referral_code: referralCode || undefined,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Something went wrong');
       setResendCooldown(60);
     } catch (err) {
-      setError(err.message);
+      setError(err?.data?.error || err.message);
     } finally {
       setLoading(false);
     }
@@ -234,7 +230,7 @@ function RegisterForm() {
         }}>
           <span style={{ fontSize: '20px' }}>🎁</span>
           <span style={{ fontSize: '14px', color: '#92400e', fontWeight: '600' }}>
-            You were referred! You'll get <strong>+10 bonus credits</strong> on signup.
+            You were referred! You&apos;ll get <strong>+10 bonus credits</strong> on signup.
           </span>
         </div>
       )}
@@ -363,7 +359,7 @@ function RegisterForm() {
       {/* Resend + back */}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', marginTop: '24px' }}>
         <p style={{ fontSize: '14px', color: '#6b7280', margin: 0 }}>
-          Didn't receive the code?{' '}
+          Didn&apos;t receive the code?{' '}
           <button
             onClick={handleResend}
             disabled={resendCooldown > 0 || loading}

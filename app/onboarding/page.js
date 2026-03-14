@@ -433,7 +433,7 @@ export default function OnboardingPage() {
                         </div>
 
                         <p style={{ fontSize: '13px', color: '#9ca3af', marginTop: '8px' }}>
-                            💡 We'll fetch your profile data to populate your dashboard. YouTube is connected separately via Channel Audit.
+                            💡 We&apos;ll fetch your profile data to populate your dashboard. YouTube is connected separately via Channel Audit.
                         </p>
                     </>
                 );

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 const INITIAL_TRENDS = [
     { id: 1, topic: 'AI Wearables', velocity: 450, volume: 'High', sentiment: 'Mixed' },
@@ -15,10 +16,9 @@ export function useNewsjackingTrends() {
         async function fetchTrends() {
             try {
                 // Fetch general trends or specific to user's niche if available
-                const res = await fetch('/api/trend-radar?niche=technology');
-                if (!res.ok) throw new Error('Failed to fetch trends');
-
-                const data = await res.json();
+                const data = await apiUtil.get('/api/trend-radar', {
+                    params: { niche: 'technology' }
+                });
 
                 if (data.trends && data.trends.length > 0) {
                     // Map API data to component format

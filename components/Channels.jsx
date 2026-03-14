@@ -3,12 +3,84 @@
 import { formatNumber, determineGenre } from '@/lib/utils'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import CreatorModal from './channels/CreatorModal'
-import { Storage } from '@/lib/storage'
 import useAuth from '@/hooks/useAuth'
 import Skeleton from '@/components/ui/Skeleton'
+import { apiUtil } from '@/lib/api/apiUtil'
+
+const TRANSPARENT_PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+
+const getCreatorAvatarSrc = (creator) => {
+  if (!creator?.avatar) {
+    return `https://ui-avatars.com/api/?name=${encodeURIComponent(creator?.name || 'Creator')}&background=random`
+  }
+
+  if (
+    creator.avatar.includes('cloudinary.com') ||
+    creator.avatar.includes('r2.dev') ||
+    creator.avatar.includes('cdn.emulaince.com')
+  ) {
+    return creator.avatar
+  }
+
+  return `/api/image-proxy?url=${encodeURIComponent(creator.avatar)}`
+}
+
+function LazyAvatarImage({
+  creator,
+  className,
+  alt,
+  style,
+  width,
+  height,
+  onError,
+}) {
+  const imgRef = useRef(null)
+  const [shouldLoad, setShouldLoad] = useState(
+    () => typeof window !== 'undefined' && typeof window.IntersectionObserver === 'undefined'
+  )
+
+  useEffect(() => {
+    const node = imgRef.current
+
+    if (!node || shouldLoad) return undefined
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setShouldLoad(true)
+            observer.disconnect()
+          }
+        })
+      },
+      { rootMargin: '200px 0px' }
+    )
+
+    observer.observe(node)
+
+    return () => observer.disconnect()
+  }, [shouldLoad])
+
+  return (
+    <img
+      ref={imgRef}
+      src={shouldLoad ? getCreatorAvatarSrc(creator) : TRANSPARENT_PIXEL}
+      className={className}
+      alt={alt}
+      width={width}
+      height={height}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      style={style}
+      onError={onError}
+    />
+  )
+}
 
 export default function Channels({
   creators,
@@ -16,63 +88,62 @@ export default function Channels({
   onAddChannel,
   onRemoveChannel,
   isLoading = false,
+  isLoadingMore = false,
+  pagination = { page: 1, totalPages: 0, total: 0 },
+  onLoadMore,
 }) {
   const router = useRouter()
+  const hasUserScrolledRef = useRef(false)
   const [selectedGenre, setSelectedGenre] = useState('All')
   const [selectedCreator, setSelectedCreator] = useState(null)
   const { user } = useAuth()
 
   // Custom watchlists from database: { "My List": ["creator_id_1", "creator_id_2"] }
   const [customAssignments, setCustomAssignments] = useState({})
-  const [loadingWatchlists, setLoadingWatchlists] = useState(false)
 
   // Dropdown state for responsive genre filter
   const [activeDropdown, setActiveDropdown] = useState(null)
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0, width: 0 })
   const [isMobile, setIsMobile] = useState(false)
-  const [dropdownHovered, setDropdownHovered] = useState(false)
-
-  // Fetch watchlists from database
-  const fetchWatchlists = async () => {
-    if (!user?.id) return
-
-    setLoadingWatchlists(true)
-    try {
-      const res = await fetch('/api/watchlists')
-      if (!res.ok) {
-        console.error('Failed to fetch watchlists')
-        return
-      }
-
-      const data = await res.json()
-      if (data && data.length > 0) {
-        // Transform DB records into customAssignments format
-        const dbAssignments = {}
-        data.forEach((item) => {
-          if (!dbAssignments[item.watchlist_name]) {
-            dbAssignments[item.watchlist_name] = []
-          }
-          if (
-            !dbAssignments[item.watchlist_name].includes(item.creator_id)
-          ) {
-            dbAssignments[item.watchlist_name].push(item.creator_id)
-          }
-        })
-
-        setCustomAssignments(dbAssignments)
-      } else {
-        setCustomAssignments({})
-      }
-    } catch (err) {
-      console.error('Error fetching watchlists:', err)
-    } finally {
-      setLoadingWatchlists(false)
-    }
-  }
 
   // Load watchlists from database on mount
   useEffect(() => {
-    fetchWatchlists()
+    let isMounted = true
+
+    if (!user?.id) {
+      return () => {
+        isMounted = false
+      }
+    }
+
+    apiUtil
+      .get('/api/watchlists')
+      .then((data) => {
+        if (!isMounted) return
+
+        if (data && data.length > 0) {
+          const dbAssignments = {}
+          data.forEach((item) => {
+            if (!dbAssignments[item.watchlist_name]) {
+              dbAssignments[item.watchlist_name] = []
+            }
+            if (!dbAssignments[item.watchlist_name].includes(item.creator_id)) {
+              dbAssignments[item.watchlist_name].push(item.creator_id)
+            }
+          })
+
+          setCustomAssignments(dbAssignments)
+        } else {
+          setCustomAssignments({})
+        }
+      })
+      .catch((err) => {
+        console.error('Error fetching watchlists:', err)
+      })
+
+    return () => {
+      isMounted = false
+    }
   }, [user?.id])
 
   // Mobile detection
@@ -186,6 +257,43 @@ export default function Channels({
       ? hydratedCreators
       : hydratedCreators.filter((c) => c.genre === selectedGenre)
 
+  useEffect(() => {
+    if (!pagination?.hasMore || isLoading || isLoadingMore) {
+      return undefined
+    }
+
+    let ticking = false
+
+    const handleScroll = () => {
+      if (ticking) return
+
+      ticking = true
+      window.requestAnimationFrame(() => {
+        if (window.scrollY > 0) {
+          hasUserScrolledRef.current = true
+        }
+
+        const scrollPosition = window.innerHeight + window.scrollY
+        const pageHeight = document.documentElement.scrollHeight
+        const isNearBottom = scrollPosition >= pageHeight - 500
+
+        if (hasUserScrolledRef.current && isNearBottom) {
+          onLoadMore?.()
+        }
+
+        ticking = false
+      })
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    window.addEventListener('resize', handleScroll)
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+      window.removeEventListener('resize', handleScroll)
+    }
+  }, [pagination?.hasMore, isLoading, isLoadingMore, onLoadMore])
+
   // Group for Watchlist Sidebar
   const sidebarGroups = useMemo(() => {
     const platforms = {
@@ -225,14 +333,12 @@ export default function Channels({
             marginLeft: i > 0 ? '-8px' : '0',
           }}
         >
-          <img
-            src={
-              (c.platform === 'instagram' || c.platform === 'tiktok')
-                ? (c.avatar?.includes('cloudinary.com') ? c.avatar : `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`)
-                : c.avatar
-            }
+          <LazyAvatarImage
+            creator={c}
             alt=""
             className="watchlist-avatar-mini"
+            width="24"
+            height="24"
             style={{
               width: '100%',
               height: '100%',
@@ -255,31 +361,21 @@ export default function Channels({
       if (user?.id) {
         try {
           // 1. Add to the chosen watchlist
-          const res = await fetch('/api/watchlists', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              platform: creator.platform,
-              creator_name: creator.name,
-              creator_id: creator.id,
-              watchlist_name: listName,
-            }),
+          await apiUtil.post('/api/watchlists', {
+            platform: creator.platform,
+            creator_name: creator.name,
+            creator_id: creator.id,
+            watchlist_name: listName,
           })
-
-          if (!res.ok) throw new Error('Failed to save to watchlist')
 
           // 2. Also add to platform-specific default if custom
           const platformDefault = creator.platform.charAt(0).toUpperCase() + creator.platform.slice(1);
           if (listName !== platformDefault) {
-            await fetch('/api/watchlists', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                platform: creator.platform,
-                creator_name: creator.name,
-                creator_id: creator.id,
-                watchlist_name: platformDefault,
-              }),
+            await apiUtil.post('/api/watchlists', {
+              platform: creator.platform,
+              creator_name: creator.name,
+              creator_id: creator.id,
+              watchlist_name: platformDefault,
             })
           }
 
@@ -437,13 +533,12 @@ export default function Channels({
                       className="channel-avatar-wrapper"
                       style={{ flexShrink: 0 }}
                     >
-                      <img
-                        src={c.avatar
-                          ? (c.avatar.includes('cloudinary.com') || c.avatar.includes('r2.dev') || c.avatar.includes('cdn.emulaince.com') ? c.avatar : `/api/image-proxy?url=${encodeURIComponent(c.avatar)}`)
-                          : `https://ui-avatars.com/api/?name=${encodeURIComponent(c.name)}&background=random`}
+                      <LazyAvatarImage
+                        creator={c}
                         className="channel-avatar"
                         alt={c.name}
-                        referrerPolicy="no-referrer"
+                        width="40"
+                        height="40"
                         style={{
                           filter: isImporting
                             ? 'grayscale(0.5)'
@@ -533,6 +628,61 @@ export default function Channels({
               })
             )}
           </div>
+
+          {(pagination.hasMore || isLoadingMore) && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                marginTop: '20px',
+                flexWrap: 'wrap',
+                opacity: isLoadingMore ? 0.7 : 1,
+                transition: 'opacity 0.2s ease',
+                minHeight: '56px',
+                padding: '12px 16px',
+                border: '1px solid #e5e7eb',
+                borderRadius: '12px',
+                background: '#f9fafb',
+              }}
+            >
+              <div style={{ color: '#6b7280', fontSize: '14px' }}>
+                {isLoadingMore
+                  ? `Loading more channels...`
+                  : `Loaded ${creators.length} of ${pagination.total || creators.length} channels • Page ${pagination.page} of ${pagination.totalPages || 1}`}
+              </div>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => onLoadMore?.()}
+                disabled={isLoadingMore}
+                style={{
+                  opacity: isLoadingMore ? 0.6 : 1,
+                  cursor: isLoadingMore ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {isLoadingMore ? 'Loading...' : 'Load more'}
+              </button>
+            </div>
+          )}
+
+          {!pagination.hasMore && !isLoading && creators.length > 0 && pagination.total > 0 && (
+            <div
+              style={{
+                marginTop: '20px',
+                padding: '12px 16px',
+                border: '1px solid #e5e7eb',
+                borderRadius: '12px',
+                background: '#f9fafb',
+                color: '#6b7280',
+                fontSize: '14px',
+                textAlign: 'center',
+              }}
+            >
+              Loaded all {creators.length} channels
+            </div>
+          )}
         </div>
 
         <aside className="channels-sidebar">

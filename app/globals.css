@@ -634,7 +634,7 @@ body {
   box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1) !important;
 }
 
-.channels-header-actions > div {
+.channels-header-actions>div {
   display: flex;
   gap: 1rem;
   align-items: center;
@@ -1519,7 +1519,7 @@ body {
   background: white;
   border: 1px solid #e5e7eb;
   border-radius: 8px;
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   min-width: 100%;
   padding: 4px 0;
   margin-top: 4px;
@@ -4036,6 +4036,7 @@ body {
 
 /* Referral Page Responsive Layout - Mobile Only (≤480px) */
 @media (max-width: 480px) {
+
   /* Stack referral link input and copy button vertically */
   .referral-link-input-wrapper {
     flex-direction: column !important;
@@ -4072,7 +4073,7 @@ body {
     gap: 12px !important;
   }
 
-  .referral-stats-grid > div {
+  .referral-stats-grid>div {
     width: 100% !important;
     min-width: 0 !important;
     box-sizing: border-box;
@@ -4092,19 +4093,19 @@ body {
     gap: 6px !important;
     grid-template-columns: 1fr auto auto !important;
   }
-  
+
   .scripts-filter-bar input {
     min-width: 0 !important;
     font-size: 13px !important;
   }
-  
+
   .scripts-filter-bar button {
     padding: 10px 12px !important;
     font-size: 12px !important;
     white-space: nowrap !important;
   }
-  
-  .scripts-filter-bar > div:first-child {
+
+  .scripts-filter-bar>div:first-child {
     min-width: 0 !important;
   }
 }

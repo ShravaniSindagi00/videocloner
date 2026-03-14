@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
-import { signToken } from '@/lib/auth';
+import { signUserToken } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import { encrypt, decrypt } from '@/lib/crypto';
 import { lookupReferralCode, applyReferral, generateReferralCode } from '@/lib/referral';
@@ -110,9 +110,9 @@ export async function POST(req) {
             }
         }
 
-        // Issue session token
+        // Issue session token (includes basic user profile info)
         const decryptedUsername = decrypt(data.username);
-        const token = await signToken({ sub: data.id, username: decryptedUsername });
+        const token = await signUserToken(data, decryptedUsername);
 
         const cookieStore = await cookies();
         cookieStore.set('session', token, {

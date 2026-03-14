@@ -2,6 +2,7 @@ import { useState } from 'react'
 import posthog from 'posthog-js'
 import { toast } from 'sonner'
 import useCredits from '@/hooks/useCredits'
+import { apiUtil } from '@/lib/api/apiUtil'
 
 export default function AddChannelView({
   onAddChannel,
@@ -46,22 +47,9 @@ export default function AddChannelView({
     setHasSearched(true)
     try {
       // Use our new internal Search API properly
-      const res = await fetch(
-        `/api/search?q=${encodeURIComponent(query)}&mode=smart`,
-      )
-      const data = await res.json()
-
-      if (!res.ok) {
-        if (res.status === 402) {
-          toast.warning(data.error || 'Insufficient tokens for search.')
-        } else if (res.status === 401) {
-          toast.error('Please log in to search.')
-        } else {
-          toast.error(data.error || 'Search failed')
-        }
-        setDiscoverLoading(false)
-        return
-      }
+      const data = await apiUtil.get('/api/search', {
+        params: { q: query, mode: 'smart' },
+      })
 
       setResults(data.results || [])
       if (data.newBalance !== undefined) {
@@ -74,6 +62,13 @@ export default function AddChannelView({
         results_count: data.results?.length || 0,
       })
     } catch (err) {
+      if (err.status === 402) {
+        toast.warning(err?.data?.error || 'Insufficient tokens for search.')
+      } else if (err.status === 401) {
+          toast.error('Please log in to search.')
+      } else {
+        toast.error(err?.data?.error || 'Search failed')
+      }
       console.error('Search failed', err)
       posthog.captureException(err)
     } finally {
@@ -559,7 +554,7 @@ export default function AddChannelView({
                     margin: '0 auto 32px',
                   }}
                 >
-                  Enter a topic (e.g., "Tech Reviewers", "Vegan Chefs") and our
+                  Enter a topic (e.g., &quot;Tech Reviewers&quot;, &quot;Vegan Chefs&quot;) and our
                   bots will scan Google, Instagram, and TikTok to find the best
                   creators for you.
                 </p>
@@ -636,7 +631,7 @@ export default function AddChannelView({
                         className="fa-solid fa-check"
                         style={{ color: '#10b981', marginRight: '8px' }}
                       ></i>{' '}
-                      Scanning Google SERPs for "{query}"...
+                      Scanning Google SERPs for &quot;{query}&quot;...
                     </div>
                     <div
                       style={{
@@ -687,7 +682,7 @@ export default function AddChannelView({
                     <i className="fa-solid fa-arrow-left"></i> Start New Search
                   </button>
                   <h3 style={{ fontWeight: '700' }}>
-                    Found {results.length} creators for "{query}"
+                    Found {results.length} creators for &quot;{query}&quot;
                   </h3>
                 </div>
 

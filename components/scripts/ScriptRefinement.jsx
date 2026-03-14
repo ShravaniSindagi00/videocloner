@@ -1,4 +1,5 @@
 'use client';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
@@ -46,13 +47,7 @@ export default function ScriptRefinement({
 
         setLoading(true);
         try {
-            const response = await fetch(`/api/scripts/${scriptId}/refine`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ instruction: activeInstruction })
-            });
-
-            const data = await response.json();
+            const data = await apiUtil.post(`/api/scripts/${scriptId}/refine`, { instruction: activeInstruction });
             if (data.success) {
                 const newContent = data.script.script_content;
                 setContent(newContent);

@@ -7,7 +7,7 @@ import { TOKEN_COSTS } from '@/lib/tokens/costs';
 /**
  * POST /api/credits/deduct
  * Deducts tokens from user balance for a given action.
- * Uses atomic RPC when available, falls back to read-then-write.
+ * Fails closed if the atomic RPC is unavailable.
  * 
  * Body: { action: string }
  * Returns: { success, newBalance, cost } or error
@@ -46,107 +46,53 @@ export async function POST(req) {
 
         console.log(`[Deduct] User ${userId} attempting ${action} (cost: ${cost})`);
 
-        // Try atomic decrement via RPC first
         let newBalance = null;
-        let usedRpc = false;
+        const { data: tokenData, error: fetchError } = await supabase
+            .from('user_tokens')
+            .select('balance')
+            .eq('user_id', userId)
+            .single();
 
-        try {
-            // increment_balance with negative amount = decrement
-            // First check balance
-            const { data: tokenData, error: fetchError } = await supabase
-                .from('user_tokens')
-                .select('balance')
-                .eq('user_id', userId)
-                .single();
-
-            if (fetchError && fetchError.code !== 'PGRST116') {
-                throw fetchError;
-            }
-
-            const currentBalance = tokenData?.balance || 0;
-
-            if (currentBalance < cost) {
-                console.log(`[Deduct] Insufficient: has ${currentBalance}, needs ${cost}`);
-                return NextResponse.json(
-                    {
-                        error: 'Insufficient tokens',
-                        required: cost,
-                        available: currentBalance,
-                        action
-                    },
-                    { status: 402 }
-                );
-            }
-
-            // Atomic decrement
-            const { error: rpcError } = await supabase.rpc('increment_balance', {
-                uid: userId,
-                amount: -cost
-            });
-
-            if (!rpcError) {
-                usedRpc = true;
-                // Fetch updated balance
-                const { data: updated } = await supabase
-                    .from('user_tokens')
-                    .select('balance')
-                    .eq('user_id', userId)
-                    .single();
-
-                newBalance = updated?.balance ?? (currentBalance - cost);
-                console.log(`[Deduct] ✅ RPC deducted ${cost} for ${action}. New balance: ${newBalance}`);
-            } else {
-                console.warn(`[Deduct] RPC failed, using fallback:`, rpcError.message);
-            }
-        } catch (rpcErr) {
-            console.warn(`[Deduct] RPC error, using fallback:`, rpcErr.message);
+        if (fetchError && fetchError.code !== 'PGRST116') {
+            throw fetchError;
         }
 
-        // Fallback: read-then-write (only if RPC failed)
-        if (!usedRpc) {
-            const { data: tokenData, error: fetchError } = await supabase
-                .from('user_tokens')
-                .select('balance')
-                .eq('user_id', userId)
-                .single();
+        const currentBalance = tokenData?.balance || 0;
 
-            if (fetchError && fetchError.code !== 'PGRST116') {
-                throw fetchError;
-            }
-
-            const currentBalance = tokenData?.balance || 0;
-
-            if (currentBalance < cost) {
-                return NextResponse.json(
-                    {
-                        error: 'Insufficient tokens',
-                        required: cost,
-                        available: currentBalance,
-                        action
-                    },
-                    { status: 402 }
-                );
-            }
-
-            newBalance = currentBalance - cost;
-
-            const { error: updateError } = await supabase
-                .from('user_tokens')
-                .upsert(
-                    {
-                        user_id: userId,
-                        balance: newBalance,
-                        updated_at: new Date().toISOString()
-                    },
-                    { onConflict: 'user_id' }
-                );
-
-            if (updateError) {
-                throw updateError;
-            }
-
-            console.log(`[Deduct] ✅ Fallback deducted ${cost} for ${action}. New balance: ${newBalance}`);
+        if (currentBalance < cost) {
+            console.log(`[Deduct] Insufficient: has ${currentBalance}, needs ${cost}`);
+            return NextResponse.json(
+                {
+                    error: 'Insufficient tokens',
+                    required: cost,
+                    available: currentBalance,
+                    action
+                },
+                { status: 402 }
+            );
         }
+
+        const { error: rpcError } = await supabase.rpc('increment_balance', {
+            uid: userId,
+            amount: -cost
+        });
+
+        if (rpcError) {
+            console.error('[Deduct] Atomic RPC failed:', rpcError);
+            return NextResponse.json(
+                { error: 'Token deduction is temporarily unavailable' },
+                { status: 503 }
+            );
+        }
+
+        const { data: updated } = await supabase
+            .from('user_tokens')
+            .select('balance')
+            .eq('user_id', userId)
+            .single();
+
+        newBalance = updated?.balance ?? (currentBalance - cost);
+        console.log(`[Deduct] ✅ RPC deducted ${cost} for ${action}. New balance: ${newBalance}`);
 
         // Log the transaction (fire and forget)
         try {

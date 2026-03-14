@@ -1,20 +1,13 @@
 'use client';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { Storage } from '@/lib/storage';
 import { formatNumber } from '@/lib/utils';
 
 export default function MySocialView() {
-    const [videos, setVideos] = useState([]);
-    const [creators, setCreators] = useState([]);
+    const [videos] = useState(() => Storage.get('sa_videos', []));
+    const [creators] = useState(() => Storage.get('sa_creators', []));
     const [timeframe, setTimeframe] = useState('Monthly');
-
-    useEffect(() => {
-        const allVideos = Storage.get('sa_videos', []);
-        const allCreators = Storage.get('sa_creators', []);
-        setVideos(allVideos);
-        setCreators(allCreators);
-    }, []);
 
     const stats = useMemo(() => {
         let totalViews = 0;

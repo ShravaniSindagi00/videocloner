@@ -1,16 +1,14 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { cookies } from 'next/headers';
-import { verifyToken } from '@/lib/auth';
+import { requireAuth } from '@/lib/server-auth';
 
 export async function GET(req) {
     try {
-        const { searchParams } = new URL(req.url);
-        const userId = searchParams.get('userId');
-
-        if (!userId) {
-            return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
+        const auth = await requireAuth(req);
+        if (auth.error) {
+            return auth.error;
         }
+        const { userId } = auth;
 
         // Read from user_tokens (single source of truth)
         const { data: utData, error: utError } = await supabase
@@ -30,5 +28,4 @@ export async function GET(req) {
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 }
-
 

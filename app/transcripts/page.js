@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Layout from '@/components/Layout';
 import { toast } from 'sonner';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function TranscriberLab() {
     const [url, setUrl] = useState('');
@@ -23,12 +24,10 @@ export default function TranscriberLab() {
         else if (url.includes('tiktok.com')) platform = 'tiktok';
 
         try {
-            const res = await fetch('/api/social/transcript', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url, platform })
+            const data = await apiUtil.post('/api/social/transcript', {
+                url,
+                platform
             });
-            const data = await res.json();
             if (data.success) {
                 setTranscript(data.transcript);
                 setSource(data.source);

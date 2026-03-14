@@ -4,6 +4,7 @@ import { Suspense, useState, useEffect } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Storage } from '@/lib/storage'
+import { apiUtil } from '@/lib/api/apiUtil'
 
 const DASHBOARD_VIEWS = [
   'dashboard',
@@ -42,6 +43,7 @@ const CORE_NAV_ITEMS = [
     label: 'Watchlist',
     color: '#f59e0b',
   },
+  { id: 'chat', icon: 'fa-clapperboard', label: 'Content Studio', color: '#6366f1' },
   { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
   SHOW_KEYWORDS_NAV
     ? { id: 'keywords', icon: 'fa-key', label: 'Keywords', color: '#8b5cf6' }
@@ -73,7 +75,6 @@ const AUDIT_SECTION = {
 }
 
 const MORE_TOOLS_ITEMS = [
-  { id: 'new-chat', icon: 'fa-comments', label: 'New Chat', color: '#10b981' },
   {
     id: 'outliers',
     icon: 'fa-chart-line',
@@ -112,7 +113,6 @@ const MORE_TOOLS_ITEMS = [
     color: '#14b8a6',
   },
   { id: 'feeds', icon: 'fa-rss', label: 'RSS Feeds', color: '#f59e0b' },
-  { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
   {
     id: 'transcripts',
     icon: 'fa-microphone-lines',
@@ -135,6 +135,50 @@ const PROFILE_ITEMS = [
   { id: 'billing', icon: 'fa-credit-card', label: 'Billing', color: '#eab308' },
 ].filter(Boolean)
 
+function NavItem({ item, nested = false, isActive, isCollapsed, onNavigate }) {
+  return (
+    <motion.button
+      className={`nav-item ${isActive(item.id) ? 'active' : ''} ${nested ? 'nav-item-nested' : ''}`}
+      onClick={() => onNavigate(item.id)}
+      title={isCollapsed ? item.label : ''}
+      whileHover={{ x: 4 }}
+      whileTap={{ scale: 0.98 }}
+      transition={{ duration: 0.15 }}
+    >
+      <motion.i
+        className={`fa-solid ${item.icon} nav-icon`}
+        whileHover={{ scale: 1.15, rotate: 5 }}
+        transition={{ duration: 0.2 }}
+      />
+      <span>{item.label}</span>
+    </motion.button>
+  )
+}
+
+function AccordionTrigger({ label, icon, isOpen, onClick }) {
+  return (
+    <motion.button
+      className={`nav-item nav-accordion-trigger ${isOpen ? 'open' : ''}`}
+      onClick={onClick}
+      whileHover={{ x: 4 }}
+      whileTap={{ scale: 0.98 }}
+      transition={{ duration: 0.15 }}
+    >
+      <motion.i
+        className={`fa-solid ${icon} nav-icon`}
+        whileHover={{ scale: 1.15 }}
+        transition={{ duration: 0.2 }}
+      />
+      <span>{label}</span>
+      <motion.i
+        className="fa-solid fa-chevron-down nav-accordion-icon"
+        animate={{ rotate: isOpen ? 180 : 0 }}
+        transition={{ duration: 0.2 }}
+      />
+    </motion.button>
+  )
+}
+
 function NavigationContent({
   currentView,
   onNavigate,
@@ -147,31 +191,20 @@ function NavigationContent({
   const searchParams = useSearchParams()
   const activeView = searchParams?.get('view') || null
 
-  // Persist accordion states - initialize with false to avoid hydration mismatch
-  const [moreToolsOpen, setMoreToolsOpen] = useState(false)
-  const [auditOpen, setAuditOpen] = useState(false)
-  const [mounted, setMounted] = useState(false)
+  const [moreToolsOpen, setMoreToolsOpen] = useState(() =>
+    Storage.get('nav_more_tools_open', false),
+  )
+  const [auditOpen, setAuditOpen] = useState(() =>
+    Storage.get('nav_audit_open', false),
+  )
   const [isMobileOpen, setIsMobileOpen] = useState(false)
 
-  // Load accordion states from localStorage after mount (client-side only)
   useEffect(() => {
-    setMoreToolsOpen(Storage.get('nav_more_tools_open', false))
-    setAuditOpen(Storage.get('nav_audit_open', false))
-    setMounted(true)
-  }, [])
-
-  // Persist accordion states when they change (but only after initial mount)
+    Storage.set('nav_more_tools_open', moreToolsOpen)
+  }, [moreToolsOpen])
   useEffect(() => {
-    if (mounted) Storage.set('nav_more_tools_open', moreToolsOpen)
-  }, [moreToolsOpen, mounted])
-  useEffect(() => {
-    if (mounted) Storage.set('nav_audit_open', auditOpen)
-  }, [auditOpen, mounted])
-
-  // Close mobile menu when navigation happens
-  useEffect(() => {
-    setIsMobileOpen(false)
-  }, [pathname, activeView])
+    Storage.set('nav_audit_open', auditOpen)
+  }, [auditOpen])
 
   // Prevent body scroll when mobile menu is open
   useEffect(() => {
@@ -199,7 +232,7 @@ function NavigationContent({
     }
 
     const routes = {
-      'new-chat': '/new-chat',
+      chat: '/content-studio/new',
       videos: '/video',
       scripts: '/scripts',
       watchlist: '/watchlist',
@@ -266,48 +299,6 @@ function NavigationContent({
       (routeMap[view] && pathname.startsWith(routeMap[view] + '/'))
     )
   }
-
-  // NavItem with micro-animation on hover
-  const NavItem = ({ item, nested = false }) => (
-    <motion.button
-      className={`nav-item ${isActive(item.id) ? 'active' : ''} ${nested ? 'nav-item-nested' : ''}`}
-      onClick={() => handleNavigation(item.id)}
-      title={isCollapsed ? item.label : ''}
-      whileHover={{ x: 4 }}
-      whileTap={{ scale: 0.98 }}
-      transition={{ duration: 0.15 }}
-    >
-      <motion.i
-        className={`fa-solid ${item.icon} nav-icon`}
-        whileHover={{ scale: 1.15, rotate: 5 }}
-        transition={{ duration: 0.2 }}
-      />
-      <span>{item.label}</span>
-    </motion.button>
-  )
-
-  // Accordion trigger with arrow
-  const AccordionTrigger = ({ label, icon, color, isOpen, onClick }) => (
-    <motion.button
-      className={`nav-item nav-accordion-trigger ${isOpen ? 'open' : ''}`}
-      onClick={onClick}
-      whileHover={{ x: 4 }}
-      whileTap={{ scale: 0.98 }}
-      transition={{ duration: 0.15 }}
-    >
-      <motion.i
-        className={`fa-solid ${icon} nav-icon`}
-        whileHover={{ scale: 1.15 }}
-        transition={{ duration: 0.2 }}
-      />
-      <span>{label}</span>
-      <motion.i
-        className="fa-solid fa-chevron-down nav-accordion-icon"
-        animate={{ rotate: isOpen ? 180 : 0 }}
-        transition={{ duration: 0.2 }}
-      />
-    </motion.button>
-  )
 
   return (
     <>
@@ -385,7 +376,13 @@ function NavigationContent({
         <div className="nav-items">
           {/* Core Items */}
           {CORE_NAV_ITEMS.map((item) => (
-            <NavItem key={item.id} item={item} />
+            <NavItem
+              key={item.id}
+              item={item}
+              isActive={isActive}
+              isCollapsed={isCollapsed}
+              onNavigate={handleNavigation}
+            />
           ))}
 
           {/* Channel Audit with nested Optimize */}
@@ -394,7 +391,6 @@ function NavigationContent({
               <AccordionTrigger
                 label={AUDIT_SECTION.parent.label}
                 icon={AUDIT_SECTION.parent.icon}
-                color={AUDIT_SECTION.parent.color}
                 isOpen={auditOpen}
                 onClick={() => {
                   if (!auditOpen) {
@@ -413,7 +409,14 @@ function NavigationContent({
                     transition={{ duration: 0.2, ease: 'easeInOut' }}
                   >
                     {AUDIT_SECTION.children.map((item) => (
-                      <NavItem key={item.id} item={item} nested />
+                      <NavItem
+                        key={item.id}
+                        item={item}
+                        nested
+                        isActive={isActive}
+                        isCollapsed={isCollapsed}
+                        onNavigate={handleNavigation}
+                      />
                     ))}
                   </motion.div>
                 )}
@@ -428,7 +431,6 @@ function NavigationContent({
           <AccordionTrigger
             label="More Tools"
             icon="fa-toolbox"
-            color="#6b7280"
             isOpen={moreToolsOpen}
             onClick={() => setMoreToolsOpen(!moreToolsOpen)}
           />
@@ -442,7 +444,14 @@ function NavigationContent({
                 transition={{ duration: 0.2, ease: 'easeInOut' }}
               >
                 {MORE_TOOLS_VISIBLE_ITEMS.map((item) => (
-                  <NavItem key={item.id} item={item} nested />
+                  <NavItem
+                    key={item.id}
+                    item={item}
+                    nested
+                    isActive={isActive}
+                    isCollapsed={isCollapsed}
+                    onNavigate={handleNavigation}
+                  />
                 ))}
               </motion.div>
             )}
@@ -453,7 +462,13 @@ function NavigationContent({
 
           {/* Profile Items */}
           {PROFILE_ITEMS.map((item) => (
-            <NavItem key={item.id} item={item} />
+            <NavItem
+              key={item.id}
+              item={item}
+              isActive={isActive}
+              isCollapsed={isCollapsed}
+              onNavigate={handleNavigation}
+            />
           ))}
         </div>
 
@@ -463,7 +478,7 @@ function NavigationContent({
             className="nav-item"
             onClick={async () => {
               try {
-                await fetch('/api/auth/logout', { method: 'POST' })
+                await apiUtil.post('/api/auth/logout')
                 router.push('/sign-in')
               } catch (err) {
                 console.error('Logout failed', err)

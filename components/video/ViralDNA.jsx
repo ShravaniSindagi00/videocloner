@@ -1,4 +1,5 @@
 'use client';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 import { useMemo, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -52,12 +53,7 @@ export default function ViralDNA({ video, analysis }) {
                     const platform = video.platform || (video.id.length === 11 ? 'youtube' : 'tiktok');
                     const url = video.url || (platform === 'youtube' ? `https://youtube.com/watch?v=${video.id}` : video.id);
 
-                    const res = await fetch('/api/social/transcript', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ videoId: video.id, url, platform })
-                    });
-                    const data = await res.json();
+                    const data = await apiUtil.post('/api/social/transcript', { videoId: video.id, url, platform });
                     if (data.success && data.transcript) {
                         textToAnalyze = data.transcript;
                     }
@@ -291,7 +287,7 @@ export default function ViralDNA({ video, analysis }) {
                     {/* Hook Score Card */}
                     <div className="hook-card" style={{ background: 'linear-gradient(135deg, #020617, #1e293b)', color: '#fff', borderRadius: 12, padding: 24, boxShadow: '0 20px 40px rgba(15,23,42,.2)', position: 'relative', overflow: 'hidden' }}>
                         <h3 style={{ fontFamily: 'serif', fontSize: 18, fontStyle: 'italic', lineHeight: 1.4, marginBottom: 20, color: '#e2e8f0' }}>
-                            "{video.title.length > 60 ? video.title.substring(0, 60) + '...' : video.title}"
+                            &quot;{video.title.length > 60 ? video.title.substring(0, 60) + '...' : video.title}&quot;
                         </h3>
                         <div style={{ display: 'flex', gap: 24, alignItems: 'center', borderTop: '1px solid rgba(255,255,255,.1)', paddingTop: 16 }}>
                             <div>

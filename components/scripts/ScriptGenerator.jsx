@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Storage } from '@/lib/storage';
 import { db } from '@/lib/db';
 import useAuth from '@/hooks/useAuth';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
     const { user } = useAuth();
@@ -24,8 +25,9 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
         const fetchStyles = async () => {
             if (!user?.username) return;
             try {
-                const res = await fetch(`/api/mystyle?username=${encodeURIComponent(user.username)}`);
-                const data = await res.json();
+                const data = await apiUtil.get('/api/mystyle', {
+                    params: { username: user.username }
+                });
                 if (Array.isArray(data)) setUserStyles(data);
             } catch (e) {
                 console.error("Failed to load styles", e);
@@ -59,24 +61,18 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
                 console.warn('Could not fetch keywords for context:', err);
             }
 
-            const response = await fetch('/api/ai/script', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    topic,
-                    type: selectedType,
-                    length: selectedLength,
-                    tone: selectedTone,
-                    userStyle: selectedStyle,
-                    context: {
-                        trends,
-                        outliers: outliers.map(o => ({ title: o.title })),
-                        keywords
-                    }
-                })
+            const result = await apiUtil.post('/api/ai/script', {
+                topic,
+                type: selectedType,
+                length: selectedLength,
+                tone: selectedTone,
+                userStyle: selectedStyle,
+                context: {
+                    trends,
+                    outliers: outliers.map(o => ({ title: o.title })),
+                    keywords
+                }
             });
-
-            const result = await response.json();
             console.log(result);
             if (result) {
                 // Pass script content and metadata to parent
@@ -110,7 +106,7 @@ export default function ScriptGenerator({ onGenerated, loading, setLoading }) {
         <div style={{ maxWidth: '800px', margin: '140px auto 0' }}>
             <div style={{ textAlign: 'center', marginBottom: '40px' }}>
                 <h2 style={{ fontSize: '32px', fontWeight: '800', color: '#111827', marginBottom: '12px' }}>
-                    What's your video about?
+                    What&apos;s your video about?
                 </h2>
                 <p style={{ color: '#6b7280', fontSize: '18px' }}>
                     AI will draft a high-retention script backed by your channel data.

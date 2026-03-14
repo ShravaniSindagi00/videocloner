@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Layout from '@/components/Layout';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function ScriptsPage() {
     const router = useRouter();
@@ -46,8 +47,7 @@ export default function ScriptsPage() {
 
     const fetchScripts = async () => {
         try {
-            const response = await fetch('/api/scripts');
-            const data = await response.json();
+            const data = await apiUtil.get('/api/scripts');
             if (data.success) {
                 setScripts(data.scripts);
                 // Save count for next visit

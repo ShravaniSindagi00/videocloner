@@ -389,7 +389,7 @@ export default function ContentIdeaWidget({ niche = 'general', onIdeaSelect }) {
                   }}
                 ></i>
                 <div style={{ fontSize: '14px' }}>
-                  Click "Generate Ideas" to get AI-powered content suggestions
+                  Click &quot;Generate Ideas&quot; to get AI-powered content suggestions
                 </div>
               </div>
             ) : (
@@ -521,7 +521,7 @@ export default function ContentIdeaWidget({ niche = 'general', onIdeaSelect }) {
                 }}
               ></i>
               <div style={{ fontSize: '14px' }}>
-                Click "Generate Questions" to get engagement prompts
+                Click &quot;Generate Questions&quot; to get engagement prompts
               </div>
             </div>
           ) : (

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { decrypt } from '@/lib/crypto';
+import { getEnabledFeaturesForTier, normalizeTier } from '@/lib/features';
 
 export async function GET() {
   try {
@@ -43,6 +44,14 @@ export async function GET() {
 
     user.username = decrypt(user.username);
 
+    const { data: subscription } = await supabase
+      .from('subscriptions')
+      .select('tier')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    const tier = normalizeTier(subscription?.tier);
+
     const displayName =
       user.fullname ||
       (user.username?.includes('@') ? user.username.split('@')[0] : user.username) ||
@@ -53,6 +62,8 @@ export async function GET() {
         user: {
           ...user,
           fullname: displayName,
+          tier,
+          features: getEnabledFeaturesForTier(tier),
         },
       },
       { status: 200 }

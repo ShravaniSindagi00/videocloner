@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Layout from '@/components/Layout';
 import Skeleton from '@mui/material/Skeleton';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function ReferralsPage() {
     const [data, setData] = useState(null);
@@ -15,8 +16,7 @@ export default function ReferralsPage() {
 
     const fetchReferralData = async () => {
         try {
-            const res = await fetch('/api/referral');
-            const json = await res.json();
+            const json = await apiUtil.get('/api/referral');
             setData(json);
         } catch (err) {
             console.error('Failed to fetch referral data:', err);

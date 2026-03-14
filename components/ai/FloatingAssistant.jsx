@@ -1,4 +1,5 @@
 'use client';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 import { useState, useRef, useEffect } from 'react';
 
@@ -27,12 +28,7 @@ export default function FloatingAssistant({ context }) {
         setLoading(true);
 
         try {
-            const res = await fetch('/api/ai/chat', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: userMsg.text, context })
-            });
-            const data = await res.json();
+            const data = await apiUtil.post('/api/ai/chat', { message: userMsg.text, context });
 
             setMessages(prev => [...prev, { role: 'ai', text: data.reply }]);
         } catch (err) {

@@ -287,7 +287,7 @@ export default function ContentStudioModal({ isOpen, onClose, initialIdea = '' }
                                     style={{ width: '18px', height: '18px', cursor: 'pointer' }}
                                 />
                                 <span style={{ fontSize: '14px', fontWeight: '500', color: '#374151' }}>
-                                    Use "My Style" preferences
+                                    Use &quot;My Style&quot; preferences
                                 </span>
                             </label>
                         </div>

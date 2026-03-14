@@ -4,24 +4,23 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 export default function CreativeBrief({ video, isOpen, onClose }) {
-    if (!isOpen) return null;
-
     const [format, setFormat] = useState('Short-form');
     const [tone, setTone] = useState('Energetic');
     const [selectedStyleId, setSelectedStyleId] = useState('');
-    const [savedStyles, setSavedStyles] = useState([]);
-
-    // Load styles
-    useState(() => {
-        if (typeof window !== 'undefined') {
-            try {
-                const styles = JSON.parse(localStorage.getItem('sa_styles') || '[]');
-                setSavedStyles(styles);
-            } catch (e) {
-                console.error(e);
+    const [savedStyles] = useState(() => {
+        try {
+            if (typeof window === 'undefined') {
+                return [];
             }
+
+            return JSON.parse(localStorage.getItem('sa_styles') || '[]');
+        } catch (e) {
+            console.error(e);
+            return [];
         }
-    }, []);
+    });
+
+    if (!isOpen) return null;
 
     const getStyleInstruction = () => {
         if (!selectedStyleId) return '';

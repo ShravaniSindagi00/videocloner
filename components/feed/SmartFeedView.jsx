@@ -1,4 +1,5 @@
 'use client';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 import { useState, useEffect } from 'react';
 import { StatCard, FeedVideoCard } from './FeedCards';
@@ -152,15 +153,7 @@ export default function SmartFeedView() {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch('/api/youtube/audit'); // Reusing existing audit endpoint for base data
-            if (res.status === 401) {
-                setIsAuthenticated(false);
-                setLoading(false);
-                return;
-            }
-            if (!res.ok) throw new Error('Failed to fetch data');
-
-            const json = await res.json();
+            const json = await apiUtil.get('/api/youtube/audit'); // Reusing existing audit endpoint for base data
             setData(json);
             setIsAuthenticated(true);
 
@@ -179,6 +172,11 @@ export default function SmartFeedView() {
             }
 
         } catch (err) {
+            if (err.status === 401) {
+                setIsAuthenticated(false);
+                setLoading(false);
+                return;
+            }
             console.error(err);
         } finally {
             setLoading(false);

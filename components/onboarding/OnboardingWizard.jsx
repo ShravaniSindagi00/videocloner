@@ -245,13 +245,11 @@ export default function OnboardingWizard({ onComplete, onSkip }) {
 
 // Hook to check if onboarding should be shown
 export function useOnboarding() {
-    const [shouldShow, setShouldShow] = useState(false);
-
-    useEffect(() => {
+    const [shouldShow, setShouldShow] = useState(() => {
         const completed = Storage.get('onboarding_completed', false);
         const skipped = Storage.get('onboarding_skipped', false);
-        setShouldShow(!completed && !skipped);
-    }, []);
+        return !completed && !skipped;
+    });
 
     const resetOnboarding = () => {
         Storage.remove('onboarding_completed');

@@ -1,4 +1,5 @@
 'use client';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 import { useState } from 'react';
 import KeywordPanel from './KeywordPanel';
@@ -30,11 +31,7 @@ export default function ScriptViewer({ content, metadata, onReset, onSave }) {
         
         try {
             // Get user_id from auth API
-            const authResponse = await fetch('/api/auth/me');
-            if (!authResponse.ok) {
-                throw new Error('Please sign in to save scripts');
-            }
-            const authData = await authResponse.json();
+            const authData = await apiUtil.get('/api/auth/me');
             const user_id = authData.user.id; // Use numeric id from users table
             
             // Parse script into sections
@@ -61,13 +58,7 @@ export default function ScriptViewer({ content, metadata, onReset, onSave }) {
             };
 
             // Save to database via API
-            const response = await fetch('/api/scripts/save', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(scriptData)
-            });
-
-            const result = await response.json();
+            const result = await apiUtil.post('/api/scripts/save', scriptData);
 
             if (!response.ok) {
                 throw new Error(result.error || 'Failed to save script');

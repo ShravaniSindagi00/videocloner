@@ -405,7 +405,7 @@ export default function DailyIdeasView({ videos, creators }) {
                 Daily Ideas
               </h2>
               <p style={{ color: '#6b7280', fontSize: '14px' }}>
-                Fresh opportunities based on your competitor's latest winners.
+                Fresh opportunities based on your competitor&apos;s latest winners.
               </p>
             </div>
 
