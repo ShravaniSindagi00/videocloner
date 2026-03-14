@@ -8,6 +8,7 @@ import remarkGfm from 'remark-gfm';
 import BlueprintAccordion from '@/components/chat/BlueprintAccordion';
 import { extractVideoMeta } from '@/utils/extractVideoMeta';
 import VideoPlayer from './VideoPlayer';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 /* ---------------- Styles ---------------- */
 
@@ -164,13 +165,7 @@ export default function NewChatPage() {
 
   const fetchSuggestions = async payload => {
     try {
-      const res = await fetch('/api/chat-suggestions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) return [];
-      const data = await res.json();
+      const data = await apiUtil.post('/api/chat-suggestions', payload);
       return data.suggestions || [];
     } catch {
       return [];
@@ -198,13 +193,20 @@ export default function NewChatPage() {
     ]);
 
     try {
+      const requestId = crypto.randomUUID();
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          requestId,
           messages: buildChatPayload(nextMessages),
         }),
       });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || 'Chat request failed');
+      }
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -239,13 +241,13 @@ export default function NewChatPage() {
         ...prev,
         [assistantId]: suggestions,
       }));
-    } catch {
+    } catch (error) {
       setMessages(prev =>
         prev.map(m =>
           m.id === assistantId
             ? {
                 ...m,
-                content: 'Something went wrong.',
+                content: error?.message || 'Something went wrong.',
                 isStreaming: false,
               }
             : m

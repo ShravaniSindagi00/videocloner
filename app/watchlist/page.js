@@ -21,6 +21,8 @@ import { Analytics } from '@/lib/analytics'
 import useAddChannel from '@/hooks/useAddChannel'
 import AddChannelModal from '@/components/channels/AddChannelModal'
 import Skeleton from '@mui/material/Skeleton'
+import { creatorsApi } from '@/lib/api/creators'
+import { apiUtil } from '@/lib/api/apiUtil'
 
 export default function WatchlistPage() {
   const router = useRouter()
@@ -48,9 +50,7 @@ export default function WatchlistPage() {
     if (!user?.id) return
     try {
       // 1. Fetch watchlist entries to get the creator IDs we care about
-      const watchlistRes = await fetch('/api/watchlists');
-      if (!watchlistRes.ok) throw new Error('Failed to fetch watchlists');
-      const watchlistData = await watchlistRes.json();
+      const watchlistData = await apiUtil.get('/api/watchlists')
 
       if (!watchlistData || watchlistData.length === 0) {
         setCreators([]);
@@ -62,9 +62,7 @@ export default function WatchlistPage() {
       const uniqueIds = [...new Set(watchlistData.map(item => String(item.creator_id)))];
 
       // 3. Fetch ONLY those creators by ID — no client-side filtering needed
-      const creatorsRes = await fetch(`/api/creators?ids=${uniqueIds.join(',')}`);
-      if (!creatorsRes.ok) throw new Error('Failed to fetch creators');
-      const creatorsData = await creatorsRes.json();
+      const creatorsData = await creatorsApi.list({ ids: uniqueIds.join(',') });
 
       // 4. Format creators
       const formatted = creatorsData.map(c => ({
@@ -118,16 +116,12 @@ export default function WatchlistPage() {
     if (user?.id) {
       try {
         // Delete from user_creators and watchlists_data (both tables)
-        const res = await fetch(`/api/creators?id=${id}&userId=${user.id}`, {
-          method: 'DELETE',
-        })
-        if (res.ok) {
+        await creatorsApi.remove(id)
+        {
           const updated = creators.filter((c) => c.id !== id)
           setCreators(updated)
           Storage.set('sa_creators', updated)
           toast.success('Removed from watchlist')
-        } else {
-          toast.error('Failed to remove from watchlist')
         }
       } catch (error) {
         console.error('Error removing channel from watchlist:', error)

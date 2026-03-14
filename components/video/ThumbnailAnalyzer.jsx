@@ -1,33 +1,19 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useMemo } from 'react';
 
 export default function ThumbnailAnalyzer({ video, variants = [] }) {
-    const [analyzing, setAnalyzing] = useState(false);
-    const [results, setResults] = useState(null);
-
     const allVideos = [video, ...variants];
-
-    // Mock analysis since we don't have real CV
-    const analyzeThumbnails = () => {
-        setAnalyzing(true);
-        setTimeout(() => {
-            const newResults = allVideos.map((v, idx) => ({
+    const results = useMemo(
+        () =>
+            allVideos.map((v, idx) => ({
                 id: v.id,
                 faces: v.attributes?.hasFace ? [{ x: 30 + idx * 5, y: 20, w: 20, h: 25 }] : [],
-                text: v.attributes?.hasText ? [{ x: 10, y: 70, w: 60, h: 10, content: "BEST EVER" }] : [],
-                score: Math.floor(Math.random() * 30) + 70 // Mock score 70-100
-            }));
-            setResults(newResults);
-            setAnalyzing(false);
-        }, 1500);
-    };
-
-    useEffect(() => {
-        if (variants) {
-            analyzeThumbnails();
-        }
-    }, [video.id]);
+                text: v.attributes?.hasText ? [{ x: 10, y: 70, w: 60, h: 10, content: 'BEST EVER' }] : [],
+                score: 70 + ((String(v.id ?? idx).length * 7 + idx * 11) % 31),
+            })),
+        [allVideos],
+    );
 
     const styles = {
         container: {
@@ -81,8 +67,6 @@ export default function ThumbnailAnalyzer({ video, variants = [] }) {
             borderRadius: '2px'
         }
     };
-
-    if (analyzing) return <div className="p-4 text-center text-gray-500"><i className="fa-solid fa-circle-notch fa-spin mr-2"></i> Analyzing Thumbnails...</div>;
 
     if (!results) return null;
 

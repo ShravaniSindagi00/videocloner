@@ -8,6 +8,8 @@ import ScriptRefinement from '@/components/scripts/ScriptRefinement.jsx';
 import useAuth from '@/hooks/useAuth';
 import { deductTokens } from '@/lib/tokens/deductTokens';
 import { TOKEN_COSTS } from '@/lib/tokens/costs';
+import { creditsApi } from '@/lib/api/credits';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function NewScriptPage() {
     const router = useRouter();
@@ -37,8 +39,7 @@ export default function NewScriptPage() {
     // Fetch token balance
     useEffect(() => {
         if (user?.id) {
-            fetch(`/api/credits?userId=${user.id}`)
-                .then(res => res.json())
+            creditsApi.getBalance()
                 .then(data => setTokenBalance(data.balance ?? 0))
                 .catch(() => setTokenBalance(0));
         }
@@ -49,8 +50,9 @@ export default function NewScriptPage() {
         const fetchUserStyles = async () => {
             if (!user?.username) return;
             try {
-                const res = await fetch(`/api/mystyle?username=${encodeURIComponent(user.username)}`);
-                const data = await res.json();
+                const data = await apiUtil.get('/api/mystyle', {
+                    params: { username: user.username }
+                });
                 if (Array.isArray(data)) {
                     setUserStyles(data);
                 }
@@ -65,8 +67,7 @@ export default function NewScriptPage() {
     const refreshTokenBalance = async () => {
         if (user?.id) {
             try {
-                const res = await fetch(`/api/credits?userId=${user.id}`);
-                const data = await res.json();
+                const data = await creditsApi.getBalance();
                 setTokenBalance(data.balance ?? 0);
             } catch {
                 // silently fail
@@ -133,16 +134,11 @@ export default function NewScriptPage() {
             }
 
             // Create script draft
-            const createResponse = await fetch('/api/scripts', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+            const createData = await apiUtil.post('/api/scripts', {
                     topic: topic.trim(),
                     status: 'draft',
                     metadata: { language }
-                })
             });
-            const createData = await createResponse.json();
             console.log("Create Script Response:", createData); // DEBUG LOG
 
             if (createData.success) {
@@ -153,17 +149,11 @@ export default function NewScriptPage() {
             }
 
             // Research the topic using Perplexity or extract from prompt using Gemini
-            const researchResponse = await fetch('/api/ai/research', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+            const researchData = await apiUtil.post('/api/ai/research', {
                     topic: topic.trim(),
                     prompt: prompt.trim(),
                     language: language
-                })
             });
-
-            const researchData = await researchResponse.json();
 
             if (researchData.success) {
                 setResearch(researchData.data);
@@ -203,23 +193,17 @@ export default function NewScriptPage() {
             }
 
             // Save research to script
-            await fetch('/api/scripts', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    id: scriptId,
-                    research_data: research
-                })
+            await apiUtil.post('/api/scripts', {
+                id: scriptId,
+                research_data: research
             });
 
             // Generate hooks
-            const hooksResponse = await fetch('/api/ai/hooks', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topic, research: research.summary, language })
+            const hooksData = await apiUtil.post('/api/ai/hooks', {
+                topic,
+                research: research.summary,
+                language
             });
-
-            const hooksData = await hooksResponse.json();
 
             if (hooksData.success) {
                 setHooks(hooksData.hooks);
@@ -245,14 +229,10 @@ export default function NewScriptPage() {
         setSelectedHook(hook);
 
         try {
-            await fetch('/api/scripts', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    id: scriptId,
-                    selected_hook: hook.text,
-                    hooks_generated: hooks
-                })
+            await apiUtil.post('/api/scripts', {
+                id: scriptId,
+                selected_hook: hook.text,
+                hooks_generated: hooks
             });
             setCompletedSteps(prev => ({ ...prev, hook: true }));
         } catch (err) {
@@ -294,18 +274,12 @@ export default function NewScriptPage() {
                 return;
             }
 
-            const response = await fetch(`/api/scripts/${scriptId}/generate`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+            const data = await apiUtil.post(`/api/scripts/${scriptId}/generate`, {
                     style: stylePrompt || style, // Use custom prompt if available, otherwise use style name
                     length: 'Medium',
                     format: 'Story',
                     language
-                })
             });
-
-            const data = await response.json();
 
             if (data.success) {
                 setFinalScript(data.script.script_content);
@@ -866,7 +840,7 @@ export default function NewScriptPage() {
                                     >
                                         <div style={{ flex: '1' }}>
                                             <div style={{ fontSize: '14px', fontWeight: '500', color: '#111827', marginBottom: '8px' }}>
-                                                "{hook.text}"
+                                                &quot;{hook.text}&quot;
                                             </div>
                                             <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>
                                                 <strong>{hook.type}</strong>

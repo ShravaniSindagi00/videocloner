@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import TrendingWidget from './TrendingWidget'
+import { apiUtil } from '@/lib/api/apiUtil'
 
 // Animation variants
 const containerVariants = {
@@ -84,31 +85,35 @@ export default function Dashboard({
 }) {
   const router = useRouter()
   const [userName, setUserName] = useState('Creator')
-  const [greeting, setGreeting] = useState('Hello')
+  const [greeting, setGreeting] = useState(() => {
+    const hour = new Date().getHours()
+    if (hour < 12) return 'Good morning'
+    if (hour < 18) return 'Good afternoon'
+    return 'Good evening'
+  })
 
   useEffect(() => {
-    // Set greeting based on time of day
-    const hour = new Date().getHours()
-    if (hour < 12) setGreeting('Good morning')
-    else if (hour < 18) setGreeting('Good afternoon')
-    else setGreeting('Good evening')
+    let isMounted = true
 
-    // Fetch user
-    async function fetchUser() {
-      try {
-        const res = await fetch('/api/auth/me')
-        if (res.ok) {
-          const data = await res.json()
-          const nameToUse =
-            data.user?.first_name ||
-            (data.user?.fullname ? data.user.fullname.split(' ')[0] : 'Creator')
-          setUserName(nameToUse)
+    apiUtil.get('/api/auth/me')
+      .then((data) => {
+        if (!isMounted) {
+          return null
         }
-      } catch (error) {
+
+        const nameToUse =
+          data.user?.first_name ||
+          (data.user?.fullname ? data.user.fullname.split(' ')[0] : 'Creator')
+        setUserName(nameToUse)
+        return null
+      })
+      .catch((error) => {
         console.error('Failed to fetch user', error)
-      }
+      })
+
+    return () => {
+      isMounted = false
     }
-    fetchUser()
   }, [])
 
   const handleCardClick = (cardId) => {

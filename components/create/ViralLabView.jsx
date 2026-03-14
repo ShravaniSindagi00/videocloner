@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import posthog from 'posthog-js';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function ViralLabView() {
     const [topic, setTopic] = useState('');
@@ -19,13 +20,7 @@ export default function ViralLabView() {
         if (!topic) return;
         setLoading(true);
         try {
-            const res = await fetch('/api/ai/script', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ topic, type, length, tone })
-            });
-            if (!res.ok) throw new Error('Generation failed');
-            const data = await res.json();
+            const data = await apiUtil.post('/api/ai/script', { topic, type, length, tone });
             setGeneratedScript(data.script || data.result);
 
             // Track script generated event
@@ -165,7 +160,7 @@ export default function ViralLabView() {
                             </div>
                             <div>
                                 <h3 style={{ marginBottom: '2px' }}>Virality Lab</h3>
-                                <p>Test your title's potential</p>
+                                <p>Test your title&apos;s potential</p>
                             </div>
                         </div>
 

@@ -39,6 +39,7 @@ export async function middleware(request) {
   const token = request.cookies.get('session')?.value;
   const payload = token ? await verifyToken(token) : null;
   const isAuthenticated = !!payload;
+  const userId = payload?.sub || payload?.id || null;
 
   if (isPublicPage && isAuthenticated) {
     return NextResponse.redirect(new URL('/', request.url));
@@ -58,7 +59,24 @@ export async function middleware(request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  return NextResponse.next();
+  const requestHeaders = new Headers(request.headers);
+  if (userId) {
+    requestHeaders.set('x-user-id', String(userId));
+  } else {
+    requestHeaders.delete('x-user-id');
+  }
+
+  if (token) {
+    requestHeaders.set('x-session-jwt', token);
+  } else {
+    requestHeaders.delete('x-session-jwt');
+  }
+
+  return NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
 }
 
 export const config = {

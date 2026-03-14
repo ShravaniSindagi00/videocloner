@@ -9,8 +9,10 @@ import { YouTube } from '@/lib/youtube';
 import { Instagram } from '@/lib/instagram';
 import { TikTok } from '@/lib/tiktok';
 import { Analytics } from '@/lib/analytics';
+import { fetchAllUserCreators } from '@/lib/creators';
 import { fetchAllFeeds, getFeedItems, getFeeds } from '@/lib/rss-feed';
 import Skeleton from '@mui/material/Skeleton';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 function CompetitorAnalyticsContent() {
     const searchParams = useSearchParams();
@@ -133,24 +135,19 @@ function CompetitorAnalyticsContent() {
 
             if (user?.id) {
                 try {
-                    // 1. Fetch all creators
-                    const creatorsRes = await fetch(`/api/creators?userId=${user.id}`);
-                    if (creatorsRes.ok) {
-                        const data = await creatorsRes.json();
-                        creators = data.map(c => ({
-                            id: c.id,
-                            name: c.name,
-                            platform: c.platform,
-                            subscriberCount: c.subscriber_count,
-                            avatar: c.avatar_url,
-                            handle: c.handle || c.name,
-                        }));
-                    }
+                    const { creators: data } = await fetchAllUserCreators();
+                    creators = data.map(c => ({
+                        id: c.id,
+                        name: c.name,
+                        platform: c.platform,
+                        subscriberCount: c.subscriber_count,
+                        avatar: c.avatar_url,
+                        handle: c.handle || c.name,
+                    }));
 
                     // 2. Fetch all watchlist entries to strictly filter
-                    const watchlistRes = await fetch('/api/watchlists');
-                    if (watchlistRes.ok) {
-                        const watchlistData = await watchlistRes.json();
+                    const watchlistData = await apiUtil.get('/api/watchlists');
+                    if (watchlistData) {
                         watchlistIds = new Set(watchlistData.map(item => String(item.creator_id)));
 
                         // Group watchlists
@@ -311,10 +308,9 @@ function CompetitorAnalyticsContent() {
         }
 
         try {
-            const response = await fetch(
-                `/api/social-stats?handle=${encodeURIComponent(handle)}&platform=${selectedPlatform}`
-            );
-            const data = await response.json();
+            const data = await apiUtil.get('/api/social-stats', {
+                params: { handle, platform: selectedPlatform }
+            });
 
             if (data.success) {
                 setStats(data.stats);
@@ -322,10 +318,9 @@ function CompetitorAnalyticsContent() {
                 // Try again with fallback if 404 and we have a name
                 if (data.error && selectedPlatform === 'youtube' && compData.name && handle !== compData.name) {
                     console.log('Retrying with name...');
-                    const retryResp = await fetch(
-                        `/api/social-stats?handle=${encodeURIComponent(compData.name)}&platform=${selectedPlatform}`
-                    );
-                    const retryData = await retryResp.json();
+                    const retryData = await apiUtil.get('/api/social-stats', {
+                        params: { handle: compData.name, platform: selectedPlatform }
+                    });
                     if (retryData.success) {
                         setStats(retryData.stats);
                     } else {

@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
+import { requireAuth } from '@/lib/server-auth';
 
 export async function GET(req) {
     try {
-        const { searchParams } = new URL(req.url);
-        const userId = searchParams.get('userId');
-
-        if (!userId) {
-            return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
+        const auth = await requireAuth(req);
+        if (auth.error) {
+            return auth.error;
         }
+        const { userId } = auth;
 
         const { data, error } = await supabase
             .from('subscriptions')

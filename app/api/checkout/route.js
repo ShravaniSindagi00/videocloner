@@ -1,29 +1,18 @@
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { supabase } from '@/lib/supabase';
-import { cookies } from 'next/headers';
-import { verifyToken } from '@/lib/auth';
+import { requireAuth } from '@/lib/server-auth';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 export async function POST(req) {
     try {
-        // Authenticate user
-        const cookieStore = await cookies();
-        const token = cookieStore.get('session')?.value;
-        const payload = await verifyToken(token);
-
-        if (!payload || !(payload.sub || payload.id)) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const auth = await requireAuth(req);
+        if (auth.error) {
+            return auth.error;
         }
-
-        const authUserId = String(payload.sub || payload.id);
-        const { planName, userId } = await req.json();
-
-        // Verify the userId matches the authenticated user
-        if (String(userId) !== authUserId) {
-            return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-        }
+        const { userId } = auth;
+        const { planName } = await req.json();
 
         // Map plan names to their respective amounts (in cents)
         const planDetails = {

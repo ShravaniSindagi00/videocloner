@@ -3,10 +3,11 @@
 import { useState, useEffect } from 'react'
 import useAuth from '@/hooks/useAuth'
 import { toast } from 'sonner'
-import { getCredits } from '@/lib/credits'
 import { motion } from 'framer-motion'
 import Layout from '@/components/Layout'
 import { loadStripe } from '@stripe/stripe-js'
+import { creditsApi } from '@/lib/api/credits'
+import { apiUtil } from '@/lib/api/apiUtil'
 
 export default function BillingPage() {
     const { user, loading: authLoading } = useAuth()
@@ -63,13 +64,7 @@ export default function BillingPage() {
     const syncCheckoutSession = async (sessionId) => {
         try {
             console.log('[Billing] Syncing checkout session:', sessionId);
-            const res = await fetch('/api/checkout/sync', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({ sessionId })
-            });
-            const data = await res.json();
+            const data = await apiUtil.post('/api/checkout/sync', { sessionId });
             if (data.success) {
                 console.log('[Billing] Checkout synced:', data.alreadySynced ? 'already synced' : `${data.plan} +${data.credits} credits`);
             } else if (data.error) {
@@ -82,11 +77,7 @@ export default function BillingPage() {
 
     const refreshSubscriptionStatus = async () => {
         try {
-            const res = await fetch('/api/subscription/refresh', {
-                method: 'POST',
-                credentials: 'include',
-            });
-            const data = await res.json();
+            const data = await apiUtil.post('/api/subscription/refresh');
             if (data.updated || data.status === 'canceling') {
                 console.log(`[Billing] Subscription refreshed: status=${data.status}, tier=${data.tier}`);
                 if (data.current_period_end && data.status === 'canceling') {
@@ -101,16 +92,15 @@ export default function BillingPage() {
     const loadBillingData = async () => {
         setLoading(true)
         try {
-            const [creditsData, subRes, creditsRes, txRes] = await Promise.all([
-                getCredits(user.id),
-                fetch(`/api/subscription?userId=${user.id}`),
-                fetch(`/api/credits?userId=${user.id}`),
-                fetch(`/api/transactions?userId=${user.id}`)
+            const [subRes, creditsRes, txRes] = await Promise.all([
+                apiUtil.get('/api/subscription'),
+                creditsApi.getBalance(),
+                apiUtil.get('/api/transactions')
             ])
-            setCredits(creditsData)
+            setCredits(creditsRes)
 
             // Subscription
-            const subJson = await subRes.json();
+            const subJson = subRes;
             if (subJson.subscription) {
                 setSubscription(subJson.subscription);
 
@@ -123,15 +113,13 @@ export default function BillingPage() {
             }
 
             // Credit balance
-            const creditsJson = await creditsRes.json();
+            const creditsJson = creditsRes;
             if (creditsJson.balance !== undefined) {
                 setTokenBalance(creditsJson.balance);
-            } else if (creditsData) {
-                setTokenBalance(creditsData.balance);
             }
 
             // Transaction history from credit_transactions table
-            const txJson = await txRes.json();
+            const txJson = txRes;
             setTransactions(txJson.transactions || []);
 
         } catch (error) {
@@ -143,19 +131,10 @@ export default function BillingPage() {
 
     const handleUpgrade = async (planName, price) => {
         try {
-            const response = await fetch('/api/checkout', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({
-                    planName,
-                    price,
-                    userId: user.id
-                })
+            const { url } = await apiUtil.post('/api/checkout', {
+                planName,
+                price
             });
-
-            const { url, error } = await response.json();
-            if (error) throw new Error(error);
             if (url) window.location.href = url;
 
         } catch (err) {
@@ -166,13 +145,7 @@ export default function BillingPage() {
 
     const handleManageSubscription = async () => {
         try {
-            const response = await fetch('/api/billing-portal', {
-                method: 'POST',
-                credentials: 'include',
-            });
-
-            const { url, error } = await response.json();
-            if (error) throw new Error(error);
+            const { url } = await apiUtil.post('/api/billing-portal');
             if (url) window.location.href = url;
 
         } catch (err) {
@@ -225,6 +198,7 @@ export default function BillingPage() {
         GENERATE_HOOK: 'Hook Generated',
         HOOK_FLOW: 'Hook & Flow Analysis',
         ADD_CREATOR: 'Channel Added',
+        CHAT_USAGE: 'Content Studio Chat',
         SUBSCRIPTION: 'Subscription',
         REFILL: 'Credit Refill',
         PURCHASE: 'Credit Purchase',
@@ -245,6 +219,8 @@ export default function BillingPage() {
             if (tx.metadata.platform) {
                 subtitle += ` (${tx.metadata.platform.charAt(0).toUpperCase() + tx.metadata.platform.slice(1)})`
             }
+        } else if (tx.action === 'CHAT_USAGE') {
+            subtitle = tx.metadata?.chatTitle || 'Content Studio'
         } else if (TITLE_METADATA_ACTIONS.has(tx.action) && tx.metadata?.title) {
             subtitle = tx.metadata.title
         } else if (tx.action === 'DISCOVERY_SEARCH' && tx.metadata?.query) {

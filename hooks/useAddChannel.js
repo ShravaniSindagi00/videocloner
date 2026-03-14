@@ -8,8 +8,11 @@ import { TikTok } from '@/lib/tiktok';
 import { Instagram } from '@/lib/instagram';
 import { extractHandleFromUrl } from '@/lib/utils';
 import { deductTokens } from '@/lib/tokens/deductTokens';
+import { fetchAllUserCreators } from '@/lib/creators';
 import useAuth from '@/hooks/useAuth';
 import useCredits from '@/hooks/useCredits';
+import { creatorsApi } from '@/lib/api/creators';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function useAddChannel(onSuccess) {
     const { user } = useAuth();
@@ -117,30 +120,26 @@ export default function useAddChannel(onSuccess) {
                 name: creator.name || resolvedCreatorId,
                 subscriber_count: creator.subscriberCount || 0,
                 avatar_url: creator.avatar || null,
-                handle: creator.handle || null,
-                user_id: user?.id
+                handle: creator.handle || null
             };
 
-            const saveRes = await fetch('/api/creators', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-
-            if (!saveRes.ok) {
-                const saveData = await saveRes.json().catch(() => ({}));
-                if (saveRes.status === 409) {
+            let saveData = null;
+            try {
+                saveData = await creatorsApi.create(payload);
+            } catch (error) {
+                const saveError = error?.data || {};
+                if (error.status === 409) {
                     // Creator already exists in user list — NO credits deducted
                     console.log('[useAddChannel] Creator already exists in user list, no credits deducted');
-                    toast.info(saveData?.error || 'Creator already exists in your list');
+                    toast.info(saveError?.error || 'Creator already exists in your list');
                     if (setPendingCreators) {
                         setPendingCreators(prev => prev.filter(p => p.handle !== handle && (!resolvedCreatorId || p.id !== resolvedCreatorId)));
                     }
                     return;
                 }
-                if (saveRes.status === 402) {
+                if (error.status === 402) {
                     // Insufficient tokens
-                    const err = saveData.error || `Insufficient tokens. You need ${saveData.required} tokens.`;
+                    const err = saveError.error || `Insufficient tokens. You need ${saveError.required} tokens.`;
                     setError(err);
                     toast.warning(err);
                     if (setPendingCreators) {
@@ -148,10 +147,8 @@ export default function useAddChannel(onSuccess) {
                     }
                     return;
                 }
-                throw new Error(saveData?.error || 'Failed to add creator');
+                throw new Error(saveError?.error || 'Failed to add creator');
             }
-
-            const saveData = await saveRes.json().catch(() => ({}));
             if (saveData.newBalance !== undefined) {
                 setBalance(saveData.newBalance);
             }
@@ -164,15 +161,11 @@ export default function useAddChannel(onSuccess) {
                             platform.charAt(0).toUpperCase() + platform.slice(1);
 
                 try {
-                    await fetch('/api/watchlists', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            platform: creator.platform || platform,
-                            creator_name: creator.name || resolvedCreatorId,
-                            creator_id: resolvedCreatorId,
-                            watchlist_name: platformDefault,
-                        }),
+                    await apiUtil.post('/api/watchlists', {
+                        platform: creator.platform || platform,
+                        creator_name: creator.name || resolvedCreatorId,
+                        creator_id: resolvedCreatorId,
+                        watchlist_name: platformDefault,
                     });
                 } catch (e) {
                     console.error(`Error adding to watchlist ${platformDefault}:`, e);
@@ -188,8 +181,7 @@ export default function useAddChannel(onSuccess) {
             });
 
             // Refresh creators
-            const res = await fetch(`/api/creators?userId=${user.id}`);
-            const list = await res.json();
+            const { creators: list } = await fetchAllUserCreators();
 
             const formattedCreators = (list || []).map((c) => ({
                 id: c.id,

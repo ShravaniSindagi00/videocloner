@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function TitleSuggestionCard({ video, onApply, onDismiss }) {
     const [isRegenerating, setIsRegenerating] = useState(false);
@@ -34,20 +35,12 @@ export default function TitleSuggestionCard({ video, onApply, onDismiss }) {
         setIsRegenerating(true);
         try {
             // Try to call AI API
-            const res = await fetch('/api/ai/titles', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title: currentTitle })
-            });
-
-            if (res.ok) {
-                const data = await res.json();
-                if (data.suggestions && data.suggestions.length > 0) {
-                    const newTitle = data.suggestions[0].title;
-                    setSuggestedTitle(newTitle);
-                    setEditedTitle(newTitle);
-                    setSuggestionScore(data.suggestions[0].score || Math.floor(Math.random() * 15) + 75);
-                }
+            const data = await apiUtil.post('/api/ai/titles', { title: currentTitle });
+            if (data.suggestions && data.suggestions.length > 0) {
+                const newTitle = data.suggestions[0].title;
+                setSuggestedTitle(newTitle);
+                setEditedTitle(newTitle);
+                setSuggestionScore(data.suggestions[0].score || Math.floor(Math.random() * 15) + 75);
             } else {
                 // Fallback to local generation
                 const newTitle = generateBetterTitle(currentTitle);

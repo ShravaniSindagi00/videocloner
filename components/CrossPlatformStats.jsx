@@ -1,4 +1,5 @@
 'use client';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
@@ -199,19 +200,13 @@ export default function CrossPlatformStats({ video }) {
             console.log('[CrossPlatformStats] Source text length:', sourceText.length);
             console.log('[CrossPlatformStats] Source published at:', video.publishedAt);
 
-            const res = await fetch('/api/social/match', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+            const data = await apiUtil.post('/api/social/match', {
                     sourceTranscript: sourceText,
                     sourcePublishedAt: video.publishedAt,  // NEW: For date filtering
                     targetPlatform: platform,
                     targetHandle: scanHandle,
                     dateWindowDays: 1  // ±1 day
-                })
-            });
-
-            const data = await res.json();
+                });
             console.log('[CrossPlatformStats] Match API response:', data);
 
             if (data.matches && data.matches.length > 0) {
@@ -506,7 +501,7 @@ export default function CrossPlatformStats({ video }) {
                                     </span>
                                 </div>
                                 <p style={{ fontSize: '0.75rem', color: '#374151', margin: 0, lineHeight: 1.4 }}>
-                                    "{result.transcriptSnippet}"
+                                    &quot;{result.transcriptSnippet}&quot;
                                 </p>
                                 <button
                                     onClick={() => {

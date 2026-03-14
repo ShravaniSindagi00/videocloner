@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Layout from '@/components/Layout'
 import { Storage } from '@/lib/storage'
 import { toast } from 'sonner'
@@ -46,15 +46,12 @@ const fontOptions = [
 ]
 
 export default function BrandKitPage() {
-  const [brandKit, setBrandKit] = useState(defaultBrandKit)
+  const [brandKit, setBrandKit] = useState(() =>
+    Storage.get(BRAND_KIT_KEY, defaultBrandKit),
+  )
   const [hasChanges, setHasChanges] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeSection, setActiveSection] = useState('colors')
-
-  useEffect(() => {
-    const saved = Storage.get(BRAND_KIT_KEY, defaultBrandKit)
-    setBrandKit(saved)
-  }, [])
 
   const handleColorChange = (key, value) => {
     setBrandKit((prev) => ({

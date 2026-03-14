@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { Input, Dropdown } from './ui/Input'
+import { apiUtil } from '@/lib/api/apiUtil'
 
 const COMMON_NICHES = [
   'Lifestyle',
@@ -41,10 +42,9 @@ export default function TrendRadar() {
     setLoading(true)
     try {
       const activeNiche = customNiche || niche
-      const res = await fetch(
-        `/api/trend-radar?niche=${encodeURIComponent(activeNiche)}&location=${location}`,
-      )
-      const data = await res.json()
+      const data = await apiUtil.get('/api/trend-radar', {
+        params: { niche: activeNiche, location },
+      })
       if (data.trends) {
         setTrends(data.trends)
       }

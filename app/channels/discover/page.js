@@ -8,8 +8,10 @@ import { YouTube } from '@/lib/youtube';
 import { Instagram } from '@/lib/instagram';
 import { TikTok } from '@/lib/tiktok';
 import { Storage } from '@/lib/storage';
+import { fetchAllUserCreators } from '@/lib/creators';
 import useAuth from '@/hooks/useAuth';
 import useCredits from '@/hooks/useCredits';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 import Header from '@/components/channels/discover/Header';
 import SearchForm from '@/components/channels/discover/SearchForm';
@@ -35,19 +37,16 @@ export default function DiscoverChannelsPage() {
             let saved = [];
             if (user?.id) {
                 try {
-                    const res = await fetch(`/api/creators?userId=${user.id}`);
-                    if (res.ok) {
-                        const data = await res.json();
-                        saved = data.map(c => ({
-                            id: c.id,
-                            name: c.name,
-                            platform: c.platform,
-                            subscriberCount: c.subscriber_count,
-                            avatar: c.avatar_url,
-                            handle: c.handle || c.name,
-                        }));
-                        Storage.set('sa_creators', saved);
-                    }
+                    const { creators: data } = await fetchAllUserCreators();
+                    saved = data.map(c => ({
+                        id: c.id,
+                        name: c.name,
+                        platform: c.platform,
+                        subscriberCount: c.subscriber_count,
+                        avatar: c.avatar_url,
+                        handle: c.handle || c.name,
+                    }));
+                    Storage.set('sa_creators', saved);
                 } catch (err) {
                     console.error('Error loading creators:', err);
                     saved = Storage.get('sa_creators', []);
@@ -94,20 +93,9 @@ export default function DiscoverChannelsPage() {
 
         try {
             // Use Perplexity AI-powered discovery (single system)
-            const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&mode=perplexity`);
-            const data = await res.json();
-
-            if (!res.ok) {
-                if (res.status === 402) {
-                    toast.warning(data.error || "Insufficient tokens. This search costs 5 tokens.");
-                } else if (res.status === 401) {
-                    toast.error("Please log in to use discovery.");
-                } else {
-                    toast.error(data.error || "Search failed");
-                }
-                setLoading(false);
-                return;
-            }
+            const data = await apiUtil.get('/api/search', {
+                params: { q: query, mode: 'perplexity' }
+            });
 
             if (data.newBalance !== undefined) {
                 setBalance(data.newBalance);
@@ -126,7 +114,13 @@ export default function DiscoverChannelsPage() {
             }
         } catch (error) {
             console.error("Search failed:", error);
-            toast.error("Failed to search. Please try again.");
+            if (error.status === 402) {
+                toast.warning(error?.data?.error || "Insufficient tokens. This search costs 5 tokens.");
+            } else if (error.status === 401) {
+                toast.error("Please log in to use discovery.");
+            } else {
+                toast.error(error?.data?.error || "Failed to search. Please try again.");
+            }
             setResults([]);
         } finally {
             setHasSearched(true);
@@ -162,18 +156,13 @@ export default function DiscoverChannelsPage() {
             // Save to Database
             if (user?.id) {
                 try {
-                    await fetch('/api/creators', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            creatorId: newCreator.id,
-                            platform: newCreator.platform,
-                            user_id: user.id,
-                            name: newCreator.name,
-                            avatar_url: newCreator.avatar,
-                            subscriber_count: newCreator.subscriberCount,
-                            handle: newCreator.handle
-                        }),
+                    await apiUtil.post('/api/creators', {
+                        creatorId: newCreator.id,
+                        platform: newCreator.platform,
+                        name: newCreator.name,
+                        avatar_url: newCreator.avatar,
+                        subscriber_count: newCreator.subscriberCount,
+                        handle: newCreator.handle
                     });
 
                     // Automatically add to platform-specific watchlist
@@ -182,25 +171,18 @@ export default function DiscoverChannelsPage() {
                             newCreator.platform.charAt(0).toUpperCase() + newCreator.platform.slice(1);
 
                     try {
-                        const wlRes = await fetch('/api/watchlists');
-                        if (wlRes.ok) {
-                            const existing = await wlRes.json();
-                            const match = existing.find(l => l.platform?.toLowerCase() === newCreator.platform.toLowerCase());
-                            if (match) watchlistName = match.watchlist_name;
-                        }
+                        const existing = await apiUtil.get('/api/watchlists');
+                        const match = existing.find(l => l.platform?.toLowerCase() === newCreator.platform.toLowerCase());
+                        if (match) watchlistName = match.watchlist_name;
                     } catch (e) {
                         console.error('Error fetching watchlists:', e);
                     }
 
-                    await fetch('/api/watchlists', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            platform: newCreator.platform,
-                            creator_name: newCreator.name,
-                            creator_id: newCreator.id,
-                            watchlist_name: watchlistName,
-                        }),
+                    await apiUtil.post('/api/watchlists', {
+                        platform: newCreator.platform,
+                        creator_name: newCreator.name,
+                        creator_id: newCreator.id,
+                        watchlist_name: watchlistName,
                     })
                 } catch (err) {
                     console.error('Error persisting creator to database:', err);

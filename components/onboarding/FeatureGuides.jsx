@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Storage } from '@/lib/storage';
 
@@ -9,18 +9,8 @@ import { Storage } from '@/lib/storage';
  * Shows a pulsing indicator on new features with dismissible tooltip
  */
 export function FeatureSpotlight({ children, featureId, content, position = 'bottom' }) {
-    const [isVisible, setIsVisible] = useState(false);
-    const [isDismissed, setIsDismissed] = useState(false);
-
-    useEffect(() => {
-        const dismissed = Storage.get(`spotlight_${featureId}_dismissed`, false);
-        setIsDismissed(dismissed);
-        if (!dismissed) {
-            // Show after a small delay for page load
-            const timer = setTimeout(() => setIsVisible(true), 500);
-            return () => clearTimeout(timer);
-        }
-    }, [featureId]);
+    const [isVisible, setIsVisible] = useState(() => !Storage.get(`spotlight_${featureId}_dismissed`, false));
+    const [isDismissed, setIsDismissed] = useState(() => Storage.get(`spotlight_${featureId}_dismissed`, false));
 
     const handleDismiss = () => {
         Storage.set(`spotlight_${featureId}_dismissed`, true);

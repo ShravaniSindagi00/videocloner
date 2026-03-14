@@ -1,9 +1,10 @@
 import { supabase } from "@/lib/supabase";
 import { NextResponse } from "next/server";
 import { extractVideoId } from "@/lib/extractVideoId";
+import { requireAuth } from '@/lib/server-auth';
 
 /**
- * GET /api/video/analysis?videoId=xxx&userId=yyy&platform=youtube|tiktok|instagram
+ * GET /api/video/analysis?videoId=xxx&platform=youtube|tiktok|instagram
  *
  * Lookup strategy (in order):
  *  1. Check user_video_analysis for this user-video mapping (exact match).
@@ -17,9 +18,14 @@ import { extractVideoId } from "@/lib/extractVideoId";
  * Does NOT trigger any AI — purely DB reads.
  */
 export async function GET(request) {
+    const auth = await requireAuth(request);
+    if (auth.error) {
+        return auth.error;
+    }
+
     const { searchParams } = new URL(request.url);
     const rawVideoId = searchParams.get("videoId");
-    const userId = searchParams.get("userId");
+    const userId = auth.userId;
     const platform = searchParams.get("platform") || "youtube";
 
     if (!rawVideoId) {
@@ -30,43 +36,40 @@ export async function GET(request) {
     const videoId = extractVideoId(rawVideoId, platform);
 
     // ── Step 1: Check user-specific mapping ───────────────────────────────────
-    if (userId && !isNaN(Number(userId))) {
-        const userIdNum = Number(userId);
+    const { data: mapping } = await supabase
+        .from("user_video_analysis")
+        .select("video_id")
+        .eq("user_id", userId)
+        .eq("video_id", videoId)
+        .maybeSingle();
 
-        // Try exact match first
-        const { data: mapping } = await supabase
+    if (mapping) {
+        const analysis = await fetchAnalysisContent(videoId);
+        if (analysis) return NextResponse.json(analysis);
+    }
+
+    if (!mapping) {
+        const { data: fuzzyMapping } = await supabase
             .from("user_video_analysis")
             .select("video_id")
-            .eq("user_id", userIdNum)
-            .eq("video_id", videoId)
+            .eq("user_id", userId)
+            .ilike("video_id", `%${videoId}%`)
             .maybeSingle();
 
-        if (mapping) {
-            const analysis = await fetchAnalysisContent(videoId);
+        if (fuzzyMapping) {
+            const analysis = await fetchAnalysisContent(fuzzyMapping.video_id);
             if (analysis) return NextResponse.json(analysis);
-        }
-
-        // Try partial/URL match — legacy rows may have the full URL stored
-        if (!mapping) {
-            const { data: fuzzyMapping } = await supabase
-                .from("user_video_analysis")
-                .select("video_id")
-                .eq("user_id", userIdNum)
-                .ilike("video_id", `%${videoId}%`)
-                .maybeSingle();
-
-            if (fuzzyMapping) {
-                const analysis = await fetchAnalysisContent(fuzzyMapping.video_id);
-                if (analysis) return NextResponse.json(analysis);
-            }
         }
     }
 
-    // ── Step 2: Global fallback REMOVED ───────────────────────────────────────
-    // We no longer fall back to the global `video_analysis` table here.
-    // If we did, User B would get the analysis for free if User A already paid for it.
-    // The actual LLM generation routes (/api/analyze/...) still check the global 
-    // cache to save AI tokens, but *this* route strictly checks user purchase/unlock.
+    // ── Step 2: Global fallback ───────────────────────────────────────────────
+    // Content Studio already relies on globally cached video analysis to avoid
+    // reprocessing the same source video. For the read-only preview, use the
+    // same saved record if it exists.
+    const globalAnalysis = await fetchAnalysisContent(videoId);
+    if (globalAnalysis) {
+        return NextResponse.json(globalAnalysis);
+    }
 
     // Nothing found anywhere
     return NextResponse.json({ exists: false }, { status: 404 });
@@ -76,12 +79,26 @@ async function fetchAnalysisContent(videoId) {
     const { data, error } = await supabase
         .from("video_analysis")
         .select(
-            "hook_analysis, structure_analysis, style_analysis, comprehensive_analysis, transcript"
+            "hook_analysis, structure_analysis, style_analysis, comprehensive_analysis, visual_summary, audio_summary, transcript"
         )
         .eq("video_id", videoId)
         .maybeSingle();
 
-    if (error || !data || !data.hook_analysis) return null;
+    if (
+        error ||
+        !data ||
+        !(
+            data.hook_analysis ||
+            data.structure_analysis ||
+            data.style_analysis ||
+            data.comprehensive_analysis ||
+            data.visual_summary ||
+            data.audio_summary ||
+            data.transcript
+        )
+    ) {
+        return null;
+    }
 
     return {
         exists: true,
@@ -90,6 +107,8 @@ async function fetchAnalysisContent(videoId) {
             structure: data.structure_analysis,
             style: data.style_analysis,
             topInsight: data.comprehensive_analysis,
+            visualSummary: data.visual_summary || "",
+            audioSummary: data.audio_summary || "",
             cached: true,
         },
         fullText: data.transcript || "",

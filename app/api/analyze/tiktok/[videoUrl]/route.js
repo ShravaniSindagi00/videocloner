@@ -3,13 +3,20 @@ import { AIAgent } from '@/lib/ai-agent';
 import { AnalysisSchema } from '@/lib/schemas';
 import { extractVideoId } from '@/lib/extractVideoId';
 import axios from 'axios';
+import { requireAuth } from '@/lib/server-auth';
 
 // TikTok analysis mirrors the Instagram flow: fetch transcript/caption via Supadata
 // then run the same structured analysis schema.
 export async function POST(request, { params }) {
+  const auth = await requireAuth(request);
+  if (auth.error) {
+    return auth.error;
+  }
+
   const { videoUrl } = await params;
   const body = await request.json();
-  const { description, userId } = body;
+  const { description } = body;
+  const userId = auth.userId;
 
   // ✅ CHECK CACHE FIRST
   const { supabase } = await import('@/lib/supabase');

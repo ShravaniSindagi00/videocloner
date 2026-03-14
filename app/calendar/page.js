@@ -48,72 +48,61 @@ function CalendarLoading() {
 function CalendarContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const [currentDate, setCurrentDate] = useState(new Date())
-  const [posts, setPosts] = useState([])
-  const [holidays, setHolidays] = useState([])
-  const [region, setRegion] = useState('UAE')
-  const [showHolidays, setShowHolidays] = useState(true)
-  const [isCreating, setIsCreating] = useState(false)
-  const [selectedDate, setSelectedDate] = useState(null)
-  const [editingPost, setEditingPost] = useState(null)
-  const [styles, setStyles] = useState([])
+  const draftParam = searchParams.get('draft')
+  const initialDraft = (() => {
+    if (!draftParam) {
+      return null
+    }
 
-  useEffect(() => {
-    // Check for draft data from other pages
-    const draftParam = searchParams.get('draft')
-    if (draftParam) {
-      try {
-        const draft = JSON.parse(decodeURIComponent(draftParam))
-        setSelectedDate(
-          draft.scheduledDate ? new Date(draft.scheduledDate) : new Date(),
-        )
-        setEditingPost({
-          title: draft.title || '',
-          content: draft.content || '',
+    try {
+      return JSON.parse(decodeURIComponent(draftParam))
+    } catch (e) {
+      console.error('Error parsing draft:', e)
+      return null
+    }
+  })()
+  const [currentDate, setCurrentDate] = useState(new Date())
+  const [region, setRegion] = useState(() =>
+    Storage.get('sa_calendar_region', 'UAE'),
+  )
+  const [showHolidays, setShowHolidays] = useState(() =>
+    Storage.get('sa_calendar_show_holidays', true),
+  )
+  const [isCreating, setIsCreating] = useState(Boolean(initialDraft))
+  const [selectedDate, setSelectedDate] = useState(() =>
+    initialDraft?.scheduledDate
+      ? new Date(initialDraft.scheduledDate)
+      : initialDraft
+        ? new Date()
+        : null,
+  )
+  const [editingPost, setEditingPost] = useState(() =>
+    initialDraft
+      ? {
+          title: initialDraft.title || '',
+          content: initialDraft.content || '',
           platform:
-            draft.platform && draft.platform !== 'all'
-              ? draft.platform
+            initialDraft.platform && initialDraft.platform !== 'all'
+              ? initialDraft.platform
               : 'youtube',
           scheduledDate:
-            draft.scheduledDate || new Date().toISOString().split('T')[0],
-          scheduledTime: draft.scheduledTime || '12:00',
-          script: draft.script || '', // Pass script if available
-        })
-        setIsCreating(true)
-        // Clear the param
-        router.replace('/calendar')
-      } catch (e) {
-        console.error('Error parsing draft:', e)
-      }
-    }
-  }, [searchParams])
+            initialDraft.scheduledDate || new Date().toISOString().split('T')[0],
+          scheduledTime: initialDraft.scheduledTime || '12:00',
+          script: initialDraft.script || '',
+        }
+      : null,
+  )
+  const [styles, setStyles] = useState(() => Storage.get('sa_styles', []))
+  const year = currentDate.getFullYear()
+  const month = currentDate.getMonth()
+  const posts = getPostsForMonth(year, month)
+  const holidays = showHolidays ? getHolidaysForMonth(year, month, region) : []
 
   useEffect(() => {
-    const savedRegion = Storage.get('sa_calendar_region', 'UAE')
-    const savedShowHolidays = Storage.get('sa_calendar_show_holidays', true)
-    setRegion(savedRegion)
-    setShowHolidays(savedShowHolidays)
-
-    const savedStyles = Storage.get('sa_styles', [])
-    setStyles(savedStyles)
-
-    loadMonthData()
-  }, [currentDate, region, showHolidays])
-
-  const loadMonthData = () => {
-    const year = currentDate.getFullYear()
-    const month = currentDate.getMonth()
-
-    const monthPosts = getPostsForMonth(year, month)
-    setPosts(monthPosts)
-
-    if (showHolidays) {
-      const monthHolidays = getHolidaysForMonth(year, month, region)
-      setHolidays(monthHolidays)
-    } else {
-      setHolidays([])
+    if (draftParam) {
+      router.replace('/calendar')
     }
-  }
+  }, [draftParam, router])
 
   const getDaysInMonth = () => {
     const year = currentDate.getFullYear()
@@ -171,7 +160,6 @@ function CalendarContent() {
     setIsCreating(false)
     setEditingPost(null)
     setSelectedDate(null)
-    loadMonthData()
   }
 
   const handleEditPost = (post) => {
@@ -193,7 +181,6 @@ function CalendarContent() {
   const executeDeletePost = (postId) => {
     try {
       deletePost(postId)
-      loadMonthData()
       toast.success('Post deleted successfully')
     } catch (error) {
       console.error('Failed to delete post:', error)

@@ -2,12 +2,19 @@ import { analyzeTone, analyzePacing, analyzeStructure, generateSummary } from '@
 import { AIAgent } from '@/lib/ai-agent';
 import { AnalysisSchema } from '@/lib/schemas';
 import { extractVideoId } from '@/lib/extractVideoId';
+import { requireAuth } from '@/lib/server-auth';
 
 export async function POST(request, { params }) {
+  const auth = await requireAuth(request);
+  if (auth.error) {
+    return auth.error;
+  }
+
   const rawVideoId = (await params).videoId;
   const videoId = extractVideoId(decodeURIComponent(rawVideoId), 'youtube');
   const body = await request.json();
-  const { description, platform, userId } = body;
+  const { description, platform } = body;
+  const userId = auth.userId;
 
   if (!videoId) {
     return Response.json({ error: 'Video ID required' }, { status: 400 });
@@ -237,4 +244,3 @@ IMPORTANT:
     return Response.json({ error: error.message }, { status: 500 });
   }
 }
-

@@ -1,49 +1,90 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Layout from '@/components/Layout';
 import useAuth from '@/hooks/useAuth';
 import ChannelsComponent from '@/components/Channels';
 import { toast } from 'sonner';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { creatorsApi } from '@/lib/api/creators';
+
+const CREATORS_PAGE_SIZE = 20;
 
 export default function ChannelsPage() {
   const [creators, setCreators] = useState([]);
   const [loadingCreators, setLoadingCreators] = useState(true);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: CREATORS_PAGE_SIZE,
+    total: 0,
+    totalPages: 0,
+    hasMore: false,
+  });
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const { user, loading: authLoading } = useAuth();
   const [confirmDialog, setConfirmDialog] = useState({ open: false, id: null, name: '' });
 
-  const fetchCreators = async (userId) => {
+  const formatCreators = (list) => list.map(c => ({
+    id: c.id,
+    name: c.name,
+    platform: c.platform,
+    handle: c.handle,
+    subscriberCount: c.subscriber_count,
+    avatar: c.avatar_url,
+    description: c.description,
+    importStatus: c.import_status,
+    importedCount: c.imported_count
+  }));
+
+  const fetchCreators = useCallback(async (page = 1, append = false) => {
     try {
-      setLoadingCreators(true);
-      const res = await fetch(`/api/creators?userId=${userId}`);
-      if (res.ok) {
-        const data = await res.json();
-        const formattedCreators = data.map(c => ({
-          id: c.id,
-          name: c.name,
-          platform: c.platform,
-          handle: c.handle,
-          subscriberCount: c.subscriber_count,
-          avatar: c.avatar_url,
-          description: c.description,
-          importStatus: c.import_status,
-          importedCount: c.imported_count
-        }));
-        setCreators(formattedCreators);
+      if (!append) {
+        setLoadingCreators(true);
+      } else {
+        setIsLoadingMore(true);
       }
+
+      const data = await creatorsApi.list({ page, limit: CREATORS_PAGE_SIZE });
+      const pagedCreators = Array.isArray(data) ? data : (data.creators || []);
+      const formattedCreators = formatCreators(pagedCreators);
+
+      setCreators(prev => {
+        if (!append) return formattedCreators;
+
+        const existingIds = new Set(prev.map((creator) => creator.id));
+        const nextCreators = formattedCreators.filter((creator) => !existingIds.has(creator.id));
+        return [...prev, ...nextCreators];
+      });
+      setPagination(
+        data.pagination || {
+          page,
+          limit: CREATORS_PAGE_SIZE,
+          total: append ? page * CREATORS_PAGE_SIZE : formattedCreators.length,
+          totalPages: formattedCreators.length > 0 ? 1 : 0,
+          hasMore: false,
+        }
+      );
     } catch (error) {
       console.error('Error loading creators:', error);
     } finally {
       setLoadingCreators(false);
+      setIsLoadingMore(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!authLoading && user) {
-      fetchCreators(user.id);
+      fetchCreators(1, false);
     }
-  }, [user, authLoading]);
+  }, [user, authLoading, fetchCreators]);
+
+  const handleLoadMore = () => {
+    if (!user?.id || loadingCreators || isLoadingMore || !pagination.hasMore) {
+      return;
+    }
+
+    fetchCreators(pagination.page + 1, true);
+  };
 
   const handleRemoveChannel = (id) => {
     const creator = creators.find(c => c.id === id);
@@ -53,12 +94,19 @@ export default function ChannelsPage() {
   const executeRemoveChannel = async (id) => {
     setConfirmDialog({ open: false, id: null, name: '' });
     try {
-      const res = await fetch(`/api/creators?id=${id}&userId=${user.id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setCreators(prev => prev.filter(c => c.id !== id));
+      await creatorsApi.remove(id);
+      {
+        const remainingCreators = creators.filter(c => c.id !== id);
+        const nextTotal = Math.max(0, pagination.total - 1);
+        const fallbackTotalPages = nextTotal > 0 ? Math.ceil(nextTotal / pagination.limit) : 0;
+        setCreators(remainingCreators);
+        setPagination(prev => ({
+          ...prev,
+          total: nextTotal,
+          totalPages: fallbackTotalPages,
+          hasMore: prev.page < fallbackTotalPages,
+        }));
         toast.success('Channel removed successfully');
-      } else {
-        toast.error('Failed to remove channel');
       }
     } catch (error) {
       console.error('Error removing channel:', error);
@@ -71,6 +119,9 @@ export default function ChannelsPage() {
       <ChannelsComponent
         creators={creators}
         isLoading={authLoading || loadingCreators}
+        isLoadingMore={isLoadingMore}
+        pagination={pagination}
+        onLoadMore={handleLoadMore}
         onAddChannel={() => { }}
         onRemoveChannel={handleRemoveChannel}
       />

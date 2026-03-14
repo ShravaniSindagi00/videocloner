@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
-import { signToken } from '@/lib/auth';
+import { signUserToken } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import { encrypt, decrypt } from '@/lib/crypto';
 
@@ -42,9 +42,9 @@ export async function POST(req) {
             return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
         }
 
-        // Generate Token
+        // Generate Token (includes user info for downstream APIs)
         const decryptedUsername = decrypt(user.username);
-        const token = await signToken({ sub: user.id, username: decryptedUsername });
+        const token = await signUserToken(user, decryptedUsername);
 
         // Set Cookie
         const cookieStore = await cookies();

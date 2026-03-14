@@ -1,13 +1,16 @@
 'use client';
 
 export default function VideoGridCard({ video, onClick }) {
-    // Mock scores for demo
-    const titleScore = Math.floor(Math.random() * (90 - 40) + 40);
-    const thumbScore = Math.floor(Math.random() * (90 - 30) + 30);
+    const seedFrom = (...values) =>
+        values.join('|').split('').reduce((total, char) => total + char.charCodeAt(0), 0);
+    const toScore = (seed, min, max) => min + (seed % (max - min + 1));
+    const baseSeed = seedFrom(video?.id ?? '', video?.snippet?.title ?? '');
+    const titleScore = toScore(baseSeed, 40, 90);
+    const thumbScore = toScore(baseSeed + 17, 30, 90);
+    const mockViews = 100 + (baseSeed % 900);
 
     // Color logic
     const getScoreColor = (s) => s >= 70 ? '#16a34a' : (s >= 50 ? '#ca8a04' : '#dc2626');
-    const getScoreBg = (s) => s >= 70 ? '#dcfce7' : (s >= 50 ? '#fef9c3' : '#fee2e2');
 
     return (
         <div
@@ -63,7 +66,7 @@ export default function VideoGridCard({ video, onClick }) {
 
                 <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '16px' }}>
                     {/* Mock stats since we might not have them on this object yet */}
-                    {Math.floor(Math.random() * 1000)} views • 5 days ago
+                    {mockViews} views • 5 days ago
                 </div>
 
                 {/* Scores */}

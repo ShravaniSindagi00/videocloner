@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { KeywordExtractor } from '@/lib/keyword-extractor';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 /**
  * KeywordPanel - Shows keyword suggestions based on script/topic
@@ -33,17 +34,9 @@ export default function KeywordPanel({
             // If we have a script, use AI to extract contextual topics
             if (scriptText && scriptText.length > 100) {
                 try {
-                    const extractRes = await fetch('/api/keywords/extract', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ scriptText })
-                    });
-
-                    if (extractRes.ok) {
-                        const extractData = await extractRes.json();
-                        if (extractData.topics && extractData.topics.length > 0) {
-                            topics = extractData.topics;
-                        }
+                    const extractData = await apiUtil.post('/api/keywords/extract', { scriptText });
+                    if (extractData.topics && extractData.topics.length > 0) {
+                        topics = extractData.topics;
                     }
                 } catch (e) {
                     console.warn('AI extraction failed, falling back to rule-based:', e);
@@ -70,11 +63,10 @@ export default function KeywordPanel({
             const allSuggestions = [];
 
             for (const topic of topics.slice(0, 4)) { // Limit to 4 API calls
-                const res = await fetch(`/api/keywords/suggest?q=${encodeURIComponent(topic)}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    allSuggestions.push(...(data.suggestions || []));
-                }
+                const data = await apiUtil.get('/api/keywords/suggest', {
+                    params: { q: topic }
+                });
+                allSuggestions.push(...(data.suggestions || []));
             }
 
             // Dedupe and limit
@@ -269,7 +261,7 @@ export default function KeywordPanel({
             {keywords.length === 0 && !loading && !error && (
                 <div style={styles.hint}>
                     <i className="fa-solid fa-lightbulb" style={{ marginRight: '6px' }}></i>
-                    Enter a topic or generate a script first, then click "Get Keywords" to see SEO suggestions.
+                    Enter a topic or generate a script first, then click &quot;Get Keywords&quot; to see SEO suggestions.
                 </div>
             )}
 

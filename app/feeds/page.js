@@ -479,7 +479,7 @@ export default function FeedsPage() {
                                     No feed items yet
                                 </div>
                                 <div style={{ fontSize: '14px' }}>
-                                    Click "Refresh All" to fetch content from your feeds
+                                    Click &quot;Refresh All&quot; to fetch content from your feeds
                                 </div>
                             </div>
                         ) : (

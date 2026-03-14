@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { videoApi } from '@/lib/api/video';
 
-export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platform, userId }) {
+export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platform }) {
     const [expandedSections, setExpandedSections] = useState({
         hook: true,
         structure: true,
@@ -34,20 +35,15 @@ export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platf
 
     // If no result passed in, check the DB for existing cached analysis
     useEffect(() => {
-        if (result || cacheChecked || !videoId || !userId) return;
+        if (result || cacheChecked || !videoId) return;
 
         async function checkCache() {
             setCheckingCache(true);
             try {
-                const params = new URLSearchParams({ videoId, userId: String(userId), platform: platform || 'youtube' });
-                console.log("params", params.toString());
-                const res = await fetch(`/api/video/analysis?${params.toString()}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    console.log("data", data);
-                    if (data?.exists && data?.analysis?.hook) {
-                        setCachedResult(data);
-                    }
+                const data = await videoApi.analysis(videoId, platform || 'youtube');
+                console.log("data", data);
+                if (data?.exists && data?.analysis?.hook) {
+                    setCachedResult(data);
                 }
                 // 404 means no cached analysis for this user — fall through to showing the button
             } catch (e) {
@@ -59,7 +55,7 @@ export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platf
         }
 
         checkCache();
-    }, [videoId, userId, result, cacheChecked]);
+    }, [videoId, result, cacheChecked, platform]);
 
     const activeResult = result || cachedResult;
 
@@ -233,7 +229,7 @@ export default function ViralityAnalysis({ result, onRunAnalysis, videoId, platf
                         <div>
                             <div style={{ fontSize: '12px', color: '#9ca3af', fontWeight: '600', marginBottom: '8px', textTransform: 'uppercase' }}>Opening Hook Text</div>
                             <div style={{ fontSize: '15px', color: '#111827', fontStyle: 'italic', fontWeight: '500', padding: '12px', background: '#f8fafc', borderRadius: '8px', borderLeft: '4px solid #6366f1' }}>
-                                "{data.hook?.text}"
+                                &quot;{data.hook?.text}&quot;
                             </div>
                             <div style={{ marginTop: '12px' }}>
                                 <span style={{ fontSize: '12px', background: '#f3e8ff', color: '#7e22ce', padding: '4px 12px', borderRadius: '20px', fontWeight: '600' }}>

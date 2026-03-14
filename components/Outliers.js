@@ -4,6 +4,7 @@ import { formatNumber } from '@/lib/utils';
 import { useState, useMemo } from 'react';
 import { Analytics } from '@/lib/analytics';
 import VideoCard from './VideoCard';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function Outliers({ videos, creators, selectedChannel, onChannelChange, onVideoClick, settings, onUpdateSettings }) {
   const [showConfig, setShowConfig] = useState(false);
@@ -33,24 +34,13 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
       // Extract user's creator IDs from creators prop
       const creatorIds = creators.map(c => c.id);
       
-      const response = await fetch('/api/outliers/refresh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const result = await apiUtil.post('/api/outliers/refresh', {
           creatorIds: creatorIds, // Only analyze user's channels
           viralThreshold: settings.viralThreshold,
           viralMinViews: settings.viralMinViews
-        })
       });
-      
-      if (response.ok) {
-        const result = await response.json();
-        console.log('Stats refreshed:', result);
-        // Reload page to get fresh data
-        window.location.reload();
-      } else {
-        console.error('Failed to refresh stats');
-      }
+      console.log('Stats refreshed:', result);
+      window.location.reload();
     } catch (error) {
       console.error('Error refreshing stats:', error);
     } finally {
@@ -683,7 +673,7 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
                   Top Performing Topic: {topicClusters[0]?.topic}
                 </div>
                 <div style={{ fontSize: '14px', color: '#3b82f6' }}>
-                  Content about "{topicClusters[0]?.topic}" has a {topicClusters[0]?.successRate}% viral success rate.
+                  Content about &quot;{topicClusters[0]?.topic}&quot; has a {topicClusters[0]?.successRate}% viral success rate.
                   Consider creating more content in this area.
                 </div>
               </div>
@@ -737,7 +727,7 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
                         fontSize: '12px',
                         fontWeight: '500'
                       }}>
-                        "{w.word}" ({w.count})
+                        &quot;{w.word}&quot; ({w.count})
                       </span>
                     ))}
                   </div>
@@ -850,4 +840,3 @@ export default function Outliers({ videos, creators, selectedChannel, onChannelC
     </div>
   );
 }
-

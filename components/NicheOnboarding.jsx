@@ -181,7 +181,7 @@ export default function NicheOnboarding({ onComplete }) {
                 {step === 1 && (
                     <>
                         <div style={styles.header}>
-                            <div style={styles.title}>What's your niche?</div>
+                            <div style={styles.title}>What&apos;s your niche?</div>
                             <div style={styles.subtitle}>
                                 Help us personalize your daily content ideas
                             </div>

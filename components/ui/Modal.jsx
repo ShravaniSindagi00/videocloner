@@ -17,6 +17,7 @@ export default function Modal({
     closeOnBackdrop = true,
     closeOnEscape = true,
     headerExtra = null,
+    contentStyle = null,
 }) {
     const sizes = {
         sm: '400px',
@@ -145,6 +146,7 @@ export default function Modal({
                             flex: 1,
                             overflowY: 'auto',
                             padding: '24px',
+                            ...contentStyle,
                         }}>
                             {children}
                         </div>

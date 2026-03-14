@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import DOMPurify from 'dompurify';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function ScriptEditorPage({ params }) {
     const router = useRouter();
@@ -45,8 +46,7 @@ export default function ScriptEditorPage({ params }) {
 
     const fetchScript = async (id) => {
         try {
-            const response = await fetch(`/api/scripts/${id}`);
-            const data = await response.json();
+            const data = await apiUtil.get(`/api/scripts/${id}`);
 
             if (data.success) {
                 setScript(data.script);
@@ -68,13 +68,9 @@ export default function ScriptEditorPage({ params }) {
 
         setSaving(true);
         try {
-            const response = await fetch(`/api/scripts/${script.id}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ script_content: editableContent })
+            const data = await apiUtil.patch(`/api/scripts/${script.id}`, {
+                script_content: editableContent
             });
-
-            const data = await response.json();
             if (data.success) {
                 setScript(data.script);
                 router.push('/scripts');
@@ -100,9 +96,7 @@ export default function ScriptEditorPage({ params }) {
 
     const executeDelete = async () => {
         try {
-            await fetch(`/api/scripts/${script.id}`, {
-                method: 'DELETE'
-            });
+            await apiUtil.delete(`/api/scripts/${script.id}`);
             router.push('/scripts');
             toast.success('Script deleted successfully');
         } catch (error) {
@@ -399,7 +393,7 @@ export default function ScriptEditorPage({ params }) {
                                     direction: script.metadata?.language === 'Arabic' ? 'rtl' : 'ltr',
                                     textAlign: script.metadata?.language === 'Arabic' ? 'right' : 'left'
                                 }}>
-                                    "{script.selected_hook}"
+                                    &quot;{script.selected_hook}&quot;
                                 </div>
                             </div>
                         )}

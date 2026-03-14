@@ -1,70 +1,67 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import useAuth from '@/hooks/useAuth';
+import { chatsApi } from '@/lib/api/chats';
 
-export default function Actions({ video, analysis, analysisLoading, transcriptText, transcriptLoading, fetchTranscript, onGenerateBrief }) {
+export default function Actions({ video }) {
     const router = useRouter();
-    const [showRemixModal, setShowRemixModal] = useState(false);
-    const [remixPrompt, setRemixPrompt] = useState('');
+    const { user } = useAuth();
 
-    const handleRemix = (targetTranscript) => {
-        const finalTranscript = targetTranscript || transcriptText || analysis?.fullText;
-        console.log('Actions: handleRemix called with transcript:', !!finalTranscript);
-        
-        // Save video title as topic
-        const videoTitle = video?.title || video?.snippet?.title || 'Untitled Script';
-        localStorage.setItem('remix_topic', videoTitle);
+    const buildVideoUrl = () => {
+        if (video?.videoUrl) return video.videoUrl;
+        if (video?.url) return video.url;
 
-        if (finalTranscript) {
-            localStorage.setItem('remix_script', finalTranscript);
-            router.push('/scripts/new');
-        } else {
-            console.warn('No analysis text available to remix');
-            router.push('/scripts/new');
+        if (video?.platform === 'youtube' && video?.id) {
+            return `https://youtube.com/watch?v=${video.id}`;
         }
+
+        if (video?.platform === 'instagram' && video?.id) {
+            return `https://www.instagram.com/reel/${video.id}/`;
+        }
+
+        if (video?.platform === 'tiktok' && video?.id) {
+            const handle = video?.authorHandle || video?.channelHandle || video?.channelTitle;
+            if (handle) {
+                return `https://www.tiktok.com/@${String(handle).replace(/^@/, '')}/video/${video.id}`;
+            }
+            return `https://www.tiktok.com/video/${video.id}`;
+        }
+
+        return null;
     };
-
-    const [selectedStyleId, setSelectedStyleId] = useState('');
-    const [savedStyles, setSavedStyles] = useState([]);
-
-    const onRemixClick = () => {
-        const styles = localStorage.getItem('sa_styles');
-        if (styles) {
-            try {
-                setSavedStyles(JSON.parse(styles));
-            } catch (e) {
-                console.error('Failed to parse styles', e);
-            }
+    
+    const handleAskAi = async () => {
+        if (!user) {
+            router.push('/sign-in');
+            return;
         }
-        setShowRemixModal(true);
-    };
 
-    const confirmRemix = async () => {
-        let finalPrompt = remixPrompt;
-        if (selectedStyleId) {
-            const style = savedStyles.find(s => s.id === selectedStyleId);
-            if (style) {
-                finalPrompt += `\n\nStyle/Tone Instruction:\n${style.prompt}`;
-            }
-        }
-        console.log('Actions: confirmRemix saving remix_prompt:', !!finalPrompt);
-        localStorage.setItem('remix_prompt', finalPrompt);
+        const videoUrl = buildVideoUrl();
+        const videoTitle = video?.title || video?.snippet?.title || '';
 
-        // Ensure transcript is fetched if missing
-        let targetTranscript = transcriptText;
-        console.log('Actions: confirmRemix checking transcript status:', { hasProp: !!transcriptText });
-        
-        if (!targetTranscript || targetTranscript.includes("could not be loaded") || targetTranscript.includes("Error loading transcript")) {
-            if (fetchTranscript) {
-                console.log('Actions: calling fetchTranscript...');
-                const fetched = await fetchTranscript();
-                console.log('Actions: fetchTranscript returned:', !!fetched);
-                if (fetched) targetTranscript = fetched;
-            }
+        if (!videoUrl) {
+            console.warn('No video URL available for Ask AI', video);
+            return;
         }
-        
-        console.log('Actions: proceeding to handleRemix with transcript:', !!targetTranscript);
-        handleRemix(targetTranscript);
-        setShowRemixModal(false);
+
+        const params = new URLSearchParams({
+            videoUrl,
+            type: 'video',
+            videoTitle,
+        });
+
+        try {
+            const data = await chatsApi.list({ type: 'video', videoUrl });
+
+            if (data.chats && data.chats.length > 0) {
+                router.push(`/content-studio/${data.chats[0].id}`);
+            } else {
+                router.push(`/content-studio/new?${params.toString()}`);
+            }
+        } catch (err) {
+            console.error('Failed to handle remix chat flow', err);
+            router.push(`/content-studio/new?${params.toString()}`);
+        }
     };
 
     return (
@@ -92,9 +89,9 @@ export default function Actions({ video, analysis, analysisLoading, transcriptTe
                     gap: '12px'
                 }}>
                     <ActionButton
-                        icon="fa-solid fa-bolt"
-                        text="Remix idea"
-                        onClick={onRemixClick}
+                        icon="fa-solid fa-wand-magic-sparkles"
+                        text="Ask AI"
+                        onClick={handleAskAi}
                     />
                     {/* Hiding buttons for now per user request
                     <ActionButton
@@ -118,137 +115,6 @@ export default function Actions({ video, analysis, analysisLoading, transcriptTe
                 </div>
             </div>
 
-            {showRemixModal && (
-                <div style={{
-                    position: 'fixed',
-                    inset: 0,
-                    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                    zIndex: 100,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '16px',
-                    backdropFilter: 'blur(4px)',
-                    WebkitBackdropFilter: 'blur(4px)'
-                }}>
-                    <div style={{
-                        backgroundColor: 'white',
-                        borderRadius: '16px',
-                        width: '100%',
-                        maxWidth: '28rem',
-                        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-                        overflow: 'hidden'
-                    }}>
-                        <div style={{ padding: '24px' }}>
-                            <h3 style={{
-                                fontSize: '1.25rem',
-                                fontWeight: '700',
-                                marginBottom: '8px',
-                                color: '#111827'
-                            }}>Remix this idea</h3>
-                            <p style={{
-                                color: '#6b7280',
-                                marginBottom: '16px',
-                                fontSize: '0.875rem'
-                            }}>How would you like to transform this content?</p>
-
-                            {savedStyles.length > 0 && (
-                                <div style={{ marginBottom: '12px' }}>
-                                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#4b5563', marginBottom: '4px' }}>
-                                        Apply My Style (Optional)
-                                    </label>
-                                    <select
-                                        value={selectedStyleId}
-                                        onChange={(e) => setSelectedStyleId(e.target.value)}
-                                        style={{
-                                            width: '100%',
-                                            border: '1px solid #e5e7eb',
-                                            borderRadius: '8px',
-                                            padding: '8px',
-                                            fontSize: '14px',
-                                            outline: 'none',
-                                            backgroundColor: '#f9fafb'
-                                        }}
-                                    >
-                                        <option value="">No specific style</option>
-                                        {savedStyles.map(style => (
-                                            <option key={style.id} value={style.id}>
-                                                {style.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
-
-                            <textarea
-                                style={{
-                                    width: '100%',
-                                    border: '1px solid #e5e7eb',
-                                    borderRadius: '12px',
-                                    padding: '16px',
-                                    outline: 'none',
-                                    resize: 'none',
-                                    color: '#374151',
-                                    backgroundColor: '#f9fafb',
-                                    height: '128px'
-                                }}
-                                placeholder="E.g., Make it funnier, convert to a tweet, summarize key points..."
-                                value={remixPrompt}
-                                onChange={(e) => setRemixPrompt(e.target.value)}
-                                autoFocus
-                            />
-
-                            <div style={{
-                                display: 'flex',
-                                gap: '12px',
-                                marginTop: '24px',
-                                justifyContent: 'flex-end'
-                            }}>
-                                <button
-                                    onClick={() => setShowRemixModal(false)}
-                                    style={{
-                                        padding: '10px 20px',
-                                        borderRadius: '12px',
-                                        color: '#4b5563',
-                                        fontWeight: '500',
-                                        backgroundColor: 'transparent',
-                                        border: 'none',
-                                        cursor: 'pointer',
-                                        transition: 'background-color 0.2s'
-                                    }}
-                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
-                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    onClick={confirmRemix}
-                                    disabled={transcriptLoading}
-                                    style={{
-                                        padding: '10px 20px',
-                                        borderRadius: '12px',
-                                        backgroundColor: transcriptLoading ? '#9ca3af' : '#5b21b6',
-                                        color: 'white',
-                                        fontWeight: '500',
-                                        border: 'none',
-                                        cursor: transcriptLoading ? 'not-allowed' : 'pointer',
-                                        boxShadow: '0 10px 15px -3px rgba(124, 58, 237, 0.2)',
-                                        transition: 'background-color 0.2s',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '8px'
-                                    }}
-                                    onMouseEnter={(e) => !transcriptLoading && (e.currentTarget.style.backgroundColor = '#6d28d9')}
-                                    onMouseLeave={(e) => !transcriptLoading && (e.currentTarget.style.backgroundColor = '#5b21b6')}
-                                >
-                                    {transcriptLoading && <i className="fa-solid fa-circle-notch fa-spin"></i>}
-                                    {transcriptLoading ? 'Fetching transcript...' : 'Remix'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     )
 }

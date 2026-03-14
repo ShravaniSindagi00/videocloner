@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { apiUtil } from '@/lib/api/apiUtil';
 
 export default function AdminReferralsPage() {
     const [data, setData] = useState(null);
@@ -17,26 +18,23 @@ export default function AdminReferralsPage() {
 
     const fetchData = async () => {
         try {
-            const res = await fetch('/api/admin/referrals');
-            if (res.status === 403) {
-                setError('Access denied. Admin only.');
-                setLoading(false);
-                return;
-            }
-            const json = await res.json();
+            const json = await apiUtil.get('/api/admin/referrals');
             setData(json);
         } catch (err) {
-            setError('Failed to load data');
+            if (err.status === 403) {
+                setError('Access denied. Admin only.');
+            } else {
+                setError('Failed to load data');
+            }
         } finally {
             setLoading(false);
         }
     };
 
     const updateReferral = async (referralId, updates) => {
-        await fetch('/api/admin/referrals', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ referralId, updates })
+        await apiUtil.patch('/api/admin/referrals', {
+            referralId,
+            updates,
         });
         fetchData();
     };
