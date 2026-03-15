@@ -596,7 +596,10 @@ export async function POST(req) {
     let cachedVideoAnalysis = null;
     let shouldReserveFirstAnalysis = false;
 
-    if (videoInfo?.id) {
+    // Only check video_analysis cache for pro/agency users.
+    // Free users never interact with this table — they always
+    // go through Supadata on-the-fly via processTranscriptPipeline.
+    if (videoInfo?.id && billingTier !== 'free') {
       const { data: existing } = await supabase
         .from('video_analysis')
         .select('*')
