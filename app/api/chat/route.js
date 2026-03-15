@@ -603,7 +603,12 @@ export async function POST(req) {
         .eq('video_id', videoInfo.id)
         .maybeSingle();
 
-      cachedVideoAnalysis = existing?.comprehensive_analysis?.length > 50 ? existing : null;
+      // Only treat as cached if it has FULL Whisper+Vision analysis.
+      // Supadata transcript-only rows won't have visual_summary, so
+      // a Pro user will always get the full pipeline, not stale transcript.
+      const hasFullAnalysis = existing?.comprehensive_analysis?.length > 50
+        && (existing?.visual_summary?.length > 10 || existing?.audio_summary?.length > 10);
+      cachedVideoAnalysis = hasFullAnalysis ? existing : null;
       shouldReserveFirstAnalysis = !cachedVideoAnalysis;
     }
 
@@ -745,20 +750,31 @@ export async function POST(req) {
               log: (m) => log.info('[VideoAnalyzer]', m),
             });
 
-            await supabase.from('video_analysis').upsert({
-              video_id: videoInfo.id,
-              platform: videoInfo.platform,
-              video_url: videoSourceUrl,
-              visual_summary: results.visual_summary || results.frame_analysis || '',
-              transcript: results.transcript || results.content || "",
-              audio_summary: results.audio_summary,
-              comprehensive_analysis: results.comprehensive_analysis || results.summary || '',
-              scene_details: results.scene_details,
-              hook_analysis: results.hook_analysis,
-              structure_analysis: results.structure_analysis,
-              style_analysis: results.style_analysis,
-              analysis_metadata: results.processing_meta || {},
-            }, { onConflict: 'video_id' });
+            // Only write to video_analysis table if this is a FULL analysis
+            // (Whisper+Vision). Supadata transcript-only results must NOT be
+            // cached here — otherwise a Pro user would hit cache and get
+            // transcript-only instead of the full pipeline they're paying for.
+            const isFullAnalysis = results.processing_meta?.analysisDepth === 'full';
+
+            if (isFullAnalysis) {
+              await supabase.from('video_analysis').upsert({
+                video_id: videoInfo.id,
+                platform: videoInfo.platform,
+                video_url: videoSourceUrl,
+                visual_summary: results.visual_summary || results.frame_analysis || '',
+                transcript: results.transcript || results.content || "",
+                audio_summary: results.audio_summary,
+                comprehensive_analysis: results.comprehensive_analysis || results.summary || '',
+                scene_details: results.scene_details,
+                hook_analysis: results.hook_analysis,
+                structure_analysis: results.structure_analysis,
+                style_analysis: results.style_analysis,
+                analysis_metadata: results.processing_meta || {},
+              }, { onConflict: 'video_id' });
+              log.info('[VideoAnalyzer] Full analysis saved to video_analysis table');
+            } else {
+              log.info('[VideoAnalyzer] Transcript-only result — NOT writing to video_analysis cache');
+            }
 
             videoAnalysis = {
               ...results,
