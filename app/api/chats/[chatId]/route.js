@@ -32,6 +32,17 @@ export async function GET(req, { params }) {
     const beforeCreatedAt = searchParams.get('beforeCreatedAt');
     const beforeId = searchParams.get('beforeId');
 
+    // Validate cursor parameters before interpolating into .or() expressions
+    const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    if (beforeCreatedAt && !ISO_DATE_RE.test(beforeCreatedAt)) {
+        return NextResponse.json({ error: 'Invalid beforeCreatedAt format' }, { status: 400 });
+    }
+    if (beforeId && !UUID_RE.test(beforeId)) {
+        return NextResponse.json({ error: 'Invalid beforeId format' }, { status: 400 });
+    }
+
     // 2. Fetch paginated messages
     let messagesQuery = supabase
         .from('chat_messages')
