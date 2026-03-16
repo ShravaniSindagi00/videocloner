@@ -2,6 +2,12 @@
 const nextConfig = {
   reactCompiler: true,
   output: 'standalone',
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '100mb',
+    },
+    proxyClientMaxBodySize: '100mb',
+  },
   images: {
     remotePatterns: [
       {
