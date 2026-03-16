@@ -3,6 +3,19 @@ import { NextResponse } from "next/server";
 import { requireAuth } from '@/lib/server-auth';
 
 /**
+ * Returns the set of creator_ids the authenticated user is authorized to manage.
+ */
+async function getAuthorizedCreatorIds(userId) {
+  const { data, error } = await supabase
+    .from("user_creators")
+    .select("creator_id")
+    .eq("user_id", userId);
+
+  if (error) throw error;
+  return new Set((data || []).map((m) => String(m.creator_id)).filter(Boolean));
+}
+
+/**
  * Helpers
  */
 function normalizePlatform(p) {
@@ -417,6 +430,9 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
 
     const {
@@ -438,6 +454,17 @@ export async function POST(request) {
         { error: "Video ID and Platform are required" },
         { status: 400 }
       );
+    }
+
+    // Verify the user owns this creator
+    if (creator_id) {
+      const authorizedIds = await getAuthorizedCreatorIds(auth.userId);
+      if (!authorizedIds.has(String(creator_id))) {
+        return NextResponse.json(
+          { error: "You do not have permission to add videos for this creator" },
+          { status: 403 }
+        );
+      }
     }
 
     const { data, error } = await supabase
@@ -474,6 +501,9 @@ export async function POST(request) {
 
 export async function PUT(request) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
     const body = await request.json();
@@ -482,12 +512,32 @@ export async function PUT(request) {
       return NextResponse.json({ error: "Video ID is required" }, { status: 400 });
     }
 
+    // Verify the user owns the video's creator
+    const { data: video } = await supabase
+      .from("videos")
+      .select("creator_id")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (!video) {
+      return NextResponse.json({ error: "Video not found" }, { status: 404 });
+    }
+
+    const authorizedIds = await getAuthorizedCreatorIds(auth.userId);
+    if (!authorizedIds.has(String(video.creator_id))) {
+      return NextResponse.json(
+        { error: "You do not have permission to update this video" },
+        { status: 403 }
+      );
+    }
+
     const updates = {
       ...body,
       updated_at: new Date().toISOString(),
     };
 
     delete updates.id;
+    delete updates.creator_id; // Prevent reassigning ownership
 
     const { data, error } = await supabase
       .from("videos")
@@ -508,30 +558,75 @@ export async function PUT(request) {
 }
 
 export async function DELETE(request) {
-  const { searchParams } = new URL(request.url);
-  const id = searchParams.get("id");
+  try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
 
-  if (!id) {
-    return NextResponse.json({ error: "Video ID is required" }, { status: 400 });
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
+      return NextResponse.json({ error: "Video ID is required" }, { status: 400 });
+    }
+
+    // Verify the user owns the video's creator
+    const { data: video } = await supabase
+      .from("videos")
+      .select("creator_id")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (!video) {
+      return NextResponse.json({ error: "Video not found" }, { status: 404 });
+    }
+
+    const authorizedIds = await getAuthorizedCreatorIds(auth.userId);
+    if (!authorizedIds.has(String(video.creator_id))) {
+      return NextResponse.json(
+        { error: "You do not have permission to delete this video" },
+        { status: 403 }
+      );
+    }
+
+    const { error } = await supabase.from("videos").delete().eq("id", id);
+
+    if (error) {
+      console.error("Error deleting video:", error);
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("Error processing delete request:", err);
+    return NextResponse.json({ error: "Invalid request" }, { status: 500 });
   }
-
-  const { error } = await supabase.from("videos").delete().eq("id", id);
-
-  if (error) {
-    console.error("Error deleting video:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  return NextResponse.json({ success: true });
 }
 
 export async function PATCH(request) {
   try {
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+
     const body = await request.json();
     const { videos } = body;
 
     if (!videos || !Array.isArray(videos)) {
       return NextResponse.json({ error: "Videos array is required" }, { status: 400 });
+    }
+
+    // Pre-fetch authorized creator IDs once for the batch
+    const authorizedIds = await getAuthorizedCreatorIds(auth.userId);
+
+    // Pre-fetch creator_ids for all referenced video IDs in one query
+    const videoIds = videos.map((v) => v?.id).filter(Boolean);
+    const { data: videoRows } = await supabase
+      .from("videos")
+      .select("id, creator_id")
+      .in("id", videoIds);
+
+    const videoCreatorMap = new Map();
+    for (const row of videoRows || []) {
+      videoCreatorMap.set(row.id, String(row.creator_id));
     }
 
     const updates = await Promise.all(
@@ -541,6 +636,16 @@ export async function PATCH(request) {
             id: video?.id,
             success: false,
             error: "Missing id or analysis_data",
+          };
+        }
+
+        // Verify ownership
+        const creatorId = videoCreatorMap.get(video.id);
+        if (!creatorId || !authorizedIds.has(creatorId)) {
+          return {
+            id: video.id,
+            success: false,
+            error: "Video not found or not authorized",
           };
         }
 
