@@ -51,8 +51,8 @@ export default function Button({
         }
     };
 
-    const variantStyle = variants[variant];
-    const sizeStyle = sizes[size];
+    const variantStyle = variants[variant] || {};
+    const sizeStyle = sizes[size] || {};
 
     const baseStyle = {
         ...variantStyle,
@@ -82,14 +82,15 @@ export default function Button({
             className={className}
             style={baseStyle}
             onMouseEnter={(e) => {
-                if (!disabled && !loading && variantStyle.hover) {
+                if (!disabled && !loading && variantStyle && variantStyle.hover) {
                     Object.assign(e.currentTarget.style, variantStyle.hover);
                 }
             }}
             onMouseLeave={(e) => {
-                if (!disabled && !loading) {
-                    e.currentTarget.style.background = variantStyle.background;
-                    e.currentTarget.style.boxShadow = variantStyle.boxShadow || 'none';
+                if (!disabled && !loading && variantStyle) {
+                    if (variantStyle.background) e.currentTarget.style.background = variantStyle.background;
+                    if (variantStyle.boxShadow) e.currentTarget.style.boxShadow = variantStyle.boxShadow;
+                    else e.currentTarget.style.boxShadow = 'none';
                 }
             }}
             {...props}
