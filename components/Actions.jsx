@@ -7,6 +7,7 @@ export default function Actions({ video }) {
     const router = useRouter();
     const { user } = useAuth();
 
+
     const buildVideoUrl = () => {
         if (video?.videoUrl) return video.videoUrl;
         if (video?.url) return video.url;
@@ -29,7 +30,7 @@ export default function Actions({ video }) {
 
         return null;
     };
-    
+
     const handleAskAi = async () => {
         if (!user) {
             router.push('/sign-in');
