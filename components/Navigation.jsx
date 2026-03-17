@@ -119,11 +119,17 @@ const MORE_TOOLS_ITEMS = [
     label: 'Transcriber Lab',
     color: '#6366f1',
   },
+  {
+    id: 'caption-generator',
+    icon: 'fa-closed-captioning',
+    label: 'Caption Generator',
+    color: '#3b82f6',
+  },
   { id: 'brand-kit', icon: 'fa-palette', label: 'Brand Kit', color: '#ec4899' },
 ]
 
 const MORE_TOOLS_VISIBLE_ITEMS = MORE_TOOLS_ITEMS.filter(
-  (item) => item.id === 'scripts' || SHOW_MORE_TOOLS_NAV
+  (item) => item.id === 'scripts' || item.id === 'caption-generator' || SHOW_MORE_TOOLS_NAV
 )
 
 const PROFILE_ITEMS = [
@@ -246,6 +252,7 @@ function NavigationContent({
       'brand-kit': '/brand-kit',
       'blueprint-studio': '/blueprint-studio',
       transcripts: '/transcripts',
+      'caption-generator': '/caption-generator',
       billing: '/billing',
     }
 
@@ -278,6 +285,7 @@ function NavigationContent({
       'brand-kit': '/brand-kit',
       'blueprint-studio': '/blueprint-studio',
       transcripts: '/transcripts',
+      'caption-generator': '/caption-generator',
       billing: '/billing',
     }
 
