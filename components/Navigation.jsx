@@ -19,23 +19,17 @@ const DASHBOARD_VIEWS = [
   'audience-insights',
 ]
 
-const SHOW_CHANNELS_NAV = process.env.NEXT_PUBLIC_SHOW_CHANNELS_NAV === 'true'
-const SHOW_KEYWORDS_NAV = process.env.NEXT_PUBLIC_SHOW_KEYWORDS_NAV === 'true'
-const SHOW_AUDIT_NAV = process.env.NEXT_PUBLIC_SHOW_AUDIT_NAV === 'true'
-const SHOW_MORE_TOOLS_NAV = process.env.NEXT_PUBLIC_SHOW_MORE_TOOLS_NAV === 'true'
-const SHOW_MY_SOCIAL_NAV = process.env.NEXT_PUBLIC_SHOW_MY_SOCIAL_NAV === 'true'
+// Navigation item configuration - ALL items now have colors for consistency
 
 // Navigation item configuration - ALL items now have colors for consistency
 const CORE_NAV_ITEMS = [
   { id: 'dashboard', icon: 'fa-house', label: 'Home', color: '#6366f1' },
-  SHOW_CHANNELS_NAV
-    ? {
-      id: 'channels',
-      icon: 'fa-user-group',
-      label: 'Channels',
-      color: '#3b82f6',
-    }
-    : null,
+  {
+    id: 'channels',
+    icon: 'fa-user-group',
+    label: 'Channels',
+    color: '#3b82f6',
+  },
   { id: 'videos', icon: 'fa-video', label: 'Videos', color: '#22c55e' },
   {
     id: 'watchlist',
@@ -45,10 +39,8 @@ const CORE_NAV_ITEMS = [
   },
   { id: 'chat', icon: 'fa-clapperboard', label: 'Content Studio', color: '#6366f1' },
   { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
-  SHOW_KEYWORDS_NAV
-    ? { id: 'keywords', icon: 'fa-key', label: 'Keywords', color: '#8b5cf6' }
-    : null,
-].filter(Boolean)
+  { id: 'keywords', icon: 'fa-key', label: 'Keywords', color: '#8b5cf6' },
+]
 
 // Channel Audit with nested Optimize
 const AUDIT_SECTION = {
@@ -128,18 +120,14 @@ const MORE_TOOLS_ITEMS = [
   { id: 'brand-kit', icon: 'fa-palette', label: 'Brand Kit', color: '#ec4899' },
 ]
 
-const MORE_TOOLS_VISIBLE_ITEMS = MORE_TOOLS_ITEMS.filter(
-  (item) => item.id === 'scripts' || item.id === 'caption-generator' || SHOW_MORE_TOOLS_NAV
-)
+const MORE_TOOLS_VISIBLE_ITEMS = MORE_TOOLS_ITEMS
 
 const PROFILE_ITEMS = [
-  SHOW_MY_SOCIAL_NAV
-    ? { id: 'my-social', icon: 'fa-link', label: 'My Social', color: '#3b82f6' }
-    : null,
+  { id: 'my-social', icon: 'fa-link', label: 'My Social', color: '#3b82f6' },
   { id: 'my-style', icon: 'fa-pen-nib', label: 'My Style', color: '#8b5cf6' },
   { id: 'referrals', icon: 'fa-gift', label: 'Referrals', color: '#f59e0b' },
   { id: 'billing', icon: 'fa-credit-card', label: 'Billing', color: '#eab308' },
-].filter(Boolean)
+]
 
 function NavItem({ item, nested = false, isActive, isCollapsed, onNavigate }) {
   return (
@@ -394,43 +382,39 @@ function NavigationContent({
           ))}
 
           {/* Channel Audit with nested Optimize */}
-          {SHOW_AUDIT_NAV && (
-            <>
-              <AccordionTrigger
-                label={AUDIT_SECTION.parent.label}
-                icon={AUDIT_SECTION.parent.icon}
-                isOpen={auditOpen}
-                onClick={() => {
-                  if (!auditOpen) {
-                    handleNavigation('audit') // Navigate to audit when opening
-                  }
-                  setAuditOpen(!auditOpen)
-                }}
-              />
-              <AnimatePresence>
-                {auditOpen && (
-                  <motion.div
-                    className="nav-accordion-content"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.2, ease: 'easeInOut' }}
-                  >
-                    {AUDIT_SECTION.children.map((item) => (
-                      <NavItem
-                        key={item.id}
-                        item={item}
-                        nested
-                        isActive={isActive}
-                        isCollapsed={isCollapsed}
-                        onNavigate={handleNavigation}
-                      />
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </>
-          )}
+          <AccordionTrigger
+            label={AUDIT_SECTION.parent.label}
+            icon={AUDIT_SECTION.parent.icon}
+            isOpen={auditOpen}
+            onClick={() => {
+              if (!auditOpen) {
+                handleNavigation('audit') // Navigate to audit when opening
+              }
+              setAuditOpen(!auditOpen)
+            }}
+          />
+          <AnimatePresence>
+            {auditOpen && (
+              <motion.div
+                className="nav-accordion-content"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: 'easeInOut' }}
+              >
+                {AUDIT_SECTION.children.map((item) => (
+                  <NavItem
+                    key={item.id}
+                    item={item}
+                    nested
+                    isActive={isActive}
+                    isCollapsed={isCollapsed}
+                    onNavigate={handleNavigation}
+                  />
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Divider */}
           <div className="nav-divider" />
