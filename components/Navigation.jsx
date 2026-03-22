@@ -31,15 +31,13 @@ const CORE_NAV_ITEMS = [
     color: '#3b82f6',
   },
   { id: 'videos', icon: 'fa-video', label: 'Videos', color: '#22c55e' },
+  { id: 'chat', icon: 'fa-clapperboard', label: 'Content Studio', color: '#6366f1' },
   {
     id: 'watchlist',
     icon: 'fa-binoculars',
     label: 'Watchlist',
     color: '#f59e0b',
   },
-  { id: 'chat', icon: 'fa-clapperboard', label: 'Content Studio', color: '#6366f1' },
-  { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
-  { id: 'keywords', icon: 'fa-key', label: 'Keywords', color: '#8b5cf6' },
 ]
 
 // Channel Audit with nested Optimize
@@ -123,8 +121,6 @@ const MORE_TOOLS_ITEMS = [
 const MORE_TOOLS_VISIBLE_ITEMS = MORE_TOOLS_ITEMS
 
 const PROFILE_ITEMS = [
-  { id: 'my-social', icon: 'fa-link', label: 'My Social', color: '#3b82f6' },
-  { id: 'my-style', icon: 'fa-pen-nib', label: 'My Style', color: '#8b5cf6' },
   { id: 'referrals', icon: 'fa-gift', label: 'Referrals', color: '#f59e0b' },
   { id: 'billing', icon: 'fa-credit-card', label: 'Billing', color: '#eab308' },
 ]
@@ -228,10 +224,7 @@ function NavigationContent({
     const routes = {
       chat: '/content-studio/new',
       videos: '/video',
-      scripts: '/scripts',
       watchlist: '/watchlist',
-      'my-social': '/my-social',
-      'my-style': '/my-style',
       referrals: '/referrals',
       calendar: '/calendar',
       predict: '/predict',
@@ -261,10 +254,7 @@ function NavigationContent({
       'new-chat': '/new-chat',
       videos: '/video',
       channels: '/channels',
-      scripts: '/scripts',
       watchlist: '/watchlist',
-      'my-social': '/my-social',
-      'my-style': '/my-style',
       referrals: '/referrals',
       calendar: '/calendar',
       predict: '/predict',
@@ -381,78 +371,10 @@ function NavigationContent({
             />
           ))}
 
-          {/* Channel Audit with nested Optimize */}
-          <AccordionTrigger
-            label={AUDIT_SECTION.parent.label}
-            icon={AUDIT_SECTION.parent.icon}
-            isOpen={auditOpen}
-            onClick={() => {
-              if (!auditOpen) {
-                handleNavigation('audit') // Navigate to audit when opening
-              }
-              setAuditOpen(!auditOpen)
-            }}
-          />
-          <AnimatePresence>
-            {auditOpen && (
-              <motion.div
-                className="nav-accordion-content"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2, ease: 'easeInOut' }}
-              >
-                {AUDIT_SECTION.children.map((item) => (
-                  <NavItem
-                    key={item.id}
-                    item={item}
-                    nested
-                    isActive={isActive}
-                    isCollapsed={isCollapsed}
-                    onNavigate={handleNavigation}
-                  />
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
+        </div>
 
-          {/* Divider */}
-          <div className="nav-divider" />
-
-          {/* More Tools Accordion */}
-          <AccordionTrigger
-            label="More Tools"
-            icon="fa-toolbox"
-            isOpen={moreToolsOpen}
-            onClick={() => setMoreToolsOpen(!moreToolsOpen)}
-          />
-          <AnimatePresence>
-            {moreToolsOpen && (
-              <motion.div
-                className="nav-accordion-content"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2, ease: 'easeInOut' }}
-              >
-                {MORE_TOOLS_VISIBLE_ITEMS.map((item) => (
-                  <NavItem
-                    key={item.id}
-                    item={item}
-                    nested
-                    isActive={isActive}
-                    isCollapsed={isCollapsed}
-                    onNavigate={handleNavigation}
-                  />
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Divider */}
-          <div className="nav-divider" />
-
-          {/* Profile Items */}
+        {/* Footer */}
+        <div className="nav-footer">
           {PROFILE_ITEMS.map((item) => (
             <NavItem
               key={item.id}
@@ -462,10 +384,6 @@ function NavigationContent({
               onNavigate={handleNavigation}
             />
           ))}
-        </div>
-
-        {/* Footer */}
-        <div className="nav-footer">
           <motion.button
             className="nav-item"
             onClick={async () => {
