@@ -4,6 +4,7 @@ import { verifyToken } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { decrypt } from '@/lib/crypto';
 import { getEnabledFeaturesForTier, normalizeTier } from '@/lib/features';
+import { checkAndRefillCredits } from '@/lib/credits';
 
 export async function GET() {
   try {
@@ -31,6 +32,9 @@ export async function GET() {
       cookieStore.delete('session');
       return NextResponse.json({ user: null }, { status: 200 });
     }
+
+    // Lazy refill credits if needed
+    checkAndRefillCredits(userId).catch(err => console.error('[Me API] Refill error:', err));
 
     const { data: user, error } = await supabase
       .from('users')

@@ -32,6 +32,7 @@ const CORE_NAV_ITEMS = [
   },
   { id: 'videos', icon: 'fa-video', label: 'Videos', color: '#22c55e' },
   { id: 'chat', icon: 'fa-clapperboard', label: 'Content Studio', color: '#6366f1' },
+  { id: 'scripts', icon: 'fa-file-lines', label: 'Scripts', color: '#6366f1' },
   {
     id: 'watchlist',
     icon: 'fa-binoculars',
@@ -121,6 +122,7 @@ const MORE_TOOLS_ITEMS = [
 const MORE_TOOLS_VISIBLE_ITEMS = MORE_TOOLS_ITEMS
 
 const PROFILE_ITEMS = [
+  { id: 'my-style', icon: 'fa-pen-nib', label: 'My Style', color: '#8b5cf6' },
   { id: 'referrals', icon: 'fa-gift', label: 'Referrals', color: '#f59e0b' },
   { id: 'billing', icon: 'fa-credit-card', label: 'Billing', color: '#eab308' },
 ]
@@ -224,6 +226,7 @@ function NavigationContent({
     const routes = {
       chat: '/content-studio/new',
       videos: '/video',
+      scripts: '/scripts',
       watchlist: '/watchlist',
       referrals: '/referrals',
       calendar: '/calendar',
@@ -234,6 +237,7 @@ function NavigationContent({
       'blueprint-studio': '/blueprint-studio',
       transcripts: '/transcripts',
       'caption-generator': '/caption-generator',
+      'my-style': '/my-style',
       billing: '/billing',
     }
 
@@ -254,6 +258,7 @@ function NavigationContent({
       'new-chat': '/new-chat',
       videos: '/video',
       channels: '/channels',
+      scripts: '/scripts',
       watchlist: '/watchlist',
       referrals: '/referrals',
       calendar: '/calendar',
@@ -264,6 +269,7 @@ function NavigationContent({
       'blueprint-studio': '/blueprint-studio',
       transcripts: '/transcripts',
       'caption-generator': '/caption-generator',
+      'my-style': '/my-style',
       billing: '/billing',
     }
 

@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { cookies } from 'next/headers';
 import { verifyToken } from '@/lib/auth';
 import { decrypt } from '@/lib/crypto';
+import { checkAndRefillCredits } from '@/lib/credits';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
     apiVersion: '2023-10-16',
@@ -29,6 +30,9 @@ export async function POST() {
         }
 
         const userId = String(payload.sub || payload.id);
+
+        // Check and refill credits if the subscription period has rolled over
+        await checkAndRefillCredits(userId).catch(err => console.error('[Refresh API] Credit refill error:', err));
 
         // Get current subscription and user email from DB
         const { data: subData, error: subError } = await supabase
