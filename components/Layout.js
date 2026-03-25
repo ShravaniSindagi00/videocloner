@@ -1,17 +1,53 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
 import Navigation from './Navigation'
 import SettingsModal from './SettingsModal'
 import IdeaInbox from './IdeaInbox'
 import ContentIdeaWidget from './ContentIdeaWidget'
 import { OnboardingWizard, useOnboarding } from './onboarding'
+import FreeTrialModal from './FreeTrialModal'
+import useSubscription from '@/hooks/useSubscription'
+import useAuth from '@/hooks/useAuth'
+import { apiUtil } from '@/lib/api/apiUtil'
 
 const SHOW_IDEA_INBOX = false
 const SHOW_CONTENT_IDEAS = false
 
 export default function Layout({ children, currentView, onNavigate }) {
   const { shouldShow: showOnboarding, resetOnboarding } = useOnboarding()
+  const { user } = useAuth()
+  const { isAccessBlocked } = useSubscription()
+  const pathname = usePathname()
+  const router = useRouter()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => { setMounted(true) }, [])
+
+  // Only evaluate gate after client hydration to avoid SSR mismatch
+  const [modalStep, setModalStep] = useState(() =>
+    typeof window !== 'undefined' ? (sessionStorage.getItem('expired_modal_step') || 'feed') : 'feed'
+  )
+  const updateModalStep = (step) => {
+    sessionStorage.setItem('expired_modal_step', step)
+    setModalStep(step)
+  }
+  const showExpiredGate = mounted && isAccessBlocked
+
+  useEffect(() => {
+    if (mounted && isAccessBlocked && pathname !== '/billing') {
+      router.replace('/billing')
+    }
+    if (mounted && !isAccessBlocked) {
+      sessionStorage.removeItem('expired_modal_step')
+    }
+  }, [mounted, isAccessBlocked, pathname, router])
+
+  const handleSubscribe = async (planName, price) => {
+    const { url } = await apiUtil.post('/api/checkout', { planName, price })
+    if (url) window.location.href = url
+  }
   // Use lazy initializer to read from localStorage
   const [settings, setSettings] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -56,7 +92,7 @@ export default function Layout({ children, currentView, onNavigate }) {
   }
 
   return (
-    <div className="app-container">
+    <div className="app-container" suppressHydrationWarning>
       <Navigation
         currentView={currentView}
         onNavigate={onNavigate}
@@ -90,6 +126,17 @@ export default function Layout({ children, currentView, onNavigate }) {
         settings={settings}
         onSave={saveSettings}
       />
+
+      {showExpiredGate && (
+        <FreeTrialModal
+          variant="expired"
+          userId={user?.id}
+          userNiche={user?.niche || 'general'}
+          onStartTrial={handleSubscribe}
+          step={modalStep}
+          onStepChange={updateModalStep}
+        />
+      )}
     </div>
   )
 }
