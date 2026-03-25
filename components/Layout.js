@@ -9,7 +9,6 @@ import ContentIdeaWidget from './ContentIdeaWidget'
 import { OnboardingWizard, useOnboarding } from './onboarding'
 import FreeTrialModal from './FreeTrialModal'
 import useSubscription from '@/hooks/useSubscription'
-import useAuth from '@/hooks/useAuth'
 import { apiUtil } from '@/lib/api/apiUtil'
 
 const SHOW_IDEA_INBOX = false
@@ -17,7 +16,6 @@ const SHOW_CONTENT_IDEAS = false
 
 export default function Layout({ children, currentView, onNavigate }) {
   const { shouldShow: showOnboarding, resetOnboarding } = useOnboarding()
-  const { user } = useAuth()
   const { isAccessBlocked } = useSubscription()
   const pathname = usePathname()
   const router = useRouter()
@@ -130,8 +128,6 @@ export default function Layout({ children, currentView, onNavigate }) {
       {showExpiredGate && (
         <FreeTrialModal
           variant="expired"
-          userId={user?.id}
-          userNiche={user?.niche || 'general'}
           onStartTrial={handleSubscribe}
           step={modalStep}
           onStepChange={updateModalStep}

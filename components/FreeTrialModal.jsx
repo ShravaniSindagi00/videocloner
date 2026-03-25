@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Storage } from "@/lib/storage";
 
 const APP_NAME = "Emulaince";
 
@@ -53,9 +52,6 @@ const PLANS = [
 
 export default function FreeTrialModal({
   onStartTrial,
-  creators = [],
-  userId = null,
-  userNiche = "general",
   variant = "trial", // 'trial' | 'expired'
   step = "feed",
   onStepChange,
@@ -63,89 +59,36 @@ export default function FreeTrialModal({
   const isExpired = variant === "expired";
   const setStep = onStepChange || (() => {});
   const [loadingPlan, setLoadingPlan] = useState(null);
-  const AVATAR_LIMIT = 10;
-  const fallbackCreators = useMemo(() => [], []);
   const [featuredCreators, setFeaturedCreators] = useState([]);
 
   useEffect(() => {
     let isMounted = true;
 
-    const normalizeCreators = (list) =>
-      (Array.isArray(list) ? list : [])
-        .filter((creator) => creator?.name || creator?.handle)
-        .map((creator) => ({
-          ...creator,
-          avatar: creator?.avatar || creator?.avatar_url || null,
-        }));
-
-    const uniqByIdentity = (list) => {
-      const seen = new Set();
-      return list.filter((creator) => {
-        const key =
-          `${creator.id || ""}|${creator.handle || ""}|${creator.name || ""}`.toLowerCase();
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-    };
-
-    const shuffle = (list) => {
-      const arr = [...list];
-      for (let i = arr.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [arr[i], arr[j]] = [arr[j], arr[i]];
+    const loadCreators = async () => {
+      try {
+        const res = await fetch("/api/creators?limit=10");
+        if (!res.ok) return;
+        const data = await res.json();
+        const creators = (Array.isArray(data) ? data : data?.creators ?? [])
+          .filter((c) => c?.name || c?.handle)
+          .slice(0, 10);
+        if (isMounted) setFeaturedCreators(creators);
+      } catch {
+        // silently fail — avatar strip will just be hidden
       }
-      return arr;
     };
 
-    const loadFeaturedCreators = async () => {
-      const fromProps = normalizeCreators(creators);
-      const fromStorage = normalizeCreators(Storage.get("sa_creators", []));
-      let pool = uniqByIdentity([...fromProps, ...fromStorage]);
+    loadCreators();
 
-      if (pool.length < AVATAR_LIMIT) {
-        try {
-          if (userId) {
-            const userRes = await fetch(`/api/creators?userId=${userId}`);
-            if (userRes.ok) {
-              const userDbCreators = normalizeCreators(await userRes.json());
-              pool = uniqByIdentity([...pool, ...userDbCreators]);
-            }
-          }
-        } catch {
-          // Keep existing pool/fallback on fetch failure.
-        }
-      }
-
-      const picked = shuffle(pool).slice(0, AVATAR_LIMIT);
-      const finalCreators =
-        picked.length >= AVATAR_LIMIT
-          ? picked
-          : [...picked, ...fallbackCreators].slice(0, AVATAR_LIMIT);
-
-      if (isMounted) setFeaturedCreators(finalCreators);
-    };
-
-    loadFeaturedCreators();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [creators, fallbackCreators, userId]);
+    return () => { isMounted = false; };
+  }, []);
 
   const getAvatarSrc = (creator) => {
     const baseName = creator?.name || creator?.handle || "Creator";
     const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(baseName)}&background=random&color=fff&size=88`;
-    const avatar = creator?.avatar || creator?.avatar_url;
+    const avatar = creator?.avatar_url || creator?.avatar;
     if (!avatar || typeof avatar !== "string") return fallback;
-
-    if (avatar.startsWith("/")) return avatar;
-    if (
-      avatar.includes("r2.dev") ||
-      avatar.includes("cdn.emulaince.com")
-    ) {
-      return avatar;
-    }
+    if (avatar.startsWith("/") || avatar.includes("r2.dev") || avatar.includes("cdn.emulaince.com")) return avatar;
     return `/api/image-proxy?url=${encodeURIComponent(avatar)}`;
   };
 
@@ -202,6 +145,7 @@ export default function FreeTrialModal({
                 </p>
               </div>
 
+              {featuredCreators.length > 0 && (
               <div className="ftm-avatar-strip-wrap">
                 <div className="ftm-avatar-strip">
                   {featuredCreators.map((creator, idx) => {
@@ -227,6 +171,7 @@ export default function FreeTrialModal({
                   })}
                 </div>
               </div>
+              )}
 
               <p className="ftm-trial-note">
                 {isExpired ? (

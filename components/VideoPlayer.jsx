@@ -134,7 +134,6 @@ export default function VideoPlayer({ video, useStandardImg, analysis, analysisL
                         style={{ borderRadius: '12px', width: '100%', height: '100%', overflow: 'hidden' }}
                     />
                 ) : (
-                    // Fallback for other platforms or if embedding fails
                     <div
                         style={overlayStyle}
                         onMouseEnter={() => setIsHovered(true)}
@@ -142,7 +141,6 @@ export default function VideoPlayer({ video, useStandardImg, analysis, analysisL
                         onClick={() => {
                             let url = '';
                             if (video.platform === 'instagram') {
-                                // Instagram format: https://www.instagram.com/reel/<code>/
                                 url = `https://www.instagram.com/reel/${video.id}/`;
                             }
                             if (url) window.open(url, '_blank');
