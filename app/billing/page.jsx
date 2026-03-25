@@ -238,14 +238,6 @@ export default function BillingPage() {
 
     const plans = [
         {
-            name: 'Free',
-            price: '$0',
-            credits: '20 free credits',
-            features: ['Basic Analysis', 'Standard Support', 'Public Transcripts'],
-            current: subscription?.tier === 'free' || !subscription?.tier,
-            color: '#6b7280'
-        },
-        {
             name: 'Starter',
             price: '$29',
             credits: '175 credits/mo',
@@ -315,7 +307,9 @@ export default function BillingPage() {
                             </div>
                             <h3>Active Plan</h3>
                             <p style={{ fontSize: '24px', fontWeight: 'bold', color: '#111827', margin: '8px 0' }}>
-                                {subscription?.tier ? subscription.tier.charAt(0).toUpperCase() + subscription.tier.slice(1) : 'Free'}
+                                {subscription?.tier && subscription.tier !== 'free' 
+                                    ? subscription.tier.charAt(0).toUpperCase() + subscription.tier.slice(1) 
+                                    : 'Not Subscribed'}
                             </p>
                             <p>
                                 Status: <span style={{
