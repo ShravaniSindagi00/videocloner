@@ -33,8 +33,14 @@ export async function GET() {
       return NextResponse.json({ user: null }, { status: 200 });
     }
 
+<<<<<<< Updated upstream
     // Lazy refill credits if needed
     checkAndRefillCredits(userId).catch(err => console.error('[Me API] Refill error:', err));
+=======
+    // 🔥 Added Monthly Credit Refill Check (Lazy)
+    // Run asynchronously to not block the main auth response
+    checkAndRefillCredits(userId).catch(err => console.error('[Auth Me] Refill error:', err));
+>>>>>>> Stashed changes
 
     const { data: user, error } = await supabase
       .from('users')
