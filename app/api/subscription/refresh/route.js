@@ -161,18 +161,11 @@ export async function POST() {
             }
         }
 
-<<<<<<< Updated upstream
-        // Final credit refill check now that the DB status is fully synced from Stripe
-        await checkAndRefillCredits(userId).catch(err => console.error('[Refresh API] Post-sync refill error:', err));
-
-        return NextResponse.json({ status: newStatus, tier: stripeTier, updated: needsUpdate });
-=======
         // 🔥 Added Monthly Credit Refill Check (Lazy)
         // Ensure user gets credits immediately after sync
         await checkAndRefillCredits(userId).catch(err => console.error('[Sub Refresh] Refill error:', err));
 
-        return NextResponse.json({ status: newStatus, tier: stripeTier, updated: false, current_period_end: null });
->>>>>>> Stashed changes
+        return NextResponse.json({ status: newStatus, tier: stripeTier, updated: needsUpdate });
     } catch (err) {
         console.error('[Sub Refresh] Error:', err);
         return NextResponse.json({ error: err.message }, { status: 500 });
